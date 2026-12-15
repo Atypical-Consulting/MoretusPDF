@@ -1,0 +1,69 @@
+using System.Diagnostics;
+using MoretusPDF.Fluent;
+using MoretusPDF.Helpers;
+using MoretusPDF.Operations;
+
+namespace MoretusPDF.Tests;
+
+/// <summary>Adversarial checks of the verification track (round 1): each test shows a defect.</summary>
+public sealed class VerificationAdversarialRound1Tests
+{
+    /// <summary>
+    /// The damaged copies of LayoutTests.Truncated_or_damaged_files_never_break_a_merge are merged, but
+    /// that test never saves the result, so PdfValidation never sees it. A file with a few flipped
+    /// bytes is accepted as readable, and its corrupt FlateDecode streams are copied verbatim: the
+    /// merged PDF is invalid (PdfValidation and qpdf --check both reject it). The merger must either
+    /// skip and report the file or write a valid document.
+    /// </summary>
+    [Theory]
+    [InlineData("faa-airport-diagram.pdf", 4001)]
+    [InlineData("fw9.pdf", 20011)]
+    [InlineData("encrypted-rc4-nouserpw.pdf", 100003)]
+    public void Merging_a_damaged_but_readable_file_never_writes_an_invalid_pdf(string name, int stride)
+    {
+        byte[] damaged = Assets.Read($"Corpus/{name}");
+        for (int i = 2000; i < damaged.Length; i += stride)
+        {
+            damaged[i] ^= 0x5A;
+        }
+
+        MergeResult result = PdfMerger.Merge(SampleDocuments.Simple("Base").GeneratePdf(), [new MergeGroup(null, [damaged])]);
+
+        // Skipped (and reported) is acceptable; merged must mean a valid file.
+        if (result.Skipped.Count == 0)
+        {
+            Assets.Save($"adversarial1-merge-damaged-{name}", result.Pdf);
+        }
+    }
+
+    /// <summary>
+    /// The fuzz fix (resume at a text position) re-lays out the whole rest of a paragraph on every
+    /// page (the layout cache is keyed by the resume position), so a long paragraph costs O(pages x
+    /// words). On main, 40 000 words take ~0.45 s; on this branch ~7.6 s. Eight times more words
+    /// must cost about eight times more, not sixty-four.
+    /// </summary>
+    [Fact]
+    public void Paginating_a_long_paragraph_stays_linear_in_its_length()
+    {
+        _ = Paragraph(500); // JIT, font loading
+        long small = Enumerable.Range(0, 3).Min(_ => Paragraph(4000));
+        long large = Paragraph(32000);
+
+        double ratio = (double)large / Math.Max(1, small);
+        Assert.True(ratio < 24, $"4 000 words: {small} ms, 32 000 words: {large} ms (x{ratio:F1}, linear would be about x8)");
+    }
+
+    private static long Paragraph(int words)
+    {
+        string text = string.Join(' ', Enumerable.Range(0, words).Select(i => $"mot{i}"));
+        Stopwatch watch = Stopwatch.StartNew();
+        _ = Document.Create(container => container.Page(page =>
+        {
+            page.Size(PageSizes.A5);
+            page.Margin(20);
+            page.DefaultTextStyle(x => x.FontFamily("Roboto").FontSize(9));
+            page.Content().Text(text);
+        })).GeneratePdf();
+        return watch.ElapsedMilliseconds;
+    }
+}
