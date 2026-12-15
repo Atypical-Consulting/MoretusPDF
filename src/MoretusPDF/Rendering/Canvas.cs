@@ -16,13 +16,16 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
     public static PdfColor Parse(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        string hex = value.TrimStart('#');
+
+        // Surrounding whitespace is trimmed (as QuestPDF does) BEFORE the length check, and the hex digits are
+        // then parsed with AllowHexSpecifier only, so no whitespace can sneak into the short-form expansion.
+        string hex = value.Trim().TrimStart('#');
         if (hex.Length is 3 or 4)
         {
             hex = string.Concat(hex.Select(c => new string(c, 2)));
         }
 
-        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
+        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint argb))
         {
             throw new ArgumentException($"Invalid colour '{value}': expected #RGB, #ARGB, #RRGGBB or #AARRGGBB.", nameof(value));
         }
