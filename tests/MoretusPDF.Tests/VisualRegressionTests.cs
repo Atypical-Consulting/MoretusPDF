@@ -64,6 +64,7 @@ public sealed class VisualRegressionTests
 
         VisualDiff noise = Visual.Compare(reference, noisy);
         Assert.True(noise.Passes, noise.ToString());
+        Assert.Equal(0, noise.AreaPixels);
     }
 
     private static byte[] Sample(string name, float shift, string colour) =>
@@ -159,6 +160,17 @@ internal static class Visual
     /// </summary>
     public const int MaxDifferentPixels = 8;
 
+    /// <summary>
+    /// Second criterion, for faint changes over an area: after a 9x9 box blur, a pixel also differs
+    /// when one channel differs by more than this. A light background removed or retinted (#F5F5F5
+    /// to white or #EEEEEE, 7 to 10 levels) changes every pixel of the band by that much, while
+    /// anti-aliasing noise averages out over 81 pixels (the noise test below passes with 0 such pixels).
+    /// </summary>
+    public const int AreaTolerance = 5;
+
+    /// <summary>Radius of the blur of <see cref="AreaTolerance"/>.</summary>
+    private const int AreaRadius = 4;
+
     private static readonly Lock Gate = new();
 
     private static bool Update => Environment.GetEnvironmentVariable("MORETUS_UPDATE_GOLDENS") == "1";
@@ -210,26 +222,16 @@ internal static class Visual
     {
         if (expected.Width != actual.Width || expected.Height != actual.Height)
         {
-            return new VisualDiff(expected.Width * expected.Height, 255, null, $"size {actual.Width}x{actual.Height} instead of {expected.Width}x{expected.Height}");
+            return new VisualDiff(expected.Width * expected.Height, expected.Width * expected.Height, 255, null, $"size {actual.Width}x{actual.Height} instead of {expected.Width}x{expected.Height}");
         }
 
         int width = expected.Width;
         int height = expected.Height;
-        byte[] a = Blur(expected.GetPixelSpan(), width, height);
-        byte[] b = Blur(actual.GetPixelSpan(), width, height);
         bool[] mask = new bool[width * height];
-        int different = 0;
         int max = 0;
-        for (int p = 0; p < width * height; p++)
-        {
-            int i = p * 4;
-            int delta = Math.Max(Math.Abs(a[i] - b[i]), Math.Max(Math.Abs(a[i + 1] - b[i + 1]), Math.Abs(a[i + 2] - b[i + 2])));
-            max = Math.Max(max, delta);
-            mask[p] = delta > ChannelTolerance;
-            different += mask[p] ? 1 : 0;
-        }
-
-        return new VisualDiff(different, max, mask, null);
+        int different = Mark(expected, actual, 1, ChannelTolerance, mask, ref max);
+        int area = Mark(expected, actual, AreaRadius, AreaTolerance, mask, ref max);
+        return new VisualDiff(different, area, max, mask, null);
     }
 
     /// <summary>The actual page faded, with the differing pixels in red.</summary>
@@ -250,9 +252,34 @@ internal static class Visual
         return Encode(image);
     }
 
-    private static byte[] Blur(ReadOnlySpan<byte> rgba, int width, int height)
+    /// <summary>
+    /// Counts the pixels whose colour differs by more than <paramref name="tolerance"/> after a box
+    /// blur of the given radius, and marks them in <paramref name="mask"/>.
+    /// </summary>
+    private static int Mark(SKBitmap expected, SKBitmap actual, int radius, int tolerance, bool[] mask, ref int max)
     {
-        byte[] result = new byte[rgba.Length];
+        byte[] a = Blur(expected.GetPixelSpan(), expected.Width, expected.Height, radius);
+        byte[] b = Blur(actual.GetPixelSpan(), actual.Width, actual.Height, radius);
+        int different = 0;
+        for (int p = 0; p < mask.Length; p++)
+        {
+            int i = p * 4;
+            int delta = Math.Max(Math.Abs(a[i] - b[i]), Math.Max(Math.Abs(a[i + 1] - b[i + 1]), Math.Abs(a[i + 2] - b[i + 2])));
+            max = radius == 1 ? Math.Max(max, delta) : max;
+            if (delta > tolerance)
+            {
+                mask[p] = true;
+                different++;
+            }
+        }
+
+        return different;
+    }
+
+    /// <summary>Box blur of the RGB channels over a (2r+1) square window clipped to the image (separable sums).</summary>
+    private static byte[] Blur(ReadOnlySpan<byte> rgba, int width, int height, int radius)
+    {
+        int[] rows = new int[rgba.Length];
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
@@ -260,19 +287,30 @@ internal static class Visual
                 for (int channel = 0; channel < 3; channel++)
                 {
                     int sum = 0;
-                    int count = 0;
-                    for (int dy = -1; dy <= 1; dy++)
+                    for (int nx = Math.Max(0, x - radius); nx <= Math.Min(width - 1, x + radius); nx++)
                     {
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            int nx = x + dx;
-                            int ny = y + dy;
-                            if (nx >= 0 && nx < width && ny >= 0 && ny < height)
-                            {
-                                sum += rgba[(((ny * width) + nx) * 4) + channel];
-                                count++;
-                            }
-                        }
+                        sum += rgba[(((y * width) + nx) * 4) + channel];
+                    }
+
+                    rows[(((y * width) + x) * 4) + channel] = sum;
+                }
+            }
+        }
+
+        byte[] result = new byte[rgba.Length];
+        for (int y = 0; y < height; y++)
+        {
+            int top = Math.Max(0, y - radius);
+            int bottom = Math.Min(height - 1, y + radius);
+            for (int x = 0; x < width; x++)
+            {
+                int count = (Math.Min(width - 1, x + radius) - Math.Max(0, x - radius) + 1) * (bottom - top + 1);
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    int sum = 0;
+                    for (int ny = top; ny <= bottom; ny++)
+                    {
+                        sum += rows[(((ny * width) + x) * 4) + channel];
                     }
 
                     result[(((y * width) + x) * 4) + channel] = (byte)(sum / count);
@@ -290,10 +328,10 @@ internal static class Visual
     }
 }
 
-internal sealed record VisualDiff(int DifferentPixels, int MaxDelta, bool[]? Mask, string? Reason)
+internal sealed record VisualDiff(int DifferentPixels, int AreaPixels, int MaxDelta, bool[]? Mask, string? Reason)
 {
-    public bool Passes => Reason is null && DifferentPixels <= Visual.MaxDifferentPixels;
+    public bool Passes => Reason is null && DifferentPixels <= Visual.MaxDifferentPixels && AreaPixels <= Visual.MaxDifferentPixels;
 
     public override string ToString() =>
-        Reason ?? $"{DifferentPixels} pixels differ by more than {Visual.ChannelTolerance} after a 3x3 blur (limit {Visual.MaxDifferentPixels}); max channel delta {MaxDelta}";
+        Reason ?? $"{DifferentPixels} pixels differ by more than {Visual.ChannelTolerance} after a 3x3 blur and {AreaPixels} by more than {Visual.AreaTolerance} after a 9x9 blur (limit {Visual.MaxDifferentPixels} each); max channel delta {MaxDelta}";
 }
