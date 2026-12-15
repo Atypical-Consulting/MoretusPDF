@@ -81,8 +81,7 @@ public sealed class PdfopsAdversarialRound2Tests
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources {HandPdf.Helvetica} /Contents 4 0 R >>",
             HandPdf.Stream("Gb\"g5r?-2qBlbD2F!,@=F<G+*Ao(mtAKYMlFC?;#F<G\".C]~>", " /Filter [/ASCII85Decode /FlateDecode]"));
-        Assets.Save("pdfops-adversarial2-a85-flate-corrupt.pdf", pdf);
-
+        // The input is corrupt on purpose: it is not saved, since Assets.Save validates (qpdf rejects it).
         Assert.False(PdfMerger.IsReadable(pdf));
     }
 }
