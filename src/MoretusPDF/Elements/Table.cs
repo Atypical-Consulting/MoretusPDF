@@ -85,6 +85,14 @@ internal sealed class TableElement : Element
         float body = Body.Draw(context, widths, bodyHeight, header, ExtendLastCellsToTableBottom);
         Footer.Draw(context, widths, footer, header + (ExtendLastCellsToTableBottom ? bodyHeight : body), extend: false);
     }
+
+    public override void Reset()
+    {
+        Header.Reset();
+        Body.Reset();
+        Footer.Reset();
+        base.Reset();
+    }
 }
 
 /// <summary>Where one section of a table stops on the current page and which cells it draws.</summary>
@@ -396,5 +404,13 @@ internal sealed class TableGrid
 
             return cell;
         }
+    }
+
+    /// <summary>Back to the first row with no cell drawn, for a new layout pass.</summary>
+    public void Reset()
+    {
+        Array.Clear(done);
+        startRow = 0;
+        firstPending = 0;
     }
 }

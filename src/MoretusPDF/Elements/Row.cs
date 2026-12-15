@@ -119,4 +119,10 @@ internal sealed class RowElement : Element
     }
 
     private bool IsDone(int index) => index < done.Length && done[index];
+
+    public override void Reset()
+    {
+        done = [];
+        base.Reset();
+    }
 }

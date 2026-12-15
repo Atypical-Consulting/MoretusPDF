@@ -90,6 +90,18 @@ internal abstract class Element
         SpacePlan plan = Measure(context, available);
         return plan.IsWrap ? null : new Box(0, 0, plan.Width, plan.Height);
     }
+
+    /// <summary>
+    /// Clears the pagination state of this element and of its children, so that a new layout pass can run over
+    /// the same tree: the document is composed once per generation, as in QuestPDF.
+    /// </summary>
+    public virtual void Reset()
+    {
+        foreach (Element child in Children)
+        {
+            child.Reset();
+        }
+    }
 }
 
 internal sealed class EmptyElement : Element

@@ -11,6 +11,8 @@ internal sealed class PageBreakElement : Element
         broken ? SpacePlan.Full(0, 0) : SpacePlan.Partial(0, 0);
 
     public override void Draw(RenderContext context, Size available) => broken = !broken;
+
+    public override void Reset() => broken = false;
 }
 
 /// <summary>Moves the content to the next page instead of splitting it.</summary>
@@ -53,6 +55,12 @@ internal sealed class EnsureSpaceElement : ContainerElement
             ? plan
             : SpacePlan.Wrap;
     }
+
+    public override void Reset()
+    {
+        accepted = null;
+        base.Reset();
+    }
 }
 
 /// <summary>Draws the content on the first page it appears on only (state never resets within a pass).</summary>
@@ -73,6 +81,12 @@ internal sealed class ShowOnceElement : ContainerElement
         finished = Child.Measure(context, available).IsFull;
         Child.Draw(context, available);
     }
+
+    public override void Reset()
+    {
+        finished = false;
+        base.Reset();
+    }
 }
 
 /// <summary>Skips the content on the first page it appears on, then draws it normally.</summary>
@@ -91,6 +105,12 @@ internal sealed class SkipOnceElement : ContainerElement
         }
 
         skipped = true;
+    }
+
+    public override void Reset()
+    {
+        skipped = false;
+        base.Reset();
     }
 }
 

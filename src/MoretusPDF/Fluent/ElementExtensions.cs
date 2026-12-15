@@ -171,15 +171,15 @@ public static partial class ElementExtensions
 
     /// <summary>
     /// A PNG or JPEG image read from a stream (not disposed), from its current position to the end.
-    /// The document is composed once per layout pass: a seekable stream is rewound to where it started
-    /// after reading, and a non-seekable stream is read once per document, its image reused by later passes.
+    /// The document is composed once per generation, so any readable stream works, forward-only ones
+    /// included. A seekable stream is rewound to where it started after reading.
     /// </summary>
     public static ImageDescriptor Image(this IContainer element, Stream fileStream)
     {
         ArgumentNullException.ThrowIfNull(fileStream);
         if (!fileStream.CanSeek)
         {
-            return element.Image(ComposeScope.ReadOnce(fileStream));
+            return element.Image(Infrastructure.Image.FromStream(fileStream));
         }
 
         long start = fileStream.Position;

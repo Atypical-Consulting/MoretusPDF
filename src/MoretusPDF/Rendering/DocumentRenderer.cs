@@ -61,21 +61,30 @@ internal static class DocumentRenderer
 
     /// <summary>
     /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y".
-    /// The document is composed again for each pass, so no layout state leaks between passes.
+    /// As in QuestPDF the document is composed once per generation, so a forward-only data source
+    /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
+    /// between passes, so no layout state leaks from one pass to the next.
     /// </summary>
     public static byte[] Generate(IDocument document)
     {
+        DocumentContainer container = new();
+        document.Compose(container);
+        foreach (PageSet set in container.Pages)
+        {
+            foreach (ContainerElement slot in set.Slots)
+            {
+                slot.ApplyTextStyle(set.DefaultStyle);
+            }
+        }
+
         int total = 0;
-        ComposeScope scope = new();
         for (int attempt = 0; ; attempt++)
         {
-            DocumentContainer container = new();
-            scope.Compose(() => document.Compose(container));
-            foreach (PageSet set in container.Pages)
+            if (attempt > 0)
             {
-                foreach (ContainerElement slot in set.Slots)
+                foreach (ContainerElement slot in container.Pages.SelectMany(set => set.Slots))
                 {
-                    slot.ApplyTextStyle(set.DefaultStyle);
+                    slot.Reset();
                 }
             }
 

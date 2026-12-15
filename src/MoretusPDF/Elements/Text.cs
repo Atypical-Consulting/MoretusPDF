@@ -892,4 +892,10 @@ internal sealed class TextElement : Element
             lineOpen = true;
         }
     }
+
+    public override void Reset()
+    {
+        resume = default;
+        cache = null;
+    }
 }

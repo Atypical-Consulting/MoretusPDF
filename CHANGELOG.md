@@ -63,7 +63,8 @@ Verification:
 ### Changed
 
 - The image format is detected from the content in every `Image` overload. Unsupported formats throw a `NotSupportedException` that names the format.
-- `Image(Stream)` rewinds a seekable stream after reading, and reads a non-seekable stream once per document, because the document is composed once per layout pass.
+- `IDocument.Compose` runs once per generation, as in QuestPDF: the element tree is reset between the layout passes instead of being composed again for each pass. A forward-only row source (a `DbDataReader`, a CSV reader) or a counter kept in the document now renders all its rows, numbered from 1; before, Compose ran two to four times, so such documents silently lost or renumbered content.
+- `Image(Stream)` rewinds a seekable stream after reading, and reads a non-seekable stream once.
 - A glyph wider than its box makes the text return to the next page (and fails with `DocumentLayoutException` if it never fits), as in QuestPDF, instead of overflowing.
 
 ### Fixed

@@ -38,7 +38,7 @@ public sealed class ImagesStreamScopeTests
         byte[] pdf = Generate();
         Assets.Save("images-stream-scope-forward-only.pdf", pdf);
 
-        // Two streams, each read exactly once although the document was composed for two passes.
+        // Two streams, each read exactly once although the document is laid out in two passes.
         Assert.Equal(2, reads);
         Assert.Equal(pdf, Generate());
         using PdfDocument document = PdfDocument.Open(pdf);

@@ -63,4 +63,10 @@ internal sealed class ColumnElement : Element
 
         current = 0;
     }
+
+    public override void Reset()
+    {
+        current = 0;
+        base.Reset();
+    }
 }

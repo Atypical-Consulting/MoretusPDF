@@ -269,7 +269,7 @@ public sealed class LayoutFuzzTests
 
 /// <summary>
 /// A random document for one seed. Every random choice is made in the constructor, so composing
-/// the document again (once per layout pass) rebuilds exactly the same tree.
+/// the document again (for the byte-identical check) rebuilds exactly the same tree.
 /// </summary>
 internal sealed class FuzzDocument
 {

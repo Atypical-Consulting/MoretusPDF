@@ -53,8 +53,8 @@ public sealed class ImagesAdversarialRound1Tests
 
     /// <summary>
     /// QuestPDF composes a document once, so container.Image(stream) works with any readable stream.
-    /// MoretusPDF composes once per layout pass: a forward-only stream (HTTP response, GZipStream,
-    /// blob download) is empty on the second pass and the document fails with NotSupportedException.
+    /// MoretusPDF once composed once per layout pass: a forward-only stream (HTTP response, GZipStream,
+    /// blob download) was empty on the second pass and the document failed with NotSupportedException.
     /// </summary>
     [Fact]
     public void Image_from_a_non_seekable_stream_works_like_QuestPDF()
