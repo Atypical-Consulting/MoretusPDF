@@ -315,6 +315,39 @@ public sealed class ImageDescriptor
     /// <summary>Stretched to the container.</summary>
     public ImageDescriptor FitUnproportionally() => Scale(ImageScaling.FitUnproportionally);
 
+    /// <summary>
+    /// Embeds the original image data. Always the case here: PNG samples are kept losslessly and
+    /// JPEG files are embedded unchanged, so this call only exists for QuestPDF compatibility.
+    /// </summary>
+    /// <param name="value">Ignored: the original data is always used.</param>
+    public ImageDescriptor UseOriginalImage(bool value = true) => this;
+
+    /// <summary>
+    /// Target resolution when QuestPDF resamples images. Images are never resampled here (they are
+    /// embedded at their native resolution), so the value is only validated.
+    /// </summary>
+    /// <param name="dpi">Resolution in dots per inch; must be positive.</param>
+    public ImageDescriptor WithRasterDpi(int dpi)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
+        return this;
+    }
+
+    /// <summary>
+    /// Compression quality when QuestPDF re-encodes images. Images are never re-encoded here (PNG is
+    /// kept lossless, JPEG unchanged), so the value is only validated.
+    /// </summary>
+    /// <param name="quality">Requested quality.</param>
+    public ImageDescriptor WithCompressionQuality(ImageCompressionQuality quality)
+    {
+        if (!Enum.IsDefined(quality))
+        {
+            throw new ArgumentOutOfRangeException(nameof(quality), quality, "Unknown image compression quality.");
+        }
+
+        return this;
+    }
+
     private ImageDescriptor Scale(ImageScaling scaling)
     {
         image.Scaling = scaling;

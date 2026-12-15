@@ -145,3 +145,28 @@ internal static class UnitExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(unit)),
     };
 }
+
+/// <summary>
+/// Image compression quality, as in QuestPDF. Accepted for API compatibility: images are never
+/// re-encoded (PNG stays lossless, JPEG is embedded unchanged).
+/// </summary>
+public enum ImageCompressionQuality
+{
+    /// <summary>Best quality.</summary>
+    Best,
+
+    /// <summary>Very high quality.</summary>
+    VeryHigh,
+
+    /// <summary>High quality.</summary>
+    High,
+
+    /// <summary>Medium quality.</summary>
+    Medium,
+
+    /// <summary>Low quality.</summary>
+    Low,
+
+    /// <summary>Very low quality.</summary>
+    VeryLow,
+}
