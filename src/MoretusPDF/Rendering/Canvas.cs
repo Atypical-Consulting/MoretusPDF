@@ -6,7 +6,7 @@ using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Rendering;
 
-/// <summary>An sRGB colour parsed from "#RGB", "#RRGGBB" or "#AARRGGBB".</summary>
+/// <summary>An sRGB colour parsed from "#RGB", "#ARGB", "#RRGGBB" or "#AARRGGBB" (the '#' is optional).</summary>
 internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
 {
     public static PdfColor Black { get; } = new(0, 0, 0, 255);
@@ -16,15 +16,18 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
     public static PdfColor Parse(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        string hex = value.TrimStart('#');
-        if (hex.Length == 3)
+
+        // Surrounding whitespace is trimmed (as QuestPDF does) BEFORE the length check, and the hex digits are
+        // then parsed with AllowHexSpecifier only, so no whitespace can sneak into the short-form expansion.
+        string hex = value.Trim().TrimStart('#');
+        if (hex.Length is 3 or 4)
         {
             hex = string.Concat(hex.Select(c => new string(c, 2)));
         }
 
-        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
+        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint argb))
         {
-            throw new ArgumentException($"Invalid colour '{value}': expected #RGB, #RRGGBB or #AARRGGBB.", nameof(value));
+            throw new ArgumentException($"Invalid colour '{value}': expected #RGB, #ARGB, #RRGGBB or #AARRGGBB.", nameof(value));
         }
 
         byte alpha = hex.Length == 8 ? (byte)(argb >> 24) : (byte)255;
