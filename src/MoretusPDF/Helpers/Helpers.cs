@@ -176,7 +176,7 @@ public static class PageSizes
 /// <summary>
 /// The Material Design (2014) colour palette as "#RRGGBB" strings, with QuestPDF's shade names:
 /// Lighten5…Lighten1 = 50…400, Medium = 500, Darken1…Darken4 = 600…900, Accent1…Accent4 = A100, A200, A400, A700
-/// (Brown, Grey and BlueGrey have no accents). Any "#RGB", "#RRGGBB" or "#AARRGGBB" string is accepted wherever
+/// (Brown, Grey and BlueGrey have no accents). Any "#RGB", "#ARGB", "#RRGGBB" or "#AARRGGBB" string is accepted wherever
 /// a colour is expected.
 /// </summary>
 /// <remarks>

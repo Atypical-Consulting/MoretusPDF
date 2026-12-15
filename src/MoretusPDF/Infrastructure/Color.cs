@@ -23,7 +23,7 @@ public readonly record struct Color(uint Hex)
     /// <summary>Blue channel.</summary>
     public byte Blue => (byte)Hex;
 
-    /// <summary>Parses "#RGB", "#RRGGBB" or "#AARRGGBB" (the '#' is optional).</summary>
+    /// <summary>Parses "#RGB", "#ARGB", "#RRGGBB" or "#AARRGGBB" (the '#' is optional).</summary>
     /// <exception cref="ArgumentException">The string is not a valid colour.</exception>
     public static Color FromHex(string hex)
     {
