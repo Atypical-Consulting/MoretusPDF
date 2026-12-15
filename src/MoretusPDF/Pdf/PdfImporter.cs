@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
@@ -216,8 +218,11 @@ internal sealed class PdfImporter : IDisposable
                     }
                 }
 
-                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {stream.Data.Length} >>");
-                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), stream.Data.Span));
+                byte[] data = FirstFilter(stream.StreamDictionary) == "FlateDecode"
+                    ? CheckedFlate(stream.Data.Span, reference)
+                    : stream.Data.ToArray();
+                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {data.Length} >>");
+                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), data));
                 continue;
             }
 
@@ -225,6 +230,51 @@ internal sealed class PdfImporter : IDisposable
             Write(token ?? NullToken.Instance, text);
             writer.Set(id, text.ToString());
         }
+    }
+
+    private string? FirstFilter(DictionaryToken dictionary) => Resolve(dictionary.Data.GetValueOrDefault("Filter")) switch
+    {
+        NameToken name => name.Data,
+        ArrayToken { Length: > 0 } array => (Resolve(array.Data[0]) as NameToken)?.Data,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Copying a FlateDecode stream verbatim must not write corrupt zlib data: data that does not
+    /// inflate makes the document unreadable (the merger skips and reports it). Data that inflates
+    /// but ends early or carries a wrong Adler-32 trailer is re-compressed as readers decode it.
+    /// </summary>
+    private static byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
+    {
+        byte[] inflated;
+        try
+        {
+            using MemoryStream input = new(data.ToArray());
+            using ZLibStream zlib = new(input, CompressionMode.Decompress);
+            using MemoryStream output = new();
+            zlib.CopyTo(output);
+            inflated = output.ToArray();
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
+        }
+
+        bool complete = data.Length >= 6 && Adler32(inflated) == BinaryPrimitives.ReadUInt32BigEndian(data[^4..]);
+        return complete ? data.ToArray() : PdfWriter.Deflate(inflated);
+    }
+
+    private static uint Adler32(byte[] data)
+    {
+        uint a = 1;
+        uint b = 0;
+        foreach (byte value in data)
+        {
+            a = (a + value) % 65521;
+            b = (b + a) % 65521;
+        }
+
+        return (b << 16) | a;
     }
 
     private void Write(IToken token, StringBuilder output)
