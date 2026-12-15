@@ -224,7 +224,14 @@ internal sealed class HyperlinkElement : ContainerElement
 
     public override void Draw(RenderContext context, Size available)
     {
-        context.Canvas.AddLink(0, 0, available.Width, available.Height, Url);
+        // The link covers what the content occupies on this page, not all the space offered to it.
+        SpacePlan plan = Child.Measure(context, available);
+        if (plan.IsWrap)
+        {
+            return;
+        }
+
+        context.Canvas.AddLink(0, 0, plan.Width, plan.Height, Url);
         Child.Draw(context, available);
     }
 }

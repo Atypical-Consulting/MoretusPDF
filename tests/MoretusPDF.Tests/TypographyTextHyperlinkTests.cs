@@ -95,9 +95,16 @@ public sealed partial class TypographyTextHyperlinkTests
         (PdfRectangle Bounds, string Uri, IReadOnlyList<Letter> Letters) link = Assert.Single(Links(pdf));
         (PdfRectangle box, _) = Assert.Single(TextLayout.Fills(pdf));
         Assert.Equal(Url, link.Uri);
-        AssertSame(box, link.Bounds);
+
+        // QuestPDF semantics: the link covers the measured size of its content (the 50 pt tall text block,
+        // as wide as its text), while the background fills all the width the column offers.
+        Assert.Equal("Clickanywhereinthebox", string.Concat(link.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value)).Select(l => l.Value)));
+        Assert.Equal(box.Left, link.Bounds.Left, 0.01);
+        Assert.Equal(box.Top, link.Bounds.Top, 0.01);
         Assert.Equal(Typography.Margin + 30, link.Bounds.Left, 0.01);
         Assert.Equal(50, link.Bounds.Height, 0.01);
+        Assert.Equal(link.Letters[^1].EndBaseLine.X, link.Bounds.Right, 0.01);
+        Assert.True(link.Bounds.Right < box.Right - 100, $"link {TextLayout.Describe(link.Bounds)} should stop at the text, box {TextLayout.Describe(box)}");
     }
 
     [Fact]
@@ -108,12 +115,16 @@ public sealed partial class TypographyTextHyperlinkTests
 
         (PdfRectangle Bounds, string Uri, IReadOnlyList<Letter> Letters) link = Assert.Single(Links(pdf));
         (PdfRectangle box, _) = Assert.Single(TextLayout.Fills(pdf));
-        AssertSame(box, link.Bounds);
 
-        // The link gets the whole (scaled) space ScaleToFit gives its content: the 100 x 30 box, to within the
-        // few hundredths of a point of the numerical search of the scale factor.
-        Assert.Equal(100, link.Bounds.Width, 0.05);
-        Assert.Equal(30, link.Bounds.Height, 0.05);
+        // The 400 x 60 content is scaled by 1/4 to fit the 100 pt width: the link is its scaled size, 100 x 15,
+        // at the top left of the 100 x 30 box the background fills, to within the few hundredths of a point
+        // of the numerical search of the scale factor (12 bisection steps: 400 pt x 1/4096 = 0.1 pt).
+        Assert.Equal(box.Left, link.Bounds.Left, 0.01);
+        Assert.Equal(box.Top, link.Bounds.Top, 0.01);
+        Assert.Equal(100, box.Width, 0.05);
+        Assert.Equal(30, box.Height, 0.05);
+        Assert.Equal(100, link.Bounds.Width, 0.1);
+        Assert.Equal(15, link.Bounds.Height, 0.05);
         Assert.Equal(Typography.Margin + 10, link.Bounds.Left, 0.01);
     }
 
@@ -214,14 +225,6 @@ public sealed partial class TypographyTextHyperlinkTests
     {
         PdfPoint centre = letter.BoundingBox.Centroid;
         return centre.X >= area.Left && centre.X <= area.Right && centre.Y >= area.Bottom && centre.Y <= area.Top;
-    }
-
-    private static void AssertSame(PdfRectangle expected, PdfRectangle actual)
-    {
-        Assert.Equal(expected.Left, actual.Left, 0.01);
-        Assert.Equal(expected.Bottom, actual.Bottom, 0.01);
-        Assert.Equal(expected.Right, actual.Right, 0.01);
-        Assert.Equal(expected.Top, actual.Top, 0.01);
     }
 
     private static string Squeeze(string value) => string.Join(' ', value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
