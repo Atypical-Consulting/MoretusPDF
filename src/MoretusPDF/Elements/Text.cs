@@ -209,6 +209,13 @@ internal sealed class TextElement : Element
         currentLine = end >= lines.Count ? 0 : end;
     }
 
+    /// <summary>Lines are placed by <see cref="Alignment"/> in the width offered, so the measured box moves with them.</summary>
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available)
+    {
+        SpacePlan plan = Measure(context, available);
+        return plan.IsWrap ? (0, 0) : ((available.Width - plan.Width) * Alignment, 0);
+    }
+
     /// <summary>Backgrounds first, then glyphs, then underline and strikethrough over them, then link areas.</summary>
     private static void DrawLine(Canvas canvas, Line line, float x, float y)
     {
@@ -383,21 +390,35 @@ internal sealed class TextElement : Element
     }
 
     /// <summary>Kerning, in font units, between two pieces that touch; 0 across styles or fonts.</summary>
-    private static int Kerning(Piece before, Piece after) =>
-        ReferenceEquals(before.Style, after.Style) && before.Font == after.Font && before.Glyphs.Length > 0 && after.Glyphs.Length > 0
+    private static int Kerning(Piece? before, Piece after) =>
+        before is not null && ReferenceEquals(before.Style, after.Style) && before.Font == after.Font && before.Glyphs.Length > 0 && after.Glyphs.Length > 0
             ? before.Font.Font.GetKerning(before.Glyphs[^1].Id, after.Glyphs[0].Id)
             : 0;
 
     private static float Points(Piece after, int kern) => kern * after.Style.Size / after.Font.Font.UnitsPerEm;
 
     /// <summary>
-    /// Kerning, in points, where <paramref name="next"/> follows <paramref name="fragment"/> on the same
-    /// line with no space between them (after a hyphen, a soft hyphen, a zero-width space or a cut).
+    /// Kerning, in points, where <paramref name="next"/> follows <paramref name="fragment"/> on the same line:
+    /// across the spaces between them ("space T" pairs), or where they touch (after a hyphen, a soft hyphen,
+    /// a zero-width space or a cut).
     /// </summary>
-    private static float Join(Fragment fragment, Fragment next) =>
-        fragment.Glue.Count == 0 && !fragment.HardBreak && fragment.Pieces.Count > 0 && next.Pieces.Count > 0
-            ? Points(next.Pieces[0], Kerning(fragment.Pieces[^1], next.Pieces[0]))
-            : 0;
+    private static float Join(Fragment fragment, Fragment next)
+    {
+        if (fragment.HardBreak || next.Pieces.Count == 0)
+        {
+            return 0;
+        }
+
+        float kern = 0;
+        Piece? before = fragment.Pieces.LastOrDefault();
+        foreach (Piece glue in fragment.Glue)
+        {
+            kern += Points(glue, Kerning(before, glue));
+            before = glue;
+        }
+
+        return kern + Points(next.Pieces[0], Kerning(before, next.Pieces[0]));
+    }
 
     /// <summary>Width a line ending after <paramref name="fragment"/> gains from its soft hyphen, kerning included.</summary>
     private static float HyphenWidth(Fragment fragment) =>
@@ -449,7 +470,9 @@ internal sealed class TextElement : Element
             }
             else
             {
-                runs.Add(new Run(piece.Style, piece.Font, x) { Width = piece.Width, Glyphs = [.. piece.Glyphs] });
+                // Text shows kerning only between glyphs: kerning carried by the first glyph of a run moves the run.
+                float lead = piece.Glyphs.Length > 0 ? Points(piece, piece.Glyphs[0].Kern) : 0;
+                runs.Add(new Run(piece.Style, piece.Font, x + lead) { Width = piece.Width - lead, Glyphs = [.. piece.Glyphs] });
             }
 
             split = false;
@@ -460,15 +483,22 @@ internal sealed class TextElement : Element
         {
             for (int k = 0; k < fragments[j].Pieces.Count; k++)
             {
-                // A fragment that touches the previous one is kerned against it (break opportunity not taken).
+                // The first piece is kerned against what precedes it on the line: the spaces after the previous
+                // fragment, or that fragment itself where they touch (break opportunity not taken).
                 Piece piece = fragments[j].Pieces[k];
-                bool touches = k == 0 && j > first && fragments[j - 1].Glue.Count == 0 && fragments[j - 1].Pieces.Count > 0;
-                Add(touches ? Kerned(fragments[j - 1].Pieces[^1], piece) : piece);
+                Fragment? previous = k == 0 && j > first ? fragments[j - 1] : null;
+                Add(previous is null ? piece : Kerned(previous.Glue.Count > 0 ? previous.Glue[^1] : previous.Pieces.LastOrDefault(), piece));
             }
 
             if (j < end - 1)
             {
-                fragments[j].Glue.ForEach(Add);
+                Piece? before = fragments[j].Pieces.LastOrDefault();
+                foreach (Piece glue in fragments[j].Glue)
+                {
+                    Add(Kerned(before, glue));
+                    before = glue;
+                }
+
                 if (extra > 0 && fragments[j].GlueWidth > 0)
                 {
                     // Justification widens the gap without touching glyph advances: the next word starts a new run,
@@ -539,6 +569,9 @@ internal sealed class TextElement : Element
 
         public void AppendGlue(IEnumerable<Piece> pieces)
         {
+            // A line that ends here breaks at the space (UAX #14 LB7: no break before a space), not at a soft
+            // hyphen just before it, so no hyphen is shown.
+            Hyphen = null;
             foreach (Piece piece in pieces)
             {
                 Glue.Add(piece);
@@ -558,11 +591,25 @@ internal sealed class TextElement : Element
         /// <summary>True when a fragment was added since the last line feed: leading spaces are dropped.</summary>
         private bool lineOpen;
 
+        /// <summary>A hyphen inside a word was just added: whether the word ends after it depends on the next character.</summary>
+        private char hyphenEnd;
+
         public void Add(string text, ResolvedStyle spanStyle)
         {
             style = spanStyle;
             foreach (char c in text)
             {
+                if (hyphenEnd != '\0')
+                {
+                    // UAX #14 LB25 (HY x NU): no break between a hyphen-minus and a digit, as in "(-12345)" or "2020-2021".
+                    if (hyphenEnd != '-' || !char.IsDigit(c))
+                    {
+                        CloseWord(null);
+                    }
+
+                    hyphenEnd = '\0';
+                }
+
                 switch (c)
                 {
                     case '\n':
@@ -588,15 +635,15 @@ internal sealed class TextElement : Element
                         CloseWord(null);
                         break;
                     case '-' or '‐':
-                        bool inWord = pending.Length > 0 || word is not null;
-                        pending.Append(c);
-                        if (inWord)
+                        // A break opportunity after a hyphen inside a word, decided by the character that follows.
+                        if (pending.Length > 0 || word is not null)
                         {
-                            CloseWord(null);
+                            hyphenEnd = c;
                         }
 
+                        pending.Append(c);
                         break;
-                    case ' ' or ' ' or ' ':
+                    case '\u00A0' or '\u2007' or '\u202F':
                         pending.Append(c);
                         break;
                     default:
