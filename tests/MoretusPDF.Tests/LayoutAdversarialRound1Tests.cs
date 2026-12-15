@@ -4,6 +4,7 @@ using MoretusPDF.Infrastructure;
 namespace MoretusPDF.Tests;
 
 /// <summary>Adversarial round 1 on the layout track: each test pins a defect found in feat/layout.</summary>
+[Collection(SerialTimingTests.Name)]
 public sealed class LayoutAdversarialRound1Tests
 {
     /// <summary>Runs the generation off the test thread so that a hang fails the test instead of the run.</summary>
@@ -74,16 +75,32 @@ public sealed class LayoutAdversarialRound1Tests
 
     /// <summary>
     /// Resuming a split paragraph by character offset re-lays out the whole remaining paragraph on every
-    /// page, so a long paragraph is quadratic: 80,000 words take about 0.6 s on main and about 30 s on
-    /// feat/layout (Release, same machine). The budget leaves a wide margin over main.
+    /// page, so a long paragraph is quadratic: 80,000 words took about 0.6 s on main and about 30 s on
+    /// feat/layout. Measured as a ratio of CPU time (4,000 vs 32,000 words, best of three, in the serial
+    /// timing collection): a wall-clock budget also counts the other target framework's test process.
     /// </summary>
     [Fact]
-    public async Task A_long_paragraph_over_many_pages_renders_in_linear_time()
+    public void A_long_paragraph_over_many_pages_renders_in_linear_time()
     {
-        string text = string.Join(" ", Enumerable.Range(0, 80_000).Select(i => $"w{i}"));
+        _ = CpuMilliseconds(500); // JIT, font loading
+        double small = Enumerable.Range(0, 3).Min(_ => CpuMilliseconds(4_000));
+        double large = Enumerable.Range(0, 3).Min(_ => CpuMilliseconds(32_000));
 
-        byte[] pdf = await GenerateWithin(TimeSpan.FromSeconds(10), content => content.Text(text));
+        double ratio = large / Math.Max(1, small);
+        Assert.True(ratio < 24, $"4 000 words: {small:F0} ms, 32 000 words: {large:F0} ms of CPU (x{ratio:F1}, linear would be about x8)");
+    }
 
-        Assert.True(Placed.PageCount(pdf) > 100);
+    private static double CpuMilliseconds(int words)
+    {
+        string text = string.Join(" ", Enumerable.Range(0, words).Select(i => $"w{i}"));
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        TimeSpan start = process.TotalProcessorTime;
+        byte[] pdf = Placed.Page(content => content.Text(text));
+        process.Refresh();
+        double elapsed = (process.TotalProcessorTime - start).TotalMilliseconds;
+        Assert.True(Placed.PageCount(pdf) > words / 1_000);
+        return elapsed;
     }
 }
