@@ -1,12 +1,13 @@
 using MoretusPDF.Pdf;
 using UglyToad.PdfPig.Exceptions;
+using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Operations;
 
 /// <summary>A group of external PDFs appended after the base document, introduced by a separator page.</summary>
 /// <param name="Separator">PDF whose pages are inserted before the group (for example one generated with MoretusPDF); null for none.</param>
 /// <param name="Documents">External PDFs, in order. Unreadable ones are skipped and reported.</param>
-/// <param name="Name">Optional label echoed in <see cref="SkippedDocument"/>.</param>
+/// <param name="Name">Optional label echoed in <see cref="SkippedDocument"/>; when set, the merged document gets a bookmark with this title pointing at the group's first page.</param>
 public sealed record MergeGroup(byte[]? Separator, IReadOnlyList<byte[]> Documents, string? Name = null);
 
 /// <summary>An external PDF left out of the merge.</summary>
@@ -26,8 +27,10 @@ public static class PdfMerger
 {
     /// <summary>
     /// Appends groups of external PDFs after <paramref name="basePdf"/>. The result keeps the base
-    /// document's information dictionary. An external PDF that cannot be read never fails the
-    /// merge: it is skipped and reported. Output is deterministic for the same inputs.
+    /// document's information dictionary, bookmarks and named destinations, and adds one bookmark
+    /// per group that has a <see cref="MergeGroup.Name"/>, pointing at the group's first page (its
+    /// separator, or else its first readable document). An external PDF that cannot be read never
+    /// fails the merge: it is skipped and reported. Output is deterministic for the same inputs.
     /// </summary>
     /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
     public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups)
@@ -39,16 +42,21 @@ public static class PdfMerger
         int pagesId = writer.Reserve();
         List<int> pages = [];
         List<SkippedDocument> skipped = [];
+        List<OutlineItem> outline = [];
+        string destinations = string.Empty;
 
         int? info = Import(basePdf, "base document", importer =>
         {
             pages.AddRange(importer.ImportPages(pagesId));
+            outline.AddRange(importer.ImportOutline());
+            destinations = importer.ImportNamedDestinations();
             return importer.ImportInfo();
         });
 
         int groupIndex = 0;
         foreach (MergeGroup group in groups)
         {
+            int firstPage = pages.Count;
             if (group.Separator is byte[] separator)
             {
                 pages.AddRange(Import(separator, $"separator of group {groupIndex}", importer => importer.ImportPages(pagesId)));
@@ -68,11 +76,16 @@ public static class PdfMerger
                 }
             }
 
+            if (group.Name is string name && pages.Count > firstPage)
+            {
+                outline.Add(new OutlineItem(writer.Reserve(), $" /Title {TextString(name)} /Dest [{pages[firstPage]} 0 R /Fit]", 1));
+            }
+
             groupIndex++;
         }
 
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations} >>");
         return new MergeResult(writer.Finish(catalog, info), skipped);
 
         T Import<T>(byte[] pdf, string role, Func<PdfImporter, T> action)
@@ -87,6 +100,26 @@ public static class PdfMerger
                 throw new InvalidDataException($"The {role} cannot be read: {Reason(exception)}", exception);
             }
         }
+    }
+
+    /// <summary>Writes the outline root chaining the given top-level items, and returns the catalog entry (or nothing).</summary>
+    private static string Outlines(PdfWriter writer, List<OutlineItem> items)
+    {
+        if (items.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        int root = writer.Reserve();
+        for (int i = 0; i < items.Count; i++)
+        {
+            string previous = i > 0 ? $" /Prev {items[i - 1].Id} 0 R" : string.Empty;
+            string next = i < items.Count - 1 ? $" /Next {items[i + 1].Id} 0 R" : string.Empty;
+            writer.Set(items[i].Id, $"<<{items[i].Entries} /Parent {root} 0 R{previous}{next} >>");
+        }
+
+        writer.Set(root, $"<< /Type /Outlines /First {items[0].Id} 0 R /Last {items[^1].Id} 0 R /Count {items.Sum(i => i.Visible)} >>");
+        return $" /Outlines {root} 0 R";
     }
 
     /// <summary>True when <see cref="Merge"/> would include this PDF (same filter).</summary>

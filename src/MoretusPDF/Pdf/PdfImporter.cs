@@ -128,6 +128,81 @@ internal sealed class PdfImporter : IDisposable
         return info is IndirectReferenceToken ? map[((IndirectReferenceToken)info).Data] : writer.Add(text.ToString());
     }
 
+    /// <summary>
+    /// Copies the top-level items of the document outline (bookmarks) with their subtrees. Call it
+    /// after <see cref="ImportPages"/> so destinations point at the copied pages. Each item is
+    /// returned without /Parent, /Prev and /Next, for the caller to chain under its own root.
+    /// </summary>
+    public IReadOnlyList<OutlineItem> ImportOutline()
+    {
+        List<OutlineItem> items = [];
+        if (Resolve(Catalog.GetValueOrDefault("Outlines")) is not DictionaryToken root)
+        {
+            return items;
+        }
+
+        List<(int Id, DictionaryToken Item)> top = [];
+        HashSet<IndirectReference> seen = [];
+        IToken? next = root.Data.GetValueOrDefault("First");
+        while (next is IndirectReferenceToken reference && seen.Add(reference.Data) && seen.Count <= 100_000 && Resolve(next) is DictionaryToken item)
+        {
+            if (!map.ContainsKey(reference.Data))
+            {
+                // Reserved before copying, so children whose /Parent is this item point at the copy.
+                map[reference.Data] = writer.Reserve();
+                top.Add((map[reference.Data], item));
+            }
+
+            next = item.Data.GetValueOrDefault("Next");
+        }
+
+        foreach ((int id, DictionaryToken item) in top)
+        {
+            StringBuilder entries = new();
+            foreach ((string key, IToken value) in item.Data)
+            {
+                if (key is not "Parent" and not "Prev" and not "Next")
+                {
+                    entries.Append(' ').Append(Name(key)).Append(' ');
+                    Write(value, entries);
+                }
+            }
+
+            int open = Resolve(item.Data.GetValueOrDefault("Count")) is NumericToken { Int: > 0 } count ? count.Int : 0;
+            items.Add(new OutlineItem(id, entries.ToString(), 1 + open));
+        }
+
+        Flush();
+        return items;
+    }
+
+    /// <summary>
+    /// Copies the named destinations that outline items and links may refer to (catalog /Dests and
+    /// the /Dests name tree) and returns the catalog entries for them, or an empty string. Other
+    /// name trees (JavaScript, embedded files) are deliberately left out.
+    /// </summary>
+    public string ImportNamedDestinations()
+    {
+        StringBuilder entries = new();
+        if (Catalog.GetValueOrDefault("Dests") is IToken dests && Resolve(dests) is DictionaryToken)
+        {
+            entries.Append(" /Dests ");
+            Write(dests, entries);
+        }
+
+        if (Resolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && names.Data.GetValueOrDefault("Dests") is IToken tree && Resolve(tree) is DictionaryToken)
+        {
+            entries.Append(" /Names << /Dests ");
+            Write(tree, entries);
+            entries.Append(" >>");
+        }
+
+        Flush();
+        return entries.ToString();
+    }
+
+    private IReadOnlyDictionary<string, IToken> Catalog => document.Structure.Catalog.CatalogDictionary.Data;
+
     private PageNode Page(int pageNumber)
     {
         List<PageNode> pages = Pages();
@@ -330,3 +405,6 @@ internal sealed class PdfImporter : IDisposable
 
     private sealed record PageNode(IndirectReference Reference, Dictionary<string, IToken> Attributes);
 }
+
+/// <summary>A copied top-level outline item: its object id, its entries without links, and how many items it shows.</summary>
+internal sealed record OutlineItem(int Id, string Entries, int Visible);
