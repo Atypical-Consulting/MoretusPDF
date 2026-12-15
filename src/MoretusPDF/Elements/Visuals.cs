@@ -32,7 +32,7 @@ internal sealed class ImageElement(ImageData image) : Element
 
     private Size Target(Size available)
     {
-        float ratio = (float)image.Height / image.Width;
+        float ratio = (float)image.DisplayHeight / image.DisplayWidth;
         return Scaling switch
         {
             ImageScaling.FitWidth => new Size(available.Width, available.Width * ratio),

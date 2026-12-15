@@ -99,7 +99,21 @@ internal sealed class Canvas
     public void DrawImage(ImageData image, float x, float y, float width, float height)
     {
         string name = resources.Image(image);
-        content.Append(CultureInfo.InvariantCulture, $"q {Num(width)} 0 0 {Num(-height)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
+
+        // Maps the unit square of the image (row 0 at the top) onto the box, applying the EXIF
+        // orientation in the flipped page space: the JPEG data itself stays untouched.
+        (float a, float b, float c, float d, float e, float f) = image.Orientation switch
+        {
+            2 => (-width, 0f, 0f, -height, x + width, y + height),
+            3 => (-width, 0f, 0f, height, x + width, y),
+            4 => (width, 0f, 0f, height, x, y),
+            5 => (0f, height, -width, 0f, x + width, y),
+            6 => (0f, height, width, 0f, x, y),
+            7 => (0f, -height, width, 0f, x, y + height),
+            8 => (0f, -height, -width, 0f, x + width, y + height),
+            _ => (width, 0f, 0f, -height, x, y + height),
+        };
+        content.Append(CultureInfo.InvariantCulture, $"q {Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm /{name} Do Q\n");
     }
 
     /// <summary>Draws a page of another PDF, unchanged and vectorial, scaled into the given box.</summary>

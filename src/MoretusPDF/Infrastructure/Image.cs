@@ -11,11 +11,11 @@ public sealed class Image
 {
     private Image(ImageData data) => Data = data;
 
-    /// <summary>Width of the image, in pixels.</summary>
-    public int Width => Data.Width;
+    /// <summary>Width of the image as displayed, in pixels (after the JPEG EXIF orientation).</summary>
+    public int Width => Data.DisplayWidth;
 
-    /// <summary>Height of the image, in pixels.</summary>
-    public int Height => Data.Height;
+    /// <summary>Height of the image as displayed, in pixels (after the JPEG EXIF orientation).</summary>
+    public int Height => Data.DisplayHeight;
 
     internal ImageData Data { get; }
 

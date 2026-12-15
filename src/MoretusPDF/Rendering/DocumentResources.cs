@@ -77,9 +77,10 @@ internal sealed class DocumentResources
         }
 
         StringBuilder xobjects = new();
+        Dictionary<string, int> written = [];
         foreach ((ImageData image, string name) in images.Values)
         {
-            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer)} 0 R");
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer, written)} 0 R");
         }
 
         foreach (((byte[] pdf, int page), string name) in forms)

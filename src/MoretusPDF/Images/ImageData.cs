@@ -13,8 +13,9 @@ namespace MoretusPDF.Images;
 /// </summary>
 internal sealed class ImageData
 {
-    private ImageData(int width, int height, string colorSpace, int bitsPerComponent, byte[] data, bool isJpeg, string? decode, ImageData? softMask)
+    private ImageData(int width, int height, string colorSpace, int bitsPerComponent, byte[] data, bool isJpeg, string? decode, ImageData? softMask, int orientation = 1)
     {
+        Orientation = orientation;
         Width = width;
         Height = height;
         ColorSpace = colorSpace;
@@ -29,6 +30,18 @@ internal sealed class ImageData
     public int Width { get; }
 
     public int Height { get; }
+
+    /// <summary>EXIF orientation (1 to 8), applied when the image is drawn; 1 means as stored.</summary>
+    public int Orientation { get; }
+
+    /// <summary>True when the EXIF orientation swaps width and height (orientations 5 to 8).</summary>
+    public bool IsTransposed => Orientation >= 5;
+
+    /// <summary>Width as displayed, after the EXIF orientation.</summary>
+    public int DisplayWidth => IsTransposed ? Height : Width;
+
+    /// <summary>Height as displayed, after the EXIF orientation.</summary>
+    public int DisplayHeight => IsTransposed ? Width : Height;
 
     /// <summary>PDF colour space name: /DeviceGray, /DeviceRGB or /DeviceCMYK.</summary>
     public string ColorSpace { get; }
@@ -81,6 +94,7 @@ internal sealed class ImageData
         ArgumentNullException.ThrowIfNull(jpeg);
         int position = 2;
         bool adobe = false;
+        int orientation = 1;
         (int Width, int Height, int Components)? frame = null;
         while (true)
         {
@@ -105,9 +119,14 @@ internal sealed class ImageData
                 continue;
             }
 
-            if (marker is 0xD9 or 0xDA)
+            if (marker == 0xD9)
             {
-                break;
+                throw new InvalidDataException("Invalid JPEG: the file ends (EOI) before any image data (SOS).");
+            }
+
+            if (marker == 0xF7)
+            {
+                throw new NotSupportedException("Unsupported JPEG encoding (JPEG-LS, SOF55): only baseline and progressive Huffman JPEGs can be embedded.");
             }
 
             if (position + 2 > jpeg.Length)
@@ -122,7 +141,27 @@ internal sealed class ImageData
             }
 
             ReadOnlySpan<byte> segment = jpeg.AsSpan(position + 2, length - 2);
-            if (marker == 0xEE && segment.StartsWith("Adobe"u8))
+            if (marker == 0xDA)
+            {
+                // Start of scan: the header lists Ns components (1 to 4), then the compressed data follows.
+                if (segment.Length < 1 || segment[0] is < 1 or > 4 || segment.Length != 4 + (2 * segment[0]))
+                {
+                    throw new InvalidDataException($"Invalid JPEG: scan header at offset {position} is malformed.");
+                }
+
+                if (position + length >= jpeg.Length)
+                {
+                    throw new InvalidDataException("Invalid JPEG: the file is truncated before the image data.");
+                }
+
+                break;
+            }
+
+            if (marker == 0xE1 && orientation == 1)
+            {
+                orientation = ExifOrientation(segment);
+            }
+            else if (marker == 0xEE && segment.StartsWith("Adobe"u8))
             {
                 adobe = true;
             }
@@ -144,7 +183,53 @@ internal sealed class ImageData
         // Adobe (Photoshop) CMYK JPEGs store inverted values; the APP14 marker is how readers know.
         string? decode = components == 4 && adobe ? "1 0 1 0 1 0 1 0" : null;
         // Copied: the caller may reuse its buffer, and the image must stay what was hashed.
-        return new ImageData(width, height, colorSpace, 8, [.. jpeg], isJpeg: true, decode, softMask: null);
+        return new ImageData(width, height, colorSpace, 8, [.. jpeg], isJpeg: true, decode, softMask: null, orientation);
+    }
+
+    /// <summary>
+    /// Orientation tag (0x0112) of the first IFD of an APP1 "Exif" segment, or 1 when absent or
+    /// malformed: a broken EXIF block must not make the picture unusable, viewers ignore it too.
+    /// </summary>
+    internal static int ExifOrientation(ReadOnlySpan<byte> app1)
+    {
+        if (!app1.StartsWith("Exif\0\0"u8))
+        {
+            return 1;
+        }
+
+        ReadOnlySpan<byte> tiff = app1[6..];
+        if (tiff.Length < 8)
+        {
+            return 1;
+        }
+
+        bool little = tiff.StartsWith("II*\0"u8);
+        if (!little && !tiff.StartsWith("MM\0*"u8))
+        {
+            return 1;
+        }
+
+        uint ifd = little ? BinaryPrimitives.ReadUInt32LittleEndian(tiff[4..]) : BinaryPrimitives.ReadUInt32BigEndian(tiff[4..]);
+        if (ifd > (uint)tiff.Length - 2)
+        {
+            return 1;
+        }
+
+        ReadOnlySpan<byte> entries = tiff[(int)ifd..];
+        int count = little ? BinaryPrimitives.ReadUInt16LittleEndian(entries) : BinaryPrimitives.ReadUInt16BigEndian(entries);
+        entries = entries[2..];
+        for (int i = 0; i < count && entries.Length >= 12; i++, entries = entries[12..])
+        {
+            int tag = little ? BinaryPrimitives.ReadUInt16LittleEndian(entries) : BinaryPrimitives.ReadUInt16BigEndian(entries);
+            int type = little ? BinaryPrimitives.ReadUInt16LittleEndian(entries[2..]) : BinaryPrimitives.ReadUInt16BigEndian(entries[2..]);
+            if (tag == 0x0112 && type == 3)
+            {
+                int value = little ? BinaryPrimitives.ReadUInt16LittleEndian(entries[8..]) : BinaryPrimitives.ReadUInt16BigEndian(entries[8..]);
+                return value is >= 1 and <= 8 ? value : 1;
+            }
+        }
+
+        return 1;
     }
 
     private static (int Width, int Height, int Components) ReadFrame(byte marker, ReadOnlySpan<byte> segment)
@@ -195,13 +280,21 @@ internal sealed class ImageData
         return format.Length == 0 ? string.Empty : $" ({format})";
     }
 
-    public int Write(PdfWriter writer)
+    /// <summary>Writes the image XObject; <paramref name="written"/> maps content hashes to objects already written, so identical soft masks are shared.</summary>
+    public int Write(PdfWriter writer, Dictionary<string, int> written)
     {
-        string smask = SoftMask is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" /SMask {SoftMask.Write(writer)} 0 R");
+        if (written.TryGetValue(ContentHash, out int existing))
+        {
+            return existing;
+        }
+
+        string smask = SoftMask is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" /SMask {SoftMask.Write(writer, written)} 0 R");
         string dictionary = Dictionary() + smask;
-        return IsJpeg
+        int id = IsJpeg
             ? writer.AddStream(dictionary + " /Filter /DCTDecode", Data, compress: false)
             : writer.AddStream(dictionary, Data);
+        written.Add(ContentHash, id);
+        return id;
     }
 
     private string Dictionary()
