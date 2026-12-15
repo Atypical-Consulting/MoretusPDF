@@ -1,0 +1,2 @@
+# PDFs are binary even when every byte is ASCII: CR LF in xref tables must survive core.autocrlf.
+*.pdf binary
