@@ -134,23 +134,29 @@ internal static class Raster
 
     public static RasterImage Page1(byte[] pdf, string name)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "MoretusPDF.Tests", "raster");
-        Directory.CreateDirectory(directory);
-        string input = Path.Combine(directory, name + ".pdf");
-        string output = Path.Combine(directory, name + ".png");
-        File.WriteAllBytes(input, pdf);
-        File.Delete(output);
-        using (Process process = Process.Start(new ProcessStartInfo("/usr/bin/sips", ["-s", "format", "png", input, "--out", output]) { RedirectStandardOutput = true, RedirectStandardError = true })!)
+        // A private directory per call: test runs (both TFMs run in parallel) never share a file.
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("MoretusPDF.Tests-raster-");
+        try
         {
-            process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            Assert.Equal(0, process.ExitCode);
-        }
+            string input = Path.Combine(directory.FullName, name + ".pdf");
+            string output = Path.Combine(directory.FullName, name + ".png");
+            File.WriteAllBytes(input, pdf);
+            using (Process process = Process.Start(new ProcessStartInfo("/usr/bin/sips", ["-s", "format", "png", input, "--out", output]) { RedirectStandardOutput = true, RedirectStandardError = true })!)
+            {
+                process.StandardOutput.ReadToEnd();
+                process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                Assert.Equal(0, process.ExitCode);
+            }
 
-        ImageData png = ImageData.FromBytes(File.ReadAllBytes(output));
-        Assert.Equal(8, png.BitsPerComponent);
-        return new RasterImage(png);
+            ImageData png = ImageData.FromBytes(File.ReadAllBytes(output));
+            Assert.Equal(8, png.BitsPerComponent);
+            return new RasterImage(png);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 }
 
