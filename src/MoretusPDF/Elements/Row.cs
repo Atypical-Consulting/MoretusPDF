@@ -1,6 +1,13 @@
 namespace MoretusPDF.Elements;
 
-internal sealed record RowItem(bool Relative, float Size, ContainerElement Content);
+internal enum RowItemType
+{
+    Relative,
+    Constant,
+    Auto,
+}
+
+internal sealed record RowItem(RowItemType Type, float Size, ContainerElement Content);
 
 /// <summary>Places items side by side; every item is drawn with the height of the tallest one.</summary>
 internal sealed class RowElement : Element
@@ -29,7 +36,7 @@ internal sealed class RowElement : Element
 
     public override SpacePlan Measure(RenderContext context, Size available)
     {
-        float[]? widths = Widths([.. Items.Select(i => (i.Relative, i.Size))], Spacing, available.Width);
+        float[]? widths = ItemWidths(context, available.Width);
         if (widths is null)
         {
             return SpacePlan.Wrap;
@@ -59,7 +66,7 @@ internal sealed class RowElement : Element
 
     public override void Draw(RenderContext context, Size available)
     {
-        float[] widths = Widths([.. Items.Select(i => (i.Relative, i.Size))], Spacing, available.Width) ?? [.. Items.Select(_ => 0f)];
+        float[] widths = ItemWidths(context, available.Width) ?? [.. Items.Select(_ => 0f)];
         if (done.Length != Items.Count)
         {
             done = new bool[Items.Count];
@@ -85,6 +92,30 @@ internal sealed class RowElement : Element
         {
             done = [];
         }
+    }
+
+    /// <summary>Widths of the items; an auto item is as wide as its content measured without constraint.</summary>
+    private float[]? ItemWidths(RenderContext context, float available)
+    {
+        List<(bool Relative, float Size)> columns = new(Items.Count);
+        foreach (RowItem item in Items)
+        {
+            if (item.Type != RowItemType.Auto)
+            {
+                columns.Add((item.Type == RowItemType.Relative, item.Size));
+                continue;
+            }
+
+            SpacePlan natural = item.Content.Measure(context, Size.Max);
+            if (natural.IsWrap)
+            {
+                return null;
+            }
+
+            columns.Add((false, natural.Width));
+        }
+
+        return Widths(columns, Spacing, available);
     }
 
     private bool IsDone(int index) => index < done.Length && done[index];
