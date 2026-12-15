@@ -122,7 +122,9 @@ public sealed class TypographyRobustnessTests
                     }
                 }
 
-                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"{context}: took {clock.Elapsed}");
+                // A hang guard, not a benchmark: wall-clock time, so the budget leaves room for the full
+                // suite of both target frameworks running at once under coverage instrumentation.
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"{context}: took {clock.Elapsed}");
                 total++;
             }
         }
