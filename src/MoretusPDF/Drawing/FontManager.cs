@@ -34,7 +34,8 @@ public static class FontManager
     /// <summary>
     /// The fonts for one text style: <paramref name="families"/> that are registered, in the given
     /// order (the first registered family when none is), then every other registered family in
-    /// registration order. In each family the face is chosen with the CSS font matching rules.
+    /// registration order. Family names are case-insensitive. In each family the face is chosen with
+    /// the CSS font matching rules.
     /// </summary>
     internal static FontSet Resolve(IReadOnlyList<string>? families, int weight, bool italic)
     {
@@ -69,7 +70,10 @@ public static class FontManager
         }
 
         order.AddRange(registered.Where(f => !order.Contains(f, StringComparer.Ordinal)));
-        ResolvedFont[] candidates = [.. order.Select(family => Match([.. snapshot.Where(f => f.Family == family).Select(f => f.Font)], weight, italic))];
+
+        // Family names compare without case everywhere, so every face registered under any spelling
+        // of a family belongs to it, whichever spelling was registered first.
+        ResolvedFont[] candidates = [.. order.Select(family => Match([.. snapshot.Where(f => string.Equals(f.Family, family, StringComparison.OrdinalIgnoreCase)).Select(f => f.Font)], weight, italic))];
         return new FontSet(candidates);
     }
 
@@ -126,7 +130,7 @@ public static class FontManager
             foreach (OpenTypeFont face in faces)
             {
                 string name = family ?? face.FamilyName;
-                if (!fonts.Any(f => f.Family == name && f.Font.PostScriptName == face.PostScriptName))
+                if (!fonts.Any(f => string.Equals(f.Family, name, StringComparison.OrdinalIgnoreCase) && f.Font.PostScriptName == face.PostScriptName))
                 {
                     fonts = fonts.Add((name, face));
                 }
