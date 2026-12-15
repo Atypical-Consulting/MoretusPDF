@@ -251,6 +251,68 @@ internal static partial class PdfRepair
     }
 
     /// <summary>
+    /// The longest prefix of decoded content that ends with a whole line outside any string,
+    /// hex string or comment. What decodes before the damage of a Flate stream usually stops in
+    /// the middle of a token (an unclosed string, half an operator), which strict parsers such as
+    /// qpdf reject; cutting at the last clean end of line keeps every complete operation.
+    /// </summary>
+    public static byte[] CompleteLines(ReadOnlySpan<byte> content)
+    {
+        int clean = 0;
+        int depth = 0;
+        bool hex = false;
+        bool comment = false;
+        for (int index = 0; index < content.Length; index++)
+        {
+            byte c = content[index];
+            bool endOfLine = c is (byte)'\r' or (byte)'\n';
+            if (depth > 0)
+            {
+                if (c == '\\')
+                {
+                    index++;
+                }
+                else if (c == '(')
+                {
+                    depth++;
+                }
+                else if (c == ')')
+                {
+                    depth--;
+                }
+            }
+            else if (hex)
+            {
+                hex = c != '>';
+            }
+            else if (comment)
+            {
+                comment = !endOfLine;
+                clean = endOfLine ? index + 1 : clean;
+            }
+            else if (c == '(')
+            {
+                depth = 1;
+            }
+            else if (c == '<')
+            {
+                hex = index + 1 < content.Length && content[index + 1] != '<';
+                index += hex ? 0 : 1;
+            }
+            else if (c == '%')
+            {
+                comment = true;
+            }
+            else if (endOfLine)
+            {
+                clean = index + 1;
+            }
+        }
+
+        return content[..clean].ToArray();
+    }
+
+    /// <summary>
     /// True when decoded content contains an operator that paints (text, path fill or stroke,
     /// XObject, shading, inline image): what a viewer draws from the part of a damaged stream
     /// that decodes. Garbage that decodes to a byte or two before the damage paints nothing.

@@ -174,17 +174,9 @@ public sealed partial class ReviewApiTests
         Assert.Empty(relative);
     }
 
-    private static string RepositoryFile(string name)
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "MoretusPDF.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        return Path.Combine(directory.FullName, name);
-    }
+    // README.md is copied next to the tests (see the .csproj), so this also runs from a published
+    // test app, as in the read-only container job.
+    private static string RepositoryFile(string name) => Path.Combine(AppContext.BaseDirectory, name);
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\]\((?!https?:|#|mailto:)[^)]+\)")]
     private static partial System.Text.RegularExpressions.Regex RelativeLink();
