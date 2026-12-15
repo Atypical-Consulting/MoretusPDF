@@ -56,6 +56,9 @@ internal static class DocumentRenderer
 {
     private const int MaxPages = 100_000;
 
+    /// <summary>Consecutive pages whose content is unfinished yet empty (page breaks) before the layout is declared stuck.</summary>
+    private const int MaxEmptyPages = 1_000;
+
     /// <summary>
     /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y".
     /// The document is composed again for each pass, so no layout state leaks between passes.
@@ -91,6 +94,7 @@ internal static class DocumentRenderer
     {
         List<(PageSet Set, byte[] Content)> pages = [];
         RenderContext context = new(resources) { TotalPages = total };
+        int emptyPages = 0;
         foreach (PageSet set in sets)
         {
             Size page = new(set.Size.Width, set.Size.Height);
@@ -112,9 +116,16 @@ internal static class DocumentRenderer
                 SpacePlan footer = Fixed(context, set.Footer, area, "footer");
                 Size content = new(area.Width, area.Height - header.Height - footer.Height);
                 SpacePlan plan = set.Content.Measure(context, content);
-                if (plan.IsWrap || content.Height < 0 || (!plan.IsFull && plan.Height <= 0))
+                if (plan.IsWrap || content.Height < 0)
                 {
                     throw new DocumentLayoutException($"Content does not fit on page {context.PageNumber}: an element is larger than the space between header and footer ({PdfFormat.Num(content.Width)} x {PdfFormat.Num(content.Height)} pt).");
+                }
+
+                // A page break legitimately yields an unfinished empty page; an endless run of them means no progress.
+                emptyPages = !plan.IsFull && plan.Height <= Element.Epsilon ? emptyPages + 1 : 0;
+                if (emptyPages > MaxEmptyPages)
+                {
+                    throw new DocumentLayoutException($"The layout does not converge: {MaxEmptyPages} consecutive empty pages ending on page {context.PageNumber}.");
                 }
 
                 canvas.Translate(set.MarginLeft, set.MarginTop);

@@ -65,7 +65,11 @@ internal sealed class Canvas
 
     public void Restore() => content.Append("Q\n");
 
-    public void Scale(float factor) => content.Append(CultureInfo.InvariantCulture, $"{Num(factor)} 0 0 {Num(factor)} 0 0 cm\n");
+    public void Scale(float factor) => Transform(factor, 0, 0, factor, 0, 0);
+
+    /// <summary>Concatenates an affine matrix to the current one (PDF <c>cm</c>); wrap it in <see cref="Save"/>/<see cref="Restore"/>.</summary>
+    public void Transform(double a, double b, double c, double d, double e, double f) =>
+        content.Append(CultureInfo.InvariantCulture, $"{Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm\n");
 
     public void FillRectangle(float x, float y, float width, float height, PdfColor color)
     {

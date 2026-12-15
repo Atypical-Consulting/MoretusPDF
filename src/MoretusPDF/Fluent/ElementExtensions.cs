@@ -5,7 +5,7 @@ using MoretusPDF.Rendering;
 namespace MoretusPDF.Fluent;
 
 /// <summary>Layout modifiers and content elements for <see cref="IContainer"/>.</summary>
-public static class ElementExtensions
+public static partial class ElementExtensions
 {
     /// <summary>Applies a reusable style function, for example <c>.Element(CellStyle)</c>.</summary>
     public static IContainer Element(this IContainer element, Func<IContainer, IContainer> handler)
@@ -266,7 +266,7 @@ public static class ElementExtensions
     }
 
     /// <summary>Changes the element if it is already a <typeparamref name="T"/>, else wraps the content in a new one.</summary>
-    private static T Modify<T>(this IContainer element, Action<T> change)
+    internal static T Modify<T>(this IContainer element, Action<T> change)
         where T : ContainerElement, new()
     {
         if (element is T existing)

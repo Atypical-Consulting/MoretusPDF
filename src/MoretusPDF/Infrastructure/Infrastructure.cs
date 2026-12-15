@@ -54,6 +54,19 @@ public enum Unit
     Mil,
 }
 
+/// <summary>How <c>AspectRatio</c> sizes its box from the available space.</summary>
+public enum AspectRatioOption
+{
+    /// <summary>Full available width; height from the ratio.</summary>
+    FitWidth,
+
+    /// <summary>Full available height; width from the ratio.</summary>
+    FitHeight,
+
+    /// <summary>The largest box of that ratio inside the available space.</summary>
+    FitArea,
+}
+
 /// <summary>Document information dictionary entries. The creation date comes from the <see cref="TimeProvider"/>.</summary>
 public sealed class DocumentMetadata
 {
