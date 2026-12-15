@@ -40,6 +40,14 @@ internal sealed class EnsureSpaceElement : ContainerElement
         // test passes again, instead of a box shrunk to the split content (empty for a page break).
         return available.Height < MinHeight ? SpacePlan.Wrap : plan with { Height = Math.Max(plan.Height, MinHeight) };
     }
+
+    public override void Draw(RenderContext context, Size available)
+    {
+        // The content itself keeps its own size (as in QuestPDF): only the box claimed from the parent is MinHeight.
+        SpacePlan plan = Child.Measure(context, available);
+        bool inflated = plan.Type == SpacePlanType.PartialRender && plan.Height < MinHeight;
+        Child.Draw(context, inflated ? new Size(available.Width, plan.Height) : available);
+    }
 }
 
 /// <summary>Draws the content on the first page it appears on only (state never resets within a pass).</summary>
