@@ -315,7 +315,7 @@ public static class TextStyleExtensions
             ArgumentException.ThrowIfNullOrWhiteSpace(value, nameof(values));
         }
 
-        return Checked(style) with { Families = [.. values] };
+        return Checked(style) with { Families = new([.. values]) };
     }
 
     /// <summary>Text colour.</summary>

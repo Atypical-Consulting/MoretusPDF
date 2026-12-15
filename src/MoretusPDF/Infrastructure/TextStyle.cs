@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace MoretusPDF.Infrastructure;
 
 /// <summary>Immutable text style. Unset values are inherited from the enclosing default text style.</summary>
@@ -9,7 +11,7 @@ public sealed record TextStyle
     internal float? Size { get; init; }
 
     /// <summary>Families in fallback order: per character, the first one that has the glyph wins.</summary>
-    internal IReadOnlyList<string>? Families { get; init; }
+    internal FontFamilies? Families { get; init; }
 
     internal string? Color { get; init; }
 
@@ -45,6 +47,25 @@ public sealed record TextStyle
         LetterSpacingFactor = LetterSpacingFactor ?? parent.LetterSpacingFactor,
         Position = Position ?? parent.Position,
     };
+}
+
+/// <summary>Font family names compared by value, so that <see cref="TextStyle"/> keeps record equality.</summary>
+internal sealed class FontFamilies(IList<string> names) : ReadOnlyCollection<string>(names), IEquatable<FontFamilies>
+{
+    public bool Equals(FontFamilies? other) => other is not null && this.SequenceEqual(other, StringComparer.Ordinal);
+
+    public override bool Equals(object? obj) => Equals(obj as FontFamilies);
+
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        foreach (string name in this)
+        {
+            hash.Add(name, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>Vertical position of a span relative to the baseline.</summary>
