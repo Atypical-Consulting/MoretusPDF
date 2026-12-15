@@ -77,6 +77,8 @@ internal sealed class LayersElement : Element
 
     public override SpacePlan Measure(RenderContext context, Size available) => Primary.Measure(context, available);
 
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Primary.ContentOffset(context, available);
+
     public override void Draw(RenderContext context, Size available)
     {
         foreach ((ContainerElement layer, bool primary) in Layers)
@@ -116,6 +118,18 @@ internal sealed class ScaleToFitElement : ContainerElement
         context.Canvas.Scale(scale);
         Child.Draw(context, Scaled(available, scale));
         context.Canvas.Restore();
+    }
+
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available)
+    {
+        float scale = FindScale(context, available);
+        if (scale <= 0)
+        {
+            return (0, 0);
+        }
+
+        (float x, float y) = Child.ContentOffset(context, Scaled(available, scale));
+        return (x * scale, y * scale);
     }
 
     private static Size Scaled(Size available, float scale) => new(available.Width / scale, available.Height / scale);

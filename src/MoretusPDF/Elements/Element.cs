@@ -52,6 +52,12 @@ internal abstract class Element
 
     public abstract void Draw(RenderContext context, Size available);
 
+    /// <summary>
+    /// Where <see cref="Draw"/> puts the measured box of this element, relative to the space offered: not the
+    /// origin when the element positions its content inside that space (alignment of a box or of text lines).
+    /// </summary>
+    public virtual (float X, float Y) ContentOffset(RenderContext context, Size available) => (0, 0);
+
     public virtual void ApplyTextStyle(TextStyle style)
     {
         foreach (Element child in Children)
@@ -82,6 +88,8 @@ internal class ContainerElement : Element, IContainer
     public override SpacePlan Measure(RenderContext context, Size available) => Child.Measure(context, available);
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, available);
+
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, available);
 }
 
 internal sealed class PaddingElement : ContainerElement
@@ -109,9 +117,14 @@ internal sealed class PaddingElement : ContainerElement
     public override void Draw(RenderContext context, Size available)
     {
         context.Canvas.Translate(Left, Top);
-        Child.Draw(context, new Size(Math.Max(0, available.Width - Left - Right), Math.Max(0, available.Height - Top - Bottom)));
+        Child.Draw(context, Inner(available));
         context.Canvas.Translate(-Left, -Top);
     }
+
+    /// <summary>The measured box includes the padding, so it moves exactly as the content does.</summary>
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, Inner(available));
+
+    private Size Inner(Size available) => new(Math.Max(0, available.Width - Left - Right), Math.Max(0, available.Height - Top - Bottom));
 }
 
 internal sealed class BorderElement : ContainerElement
@@ -166,13 +179,30 @@ internal sealed class AlignmentElement : ContainerElement
             return;
         }
 
+        (float x, float y, Size size) = Place(available, plan);
+        context.Canvas.Translate(x, y);
+        Child.Draw(context, size);
+        context.Canvas.Translate(-x, -y);
+    }
+
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available)
+    {
+        SpacePlan plan = Child.Measure(context, available);
+        if (plan.IsWrap)
+        {
+            return (0, 0);
+        }
+
+        (float x, float y, Size size) = Place(available, plan);
+        (float childX, float childY) = Child.ContentOffset(context, size);
+        return (x + childX, y + childY);
+    }
+
+    private (float X, float Y, Size Size) Place(Size available, SpacePlan plan)
+    {
         float width = Horizontal is null ? available.Width : plan.Width;
         float height = Vertical is null ? available.Height : plan.Height;
-        float x = (available.Width - width) * (Horizontal ?? 0);
-        float y = (available.Height - height) * (Vertical ?? 0);
-        context.Canvas.Translate(x, y);
-        Child.Draw(context, new Size(width, height));
-        context.Canvas.Translate(-x, -y);
+        return ((available.Width - width) * (Horizontal ?? 0), (available.Height - height) * (Vertical ?? 0), new Size(width, height));
     }
 }
 
@@ -206,6 +236,8 @@ internal sealed class ConstrainedElement : ContainerElement
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, Inner(available));
 
+    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, Inner(available));
+
     private Size Inner(Size available) =>
         new(Math.Min(available.Width, MaxWidth ?? float.MaxValue), Math.Min(available.Height, MaxHeight ?? float.MaxValue));
 }
@@ -231,7 +263,9 @@ internal sealed class HyperlinkElement : ContainerElement
             return;
         }
 
-        context.Canvas.AddLink(0, 0, plan.Width, plan.Height, Url);
+        // Where the content places itself (aligned text, an alignment container), the link follows it.
+        (float x, float y) = Child.ContentOffset(context, available);
+        context.Canvas.AddLink(x, y, plan.Width, plan.Height, Url);
         Child.Draw(context, available);
     }
 }
