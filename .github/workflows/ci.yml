@@ -15,14 +15,70 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Every PDF saved by the tests goes through qpdf --check: a missing qpdf is an error here.
+      MORETUS_REQUIRE_QPDF: '1'
+      MORETUS_TEST_OUTPUT: ${{ github.workspace }}/test-output
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
           dotnet-version: 10.0.x
+
+      - name: Install qpdf (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y qpdf
+      - name: Install qpdf (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install qpdf --no-progress -y
+          $exe = Get-ChildItem 'C:\Program Files\qpdf*', 'C:\ProgramData\chocolatey\lib\qpdf' -Recurse -Filter qpdf.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'qpdf.exe not found after choco install' }
+          Add-Content $env:GITHUB_PATH $exe.DirectoryName
+      - run: qpdf --version
+
       - run: dotnet build -c Release
-      - run: dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
+
+      - name: Test with coverage (Linux)
+        if: runner.os == 'Linux'
+        run: >
+          dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
+          --results-directory "$RUNNER_TEMP/coverage"
+          -- --coverlet --coverlet-output-format cobertura --coverlet-include "[MoretusPDF]*"
+      - name: Test
+        if: runner.os != 'Linux'
+        run: dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
+
+      # Measured on src/MoretusPDF: 93.1% of lines, 80.2% of branches. Fail when a change drops below.
+      - name: Enforce coverage (lines >= 92%, branches >= 79%)
+        if: runner.os == 'Linux'
+        run: |
+          for f in "$RUNNER_TEMP"/coverage/coverage.cobertura.*.xml; do
+            rates=$(grep -o -m1 'line-rate="[0-9.]*" branch-rate="[0-9.]*"' "$f" | head -1)
+            line=$(echo "$rates" | cut -d'"' -f2)
+            branch=$(echo "$rates" | cut -d'"' -f4)
+            echo "$(basename "$f"): lines $line, branches $branch"
+            awk -v l="$line" -v b="$branch" 'BEGIN { exit !(l >= 0.92 && b >= 0.79) }' \
+              || { echo "::error::Coverage below the threshold (lines 92%, branches 79%)"; exit 1; }
+          done
+      - name: Upload coverage
+        if: runner.os == 'Linux' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/coverage/*.xml
+          if-no-files-found: ignore
+
+      # Generated PDFs, files that failed validation (*.invalid) and visual diffs (visual/*.png).
+      - name: Upload generated PDFs and visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.os }}
+          path: test-output
+          if-no-files-found: ignore
 
   # Production runs in Linux x64 containers whose root filesystem is read-only; only /tmp is writable.
   read-only-container:
