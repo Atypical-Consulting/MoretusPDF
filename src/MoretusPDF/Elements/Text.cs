@@ -50,8 +50,10 @@ internal sealed class TextSpan
 /// <summary>A paragraph of styled spans, wrapped on spaces, split across pages line by line.</summary>
 internal sealed class TextElement : Element
 {
-    private int currentLine;
-    private (float Width, int Page, int Total, List<Line> Lines)? cache;
+    // Resume point: offset in the paragraph's characters of the first one not drawn yet. An offset, not a
+    // line index, because the remaining text may be laid out at another width on the next page.
+    private int resume;
+    private (float Width, int Page, int Total, int Resume, List<Line> Lines)? cache;
 
     public List<TextSpan> Spans { get; } = [];
 
@@ -77,12 +79,18 @@ internal sealed class TextElement : Element
         }
 
         (int end, float height) = Fit(lines, available.Height);
-        if (end == currentLine)
+        if (end == 0)
         {
             return SpacePlan.Wrap;
         }
 
-        float width = lines.Skip(currentLine).Take(end - currentLine).Max(l => l.Width);
+        // A glyph wider than the box would be drawn outside it: report that it does not fit.
+        float width = lines.Take(end).Max(l => l.Width);
+        if (width > available.Width + Epsilon)
+        {
+            return SpacePlan.Wrap;
+        }
+
         return end == lines.Count ? SpacePlan.Full(width, height) : SpacePlan.Partial(width, height);
     }
 
@@ -91,7 +99,7 @@ internal sealed class TextElement : Element
         List<Line> lines = Layout(context, available.Width);
         (int end, _) = Fit(lines, available.Height);
         float y = 0;
-        for (int i = currentLine; i < end; i++)
+        for (int i = 0; i < end; i++)
         {
             Line line = lines[i];
             float x = (available.Width - line.Width) * Alignment;
@@ -103,13 +111,13 @@ internal sealed class TextElement : Element
             y += line.Height;
         }
 
-        currentLine = end >= lines.Count ? 0 : end;
+        resume = end >= lines.Count ? 0 : lines[end - 1].End;
     }
 
-    private (int End, float Height) Fit(List<Line> lines, float available)
+    private static (int End, float Height) Fit(List<Line> lines, float available)
     {
         float height = 0;
-        int i = currentLine;
+        int i = 0;
         while (i < lines.Count && height + lines[i].Height <= available + Epsilon)
         {
             height += lines[i].Height;
@@ -124,26 +132,35 @@ internal sealed class TextElement : Element
         bool dynamic = Spans.Any(s => s.Dynamic is not null);
         int page = dynamic ? context.PageNumber : 0;
         int total = dynamic ? context.TotalPages : 0;
-        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total)
+        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Resume == resume)
         {
             return hit.Lines;
         }
 
         LineBuilder builder = new(width);
+        int offset = 0;
         foreach (TextSpan span in Spans)
         {
             ResolvedStyle style = span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.");
             string text = span.Dynamic?.Invoke(context) ?? span.Text;
             StringBuilder word = new();
+            int wordStart = offset;
             foreach (char c in text)
             {
+                if (offset++ < resume)
+                {
+                    wordStart = offset;
+                    continue;
+                }
+
                 if (c == '\n' || (char.IsWhiteSpace(c) && c is not '\u00A0' and not '\u202F'))
                 {
-                    builder.AddWord(word.ToString(), style);
+                    builder.AddWord(word.ToString(), style, wordStart);
                     word.Clear();
+                    wordStart = offset;
                     if (c == '\n')
                     {
-                        builder.Break(style);
+                        builder.Break(style, offset);
                     }
                     else if (c != '\r')
                     {
@@ -156,17 +173,18 @@ internal sealed class TextElement : Element
                 }
             }
 
-            builder.AddWord(word.ToString(), style);
+            builder.AddWord(word.ToString(), style, wordStart);
         }
 
-        List<Line> lines = builder.Finish();
-        cache = (width, page, total, lines);
+        List<Line> lines = builder.Finish(offset);
+        cache = (width, page, total, resume, lines);
         return lines;
     }
 
     private sealed record Run(string Text, ResolvedStyle Style, float X);
 
-    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline);
+    /// <summary>A laid-out line; <paramref name="End"/> is the character offset where the next line starts.</summary>
+    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline, int End);
 
     /// <summary>Greedy line breaking. Pieces of one word may carry different styles and never break apart.</summary>
     private sealed class LineBuilder(float maxWidth)
@@ -177,12 +195,18 @@ internal sealed class TextElement : Element
         private readonly List<ResolvedStyle> spaces = [];
         private float lineWidth;
         private float wordWidth;
+        private int wordStart;
         private ResolvedStyle? lastStyle;
 
-        public void AddWord(string text, ResolvedStyle style)
+        public void AddWord(string text, ResolvedStyle style, int start)
         {
             if (text.Length > 0)
             {
+                if (word.Count == 0)
+                {
+                    wordStart = start;
+                }
+
                 word.Add((text, style));
                 wordWidth += style.Width(text);
                 lastStyle = style;
@@ -198,18 +222,18 @@ internal sealed class TextElement : Element
             }
         }
 
-        public void Break(ResolvedStyle style)
+        public void Break(ResolvedStyle style, int end)
         {
             FlushWord();
-            EndLine(style);
+            EndLine(style, end);
         }
 
-        public List<Line> Finish()
+        public List<Line> Finish(int end)
         {
             FlushWord();
             if (line.Count > 0)
             {
-                EndLine(lastStyle!);
+                EndLine(lastStyle!, end);
             }
 
             return lines;
@@ -225,7 +249,7 @@ internal sealed class TextElement : Element
             float spaceWidth = spaces.Sum(s => s.Width(" "));
             if (line.Count > 0 && lineWidth + spaceWidth + wordWidth > maxWidth + Epsilon)
             {
-                EndLine(line[^1].Style);
+                EndLine(line[^1].Style, wordStart);
             }
 
             if (line.Count > 0)
@@ -251,6 +275,7 @@ internal sealed class TextElement : Element
 
         private void SplitLongWord()
         {
+            int position = wordStart;
             foreach ((string text, ResolvedStyle style) in word)
             {
                 StringRuneEnumerator runes = text.EnumerateRunes();
@@ -260,16 +285,17 @@ internal sealed class TextElement : Element
                     float width = style.Width(piece);
                     if (line.Count > 0 && lineWidth + width > maxWidth + Epsilon)
                     {
-                        EndLine(style);
+                        EndLine(style, position);
                     }
 
                     line.Add((piece, style));
                     lineWidth += width;
+                    position += piece.Length;
                 }
             }
         }
 
-        private void EndLine(ResolvedStyle fallback)
+        private void EndLine(ResolvedStyle fallback, int end)
         {
             List<Run> runs = [];
             float x = 0;
@@ -299,7 +325,7 @@ internal sealed class TextElement : Element
             ResolvedStyle tallest = styles.MaxBy(s => s.LineHeight)!;
             float height = tallest.LineHeight;
             float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
-            lines.Add(new Line(runs, lineWidth, height, baseline));
+            lines.Add(new Line(runs, lineWidth, height, baseline, end));
             line.Clear();
             lineWidth = 0;
         }
