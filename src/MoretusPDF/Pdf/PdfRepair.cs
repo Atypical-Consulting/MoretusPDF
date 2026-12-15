@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -16,17 +17,23 @@ internal static partial class PdfRepair
     private static readonly byte[] EndStreamKeyword = "endstream"u8.ToArray();
     private static readonly byte[] LengthKey = "/Length"u8.ToArray();
 
+    /// <summary>Content operators that put marks on the page.</summary>
+    private static readonly FrozenSet<string> PaintOperators = FrozenSet.Create(StringComparer.Ordinal, "Tj", "TJ", "'", "\"", "Do", "f", "F", "f*", "S", "s", "B", "B*", "b", "b*", "sh", "EI");
+
     /// <summary>
     /// Fixes a stream <c>/Length</c> that PdfPig cannot recover from, although qpdf and PDFium
     /// search for <c>endstream</c>: a direct length running past the end of the file, or an
     /// indirect length whose object is absent from a file without object streams. The entry is
     /// replaced, padded with spaces to the same width (so no offset moves), by the distance to the
-    /// next <c>endstream</c>. Returns the input itself when nothing needs repair.
+    /// next <c>endstream</c>. Stream data is never read as PDF syntax: a valid length (direct, or
+    /// indirect and resolved to its integer object) is skipped only when <c>endstream</c> follows
+    /// it, and the scan stops at the first stream whose end is uncertain. Returns the input itself
+    /// when nothing needs repair.
     /// </summary>
     public static byte[] StreamLengths(byte[] pdf)
     {
         byte[]? repaired = null;
-        HashSet<long>? objects = null;
+        Dictionary<long, long?>? objects = null;
         bool scanned = false;
         int search = 0;
         while (search < pdf.Length)
@@ -39,9 +46,9 @@ internal static partial class PdfRepair
 
             keyword += search;
             search = keyword + StreamKeyword.Length;
-            if (keyword >= 3 && pdf.AsSpan(keyword - 3, 3).SequenceEqual("end"u8))
+            if (!AfterDictionary(pdf, keyword))
             {
-                continue;
+                continue; // "endstream", or "stream" inside a word or a string.
             }
 
             int start = search;
@@ -49,27 +56,52 @@ internal static partial class PdfRepair
             start += start < pdf.Length && pdf[start] == '\n' ? 1 : 0;
             if (LengthEntry(pdf, keyword) is not LengthValue entry)
             {
-                continue;
+                break; // Where this stream's data ends is unknown: never scan it as syntax.
             }
 
             if (entry.Reference is not null && !scanned)
             {
-                objects = ObjectNumbers(pdf);
+                objects = Objects(pdf);
                 scanned = true;
             }
 
-            bool broken = entry.Reference is long number
-                ? objects is not null && !objects.Contains(number)
-                : start + entry.Length > pdf.Length;
-            int end = pdf.AsSpan(start).IndexOf(EndStreamKeyword);
+            bool broken;
+            long length = entry.Length;
+            if (entry.Reference is long number)
+            {
+                if (objects is null)
+                {
+                    break; // The length may sit in an object stream: unknown.
+                }
+
+                broken = !objects.TryGetValue(number, out long? value);
+                if (!broken)
+                {
+                    if (value is not long resolved)
+                    {
+                        break; // Not a plain integer object: unknown.
+                    }
+
+                    length = resolved;
+                }
+            }
+            else
+            {
+                broken = start + entry.Length > pdf.Length;
+            }
+
             if (!broken)
             {
-                // Plausible length: skip the (possibly binary) data, never scan it as PDF syntax. An
-                // indirect length is not resolved here, so skip to the next endstream.
-                search = entry.Reference is null ? (int)(start + entry.Length) : end < 0 ? pdf.Length : start + end;
+                if (!EndsAt(pdf, start + length))
+                {
+                    break; // A plausible but wrong length: the end of the data is uncertain.
+                }
+
+                search = (int)(start + length);
                 continue;
             }
 
+            int end = pdf.AsSpan(start).IndexOf(EndStreamKeyword);
             if (end < 0)
             {
                 break;
@@ -89,6 +121,30 @@ internal static partial class PdfRepair
         }
 
         return repaired ?? pdf;
+    }
+
+    /// <summary>True when the <c>stream</c> keyword at <paramref name="keyword"/> directly follows a dictionary's <c>&gt;&gt;</c>.</summary>
+    private static bool AfterDictionary(byte[] pdf, int keyword)
+    {
+        int i = keyword - 1;
+        while (i >= 0 && IsWhitespace((char)pdf[i]))
+        {
+            i--;
+        }
+
+        return i >= 1 && pdf[i] == '>' && pdf[i - 1] == '>';
+    }
+
+    /// <summary>True when the stream data ending at <paramref name="end"/> is followed by <c>endstream</c> (after optional whitespace).</summary>
+    private static bool EndsAt(byte[] pdf, long end)
+    {
+        if (end < 0 || end > pdf.Length)
+        {
+            return false;
+        }
+
+        int at = Skip(pdf, (int)end, IsWhitespace);
+        return pdf.AsSpan(at).StartsWith(EndStreamKeyword);
     }
 
     /// <summary>
@@ -130,30 +186,133 @@ internal static partial class PdfRepair
     /// <summary>Number of bytes Flate data decodes to, or -1 when it is corrupt (see <see cref="Inflates"/>).</summary>
     public static long InflatedLength(ReadOnlySpan<byte> data)
     {
+        byte[] inflated = Inflate(data, out bool damaged);
+        return damaged ? -1 : inflated.Length;
+    }
+
+    /// <summary>
+    /// Decodes Flate data as viewers do: everything up to the end of the data, or up to the first
+    /// corrupt byte, where <paramref name="damaged"/> is set. A truncated stream is not damaged.
+    /// </summary>
+    public static byte[] Inflate(ReadOnlySpan<byte> data, out bool damaged)
+    {
+        damaged = false;
         if (data.Length == 0)
         {
-            return 0;
+            return [];
         }
 
         // zlib header (deflate method, valid check bits) is optional in practice: try raw deflate too.
         bool zlib = data.Length >= 2 && (data[0] & 0x0F) == 8 && ((data[0] << 8) | data[1]) % 31 == 0;
-        using MemoryStream input = new(data[(zlib ? 2 : 0)..].ToArray());
-        using DeflateStream inflater = new(input, CompressionMode.Decompress);
-        byte[] buffer = new byte[8192];
-        long length = 0;
+        byte[] input = data[(zlib ? 2 : 0)..].ToArray();
+        using MemoryStream output = new();
         try
         {
-            for (int read = inflater.Read(buffer); read > 0; read = inflater.Read(buffer))
-            {
-                length += read;
-            }
-
-            return length;
+            Copy(input, output, long.MaxValue);
+            return output.ToArray();
         }
         catch (InvalidDataException)
         {
-            return -1;
+            damaged = true;
         }
+
+        // A failing read loses the bytes it decoded: decode again, one byte at a time near the
+        // damage, to keep what decodes before it.
+        long safe = output.Length;
+        output.SetLength(0);
+        try
+        {
+            Copy(input, output, safe);
+        }
+        catch (InvalidDataException)
+        {
+            // Reached the damage: output holds what decoded before it (but at most one byte).
+        }
+
+        return output.ToArray();
+
+        static void Copy(byte[] input, MemoryStream output, long chunked)
+        {
+            using MemoryStream source = new(input);
+            using DeflateStream inflater = new(source, CompressionMode.Decompress);
+            byte[] buffer = new byte[8192];
+            while (true)
+            {
+                int size = output.Length < chunked ? (int)Math.Min(buffer.Length, chunked - output.Length) : 1;
+                int read = inflater.Read(buffer, 0, size);
+                if (read == 0)
+                {
+                    return;
+                }
+
+                output.Write(buffer, 0, read);
+            }
+        }
+    }
+
+    /// <summary>
+    /// True when decoded content contains an operator that paints (text, path fill or stroke,
+    /// XObject, shading, inline image): what a viewer draws from the part of a damaged stream
+    /// that decodes. Garbage that decodes to a byte or two before the damage paints nothing.
+    /// Strings and comments are skipped, so their words are never taken for operators.
+    /// </summary>
+    public static bool Paints(ReadOnlySpan<byte> content)
+    {
+        int index = 0;
+        while (index < content.Length)
+        {
+            switch ((char)content[index])
+            {
+                case '(':
+                    // Literal string: balanced parentheses, backslash escapes.
+                    int depth = 0;
+                    for (; index < content.Length; index++)
+                    {
+                        byte c = content[index];
+                        if (c == '\\')
+                        {
+                            index++;
+                        }
+                        else if (c == '(')
+                        {
+                            depth++;
+                        }
+                        else if (c == ')' && --depth == 0)
+                        {
+                            break;
+                        }
+                    }
+
+                    index++;
+                    continue;
+                case '<' when index + 1 < content.Length && content[index + 1] != '<':
+                    int close = content[index..].IndexOf((byte)'>');
+                    index = close < 0 ? content.Length : index + close + 1;
+                    continue;
+                case '%':
+                    int line = content[index..].IndexOfAny((byte)'\r', (byte)'\n');
+                    index = line < 0 ? content.Length : index + line;
+                    continue;
+                default:
+                    break;
+            }
+
+            int end = Skip(content, index, c => !IsWhitespace(c) && !IsDelimiter(c));
+            if (end == index)
+            {
+                index++;
+                continue;
+            }
+
+            if (PaintOperators.Contains(Encoding.Latin1.GetString(content[index..end])))
+            {
+                return true;
+            }
+
+            index = end;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -197,23 +356,29 @@ internal static partial class PdfRepair
         return null;
     }
 
-    /// <summary>Numbers of the objects defined in the file body, or null when object streams may hold more.</summary>
-    private static HashSet<long>? ObjectNumbers(byte[] pdf)
+    /// <summary>
+    /// Objects defined in the file body, each with its value when it is a plain integer (the last
+    /// definition wins, as in an incremental update), or null when object streams may hold more.
+    /// Headers found inside stream data are counted too: that only makes a reference look present,
+    /// and a wrong value is caught by the <c>endstream</c> check.
+    /// </summary>
+    private static Dictionary<long, long?>? Objects(byte[] pdf)
     {
         string text = Encoding.Latin1.GetString(pdf);
-        HashSet<long> numbers = [];
         if (text.Contains("/ObjStm", StringComparison.Ordinal))
         {
             // Objects can hide in object streams: never call a reference missing.
             return null;
         }
 
+        Dictionary<long, long?> objects = [];
         foreach (Match match in ObjectHeader().Matches(text))
         {
-            numbers.Add(long.Parse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture));
+            objects[long.Parse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture)] =
+                match.Groups[2].Success ? long.Parse(match.Groups[2].ValueSpan, CultureInfo.InvariantCulture) : null;
         }
 
-        return numbers;
+        return objects;
     }
 
     private static int Skip(ReadOnlySpan<byte> window, int index, Func<char, bool> predicate)
@@ -228,11 +393,13 @@ internal static partial class PdfRepair
 
     private static bool IsWhitespace(char value) => value is ' ' or '\n' or '\r' or '\t' or '\f' or '\0';
 
+    private static bool IsDelimiter(char value) => value is '(' or ')' or '<' or '>' or '[' or ']' or '{' or '}' or '/' or '%';
+
     private readonly record struct LengthValue(int At, int Width, long Length, long? Reference);
 
     [GeneratedRegex(@"(\d{1,10})\s+(\d{1,5})\s+obj\s*<<(?:(?!endobj).){0,2048}?/Type\s*/Catalog\b", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex Catalog();
 
-    [GeneratedRegex(@"(\d{1,10})\s+\d{1,5}\s+obj\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(\d{1,10})\s+\d{1,5}\s+obj\b(?:\s*(\d{1,12})\s*endobj)?", RegexOptions.CultureInvariant)]
     private static partial Regex ObjectHeader();
 }

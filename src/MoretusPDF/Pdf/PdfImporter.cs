@@ -284,12 +284,35 @@ internal sealed class PdfImporter : IDisposable
         return entries.ToString();
     }
 
-    /// <summary>True when the stream's first filter is FlateDecode (the one PdfPig passes through undecoded on failure).</summary>
-    private bool IsFlateFirst(StreamToken stream)
+    /// <summary>
+    /// The stream's data decoded by our own inflater when its last filter is FlateDecode (the one
+    /// PdfPig passes through undecoded on failure), after the filters before it; null otherwise.
+    /// <paramref name="damaged"/> tells whether the Flate data is corrupt partway (see <see cref="PdfRepair.Inflate"/>).
+    /// </summary>
+    private byte[]? Inflated(StreamToken stream, out bool damaged)
     {
+        damaged = false;
         IToken? filter = Resolve(stream.StreamDictionary.Data.GetValueOrDefault("Filter"));
-        filter = filter is ArrayToken { Length: > 0 } filters ? Resolve(filters.Data[0]) : filter;
-        return filter is NameToken { Data: "FlateDecode" or "Fl" };
+        IToken[] filters = filter is ArrayToken array ? [.. array.Data.Select(Resolve).OfType<IToken>()] : filter is null ? [] : [filter];
+        if (filters.Length == 0 || filters[^1] is not NameToken { Data: "FlateDecode" or "Fl" })
+        {
+            return null;
+        }
+
+        ReadOnlyMemory<byte> data = stream.Data;
+        if (filters.Length > 1)
+        {
+            // Undo the filters before Flate (ASCII85, ASCIIHex...) with PdfPig, then inflate ourselves.
+            Dictionary<NameToken, IToken> before = new() { [NameToken.Filter] = new ArrayToken(filters[..^1]) };
+            if (Resolve(stream.StreamDictionary.Data.GetValueOrDefault("DecodeParms")) is ArrayToken { Length: > 1 } parameters)
+            {
+                before[NameToken.DecodeParms] = new ArrayToken([.. parameters.Data.Take(filters.Length - 1)]);
+            }
+
+            data = new StreamToken(new DictionaryToken(before), stream.Data.ToArray()).Decode(DefaultFilterProvider.Instance);
+        }
+
+        return PdfRepair.Inflate(data.Span, out damaged);
     }
 
     private HashSet<IndirectReference> References(DictionaryToken? dictionary, string key) =>
@@ -393,10 +416,10 @@ internal sealed class PdfImporter : IDisposable
     }
 
     /// <summary>
-    /// Decoded, concatenated content streams of a page, without the ones whose Flate data is corrupt
-    /// (viewers skip them and draw the rest). Also proves the content is readable: throws when the
-    /// page has a corrupt stream and no other stream that decodes to something (garbage can decode
-    /// to nothing by chance).
+    /// Decoded, concatenated content streams of a page, as viewers draw them: a Flate stream
+    /// damaged partway gives the part that decodes before the damage, and is skipped when that part
+    /// paints nothing. Also proves the content is readable: throws when the page has such a corrupt
+    /// stream and no other stream that decodes to something (garbage can decode to nothing by chance).
     /// </summary>
     private byte[] Content(Dictionary<string, IToken> attributes)
     {
@@ -409,20 +432,28 @@ internal sealed class PdfImporter : IDisposable
         {
             if (Resolve(item) is StreamToken stream)
             {
-                bool flate = IsFlateFirst(stream);
-                long inflated = flate ? PdfRepair.InflatedLength(stream.Data.Span) : 0;
-                if (inflated < 0)
+                byte[]? inflated = Inflated(stream, out bool damaged);
+                ReadOnlySpan<byte> data;
+                if (inflated is not null && damaged)
                 {
-                    corrupt = true;
-                    continue;
+                    if (!PdfRepair.Paints(inflated))
+                    {
+                        corrupt = true;
+                        continue;
+                    }
+
+                    data = inflated;
+                }
+                else
+                {
+                    data = stream.Decode(DefaultFilterProvider.Instance).Span;
                 }
 
-                ReadOnlySpan<byte> data = stream.Decode(DefaultFilterProvider.Instance).Span;
                 output.Write(data);
                 output.WriteByte((byte)'\n');
 
                 // PdfPig passes Flate data it cannot decode through raw: count what really inflates.
-                decoded |= flate ? inflated > 0 : data.IndexOfAnyExcept(Blank) >= 0;
+                decoded |= inflated is not null ? inflated.Length > 0 : data.IndexOfAnyExcept(Blank) >= 0;
             }
         }
 
