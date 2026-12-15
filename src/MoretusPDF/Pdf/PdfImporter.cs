@@ -568,7 +568,7 @@ internal sealed class PdfImporter : IDisposable
     /// before <c>endstream</c> (common in Distiller files), that end-of-line is left out so the
     /// copied data ends with its Adler-32 trailer. A stream that inflates but ends early or carries
     /// a wrong Adler-32 trailer is re-compressed as readers decode it. A page content stream damaged
-    /// partway is re-compressed as far as it decodes, cut at its last whole line (<see cref="PdfRepair.Inflate"/>, the decoder
+    /// partway is re-compressed as far as it decodes, with the string it stops inside closed (<see cref="PdfRepair.Inflate"/>, the decoder
     /// <see cref="Content"/> judged it with), so a merged page shows what the same page drawn with
     /// <c>PdfPage</c> shows; when that part paints nothing it is copied empty. Any other stream that
     /// does not inflate makes the document unreadable (the merger skips and reports it).
@@ -596,7 +596,8 @@ internal sealed class PdfImporter : IDisposable
                 throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
             }
 
-            byte[] repaired = PdfRepair.CompleteLines(PdfRepair.Inflate(data, out _));
+            byte[] repaired = PdfRepair.Inflate(data, out bool damaged);
+            repaired = damaged ? PdfRepair.CloseOpenTokens(repaired) : repaired;
             return PdfWriter.Deflate(PdfRepair.Paints(repaired) ? repaired : []);
         }
         finally

@@ -251,26 +251,30 @@ internal static partial class PdfRepair
     }
 
     /// <summary>
-    /// The longest prefix of decoded content that ends with a whole line outside any string,
-    /// hex string or comment. What decodes before the damage of a Flate stream usually stops in
-    /// the middle of a token (an unclosed string, half an operator), which strict parsers such as
-    /// qpdf reject; cutting at the last clean end of line keeps every complete operation.
+    /// Decoded content with the string or hex string it ends inside closed. What decodes before
+    /// the damage of a Flate stream usually stops in the middle of a token (an unclosed string),
+    /// which strict parsers such as qpdf reject as "EOF while reading token". Closing it keeps
+    /// every decoded byte, so the copy reads as the source did: the dangling string is an operand
+    /// without its operator, which paints nothing either way.
     /// </summary>
-    public static byte[] CompleteLines(ReadOnlySpan<byte> content)
+    public static byte[] CloseOpenTokens(ReadOnlySpan<byte> content)
     {
-        int clean = 0;
         int depth = 0;
         bool hex = false;
         bool comment = false;
+        bool escape = false;
         for (int index = 0; index < content.Length; index++)
         {
             byte c = content[index];
-            bool endOfLine = c is (byte)'\r' or (byte)'\n';
             if (depth > 0)
             {
-                if (c == '\\')
+                if (escape)
                 {
-                    index++;
+                    escape = false;
+                }
+                else if (c == '\\')
+                {
+                    escape = true;
                 }
                 else if (c == '(')
                 {
@@ -287,8 +291,7 @@ internal static partial class PdfRepair
             }
             else if (comment)
             {
-                comment = !endOfLine;
-                clean = endOfLine ? index + 1 : clean;
+                comment = c is not ((byte)'\r' or (byte)'\n');
             }
             else if (c == '(')
             {
@@ -297,19 +300,21 @@ internal static partial class PdfRepair
             else if (c == '<')
             {
                 hex = index + 1 < content.Length && content[index + 1] != '<';
-                index += hex ? 0 : 1;
+                index += hex || index + 1 == content.Length ? 0 : 1;
             }
             else if (c == '%')
             {
                 comment = true;
             }
-            else if (endOfLine)
-            {
-                clean = index + 1;
-            }
         }
 
-        return content[..clean].ToArray();
+        // A trailing backslash would escape the closing parenthesis: drop it.
+        int length = escape ? content.Length - 1 : content.Length;
+        string closing = (comment ? "\n" : string.Empty) + new string(')', depth) + (hex ? ">" : string.Empty);
+        byte[] result = new byte[length + closing.Length];
+        content[..length].CopyTo(result);
+        Encoding.Latin1.GetBytes(closing, result.AsSpan(length));
+        return result;
     }
 
     /// <summary>
