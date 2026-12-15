@@ -11,14 +11,20 @@ public sealed class LayoutAdversarialRound2TimingGroup;
 [Collection(nameof(LayoutAdversarialRound2Timing))]
 public sealed class LayoutAdversarialRound2Timing
 {
-    private static long Milliseconds(Action<IContainer> content)
+    /// <summary>
+    /// CPU time of this process, best of three: wall-clock time also counts the other target
+    /// framework's test process, which runs the whole suite at the same time.
+    /// </summary>
+    private static long Milliseconds(Action<IContainer> content) => Enumerable.Range(0, 3).Min(_ =>
     {
-        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        TimeSpan start = process.TotalProcessorTime;
         byte[] pdf = Placed.Page(content);
-        long elapsed = watch.ElapsedMilliseconds;
+        process.Refresh();
+        long elapsed = (long)(process.TotalProcessorTime - start).TotalMilliseconds;
         Assert.True(Placed.PageCount(pdf) > 30);
         return elapsed;
-    }
+    });
 
     /// <summary>
     /// The round 1 fix keeps paragraphs linear only when they contain whitespace: TextElement.Layout checks
