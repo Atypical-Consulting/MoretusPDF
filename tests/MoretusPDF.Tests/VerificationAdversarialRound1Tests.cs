@@ -47,21 +47,24 @@ public sealed class VerificationAdversarialRound1Tests
     public void Paginating_a_long_paragraph_stays_linear_in_its_length()
     {
         _ = Paragraph(500); // JIT, font loading
-        long small = Enumerable.Range(0, 3).Min(_ => Paragraph(4000));
-        // Best of three on both sides: the other target framework runs the suite in a parallel
-        // process, and a single sample of the large run would carry all of that noise.
-        long large = Enumerable.Range(0, 3).Min(_ => Paragraph(32000));
+        // CPU time of this process, best of three on both sides: wall-clock time also counts the
+        // other target framework's test process and anything else on the machine, and the longer
+        // run is the one most likely to be preempted. The collection runs alone in this process.
+        double small = Enumerable.Range(0, 3).Min(_ => Paragraph(4000));
+        double large = Enumerable.Range(0, 3).Min(_ => Paragraph(32000));
 
-        double ratio = (double)large / Math.Max(1, small);
-        Assert.True(ratio < 24, $"4 000 words: {small} ms, 32 000 words: {large} ms (x{ratio:F1}, linear would be about x8)");
+        double ratio = large / Math.Max(1, small);
+        Assert.True(ratio < 24, $"4 000 words: {small:F0} ms, 32 000 words: {large:F0} ms of CPU (x{ratio:F1}, linear would be about x8)");
     }
 
-    private static long Paragraph(int words)
+    /// <summary>Milliseconds of CPU time spent by the process to render the paragraph.</summary>
+    private static double Paragraph(int words)
     {
         string text = string.Join(' ', Enumerable.Range(0, words).Select(i => $"mot{i}"));
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        Stopwatch watch = Stopwatch.StartNew();
+        using Process process = Process.GetCurrentProcess();
+        TimeSpan start = process.TotalProcessorTime;
         _ = Document.Create(container => container.Page(page =>
         {
             page.Size(PageSizes.A5);
@@ -69,7 +72,8 @@ public sealed class VerificationAdversarialRound1Tests
             page.DefaultTextStyle(x => x.FontFamily("Roboto").FontSize(9));
             page.Content().Text(text);
         })).GeneratePdf();
-        return watch.ElapsedMilliseconds;
+        process.Refresh();
+        return (process.TotalProcessorTime - start).TotalMilliseconds;
     }
 }
 

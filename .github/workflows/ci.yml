@@ -51,7 +51,7 @@ jobs:
         if: runner.os != 'Linux'
         run: dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
 
-      # Measured on src/MoretusPDF: 93.1% of lines, 80.2% of branches. Fail when a change drops below.
+      # Measured on src/MoretusPDF: 93.3% of lines, 80.1% of branches. Fail when a change drops below.
       - name: Enforce coverage (lines >= 92%, branches >= 79%)
         if: runner.os == 'Linux'
         run: |
