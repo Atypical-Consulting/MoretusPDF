@@ -158,20 +158,21 @@ public static class ElementExtensions
     public static ImageDescriptor Image(this IContainer element, byte[] imageData) => element.Image(Infrastructure.Image.FromBinaryData(imageData));
 
     /// <summary>
-    /// A PNG or JPEG image read from a stream (not disposed). The document is composed once per layout
-    /// pass, so a seekable stream is rewound to where it started after reading; a non-seekable stream
-    /// can only be read once: load it with <see cref="Infrastructure.Image.FromStream"/> outside the document.
+    /// A PNG or JPEG image read from a stream (not disposed), from its current position to the end.
+    /// The document is composed once per layout pass: a seekable stream is rewound to where it started
+    /// after reading, and a non-seekable stream is read once per document, its image reused by later passes.
     /// </summary>
     public static ImageDescriptor Image(this IContainer element, Stream imageStream)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
-        long? start = imageStream.CanSeek ? imageStream.Position : null;
-        Infrastructure.Image image = Infrastructure.Image.FromStream(imageStream);
-        if (start is long position)
+        if (!imageStream.CanSeek)
         {
-            imageStream.Position = position;
+            return element.Image(ComposeScope.ReadOnce(imageStream));
         }
 
+        long start = imageStream.Position;
+        Infrastructure.Image image = Infrastructure.Image.FromStream(imageStream);
+        imageStream.Position = start;
         return element.Image(image);
     }
 
