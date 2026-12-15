@@ -46,7 +46,7 @@ public static class PdfMerger
         string destinations = string.Empty;
         OptionalContent layers = new();
 
-        int? info = Import(basePdf, "base document", importer =>
+        int? info = Import(basePdf, "base document", keepNamedDestinations: true, importer =>
         {
             pages.AddRange(importer.ImportPages(pagesId));
             outline.AddRange(importer.ImportOutline());
@@ -61,7 +61,7 @@ public static class PdfMerger
             int firstPage = pages.Count;
             if (group.Separator is byte[] separator)
             {
-                pages.AddRange(Import(separator, $"separator of group {groupIndex}", importer =>
+                pages.AddRange(Import(separator, $"separator of group {groupIndex}", keepNamedDestinations: false, importer =>
                 {
                     IReadOnlyList<int> imported = importer.ImportPages(pagesId);
                     layers.Append(importer.ImportOptionalContent());
@@ -95,11 +95,11 @@ public static class PdfMerger
         writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations}{layers.CatalogEntry()} >>");
         return new MergeResult(writer.Finish(catalog, info), skipped);
 
-        T Import<T>(byte[] pdf, string role, Func<PdfImporter, T> action)
+        T Import<T>(byte[] pdf, string role, bool keepNamedDestinations, Func<PdfImporter, T> action)
         {
             try
             {
-                using PdfImporter importer = new(pdf, writer);
+                using PdfImporter importer = new(pdf, writer, keepNamedDestinations);
                 return action(importer);
             }
             catch (Exception exception) when (IsReadFailure(exception))
