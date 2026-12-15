@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using MoretusPDF.Fluent;
 using MoretusPDF.Operations;
+using MoretusPDF.Pdf;
 using UglyToad.PdfPig;
 
 namespace MoretusPDF.Tests;
@@ -15,7 +16,7 @@ namespace MoretusPDF.Tests;
 /// </summary>
 public sealed class PdfOpsFuzzTests
 {
-    private const int VariantsPerFamily = 200;
+    private static readonly int VariantsPerFamily = int.TryParse(Environment.GetEnvironmentVariable("MORETUS_FUZZ_VARIANTS"), out int count) ? count : 200;
 
     private static readonly byte[][] Keywords = [.. new[] { "obj", "endobj", "stream", "endstream", "xref", "trailer", "startxref", "/Length", "/Kids", "/Pages", "/Root", "/Filter", "/Count", "/Contents", "R" }.Select(Encoding.ASCII.GetBytes)];
 
@@ -44,7 +45,8 @@ public sealed class PdfOpsFuzzTests
         int compared = 0;
         for (int variant = 0; variant < VariantsPerFamily; variant++)
         {
-            int seed = HashCode.Combine(variant, family.Length) ^ (variant * 7919);
+            // Stable across processes (HashCode and string.GetHashCode are randomized per process).
+            int seed = (variant * 7919) + family.Sum(c => c * 31);
             (byte[] mutated, string how) = Mutate(original, new Random(seed));
             string id = string.Create(CultureInfo.InvariantCulture, $"{family} #{variant} seed {seed} ({how})");
             try
@@ -58,8 +60,11 @@ public sealed class PdfOpsFuzzTests
                 }
 
                 // The output always reopens, strict and lenient. Every page whose text PdfPig can
-                // extract from the mutated source extracts identically from the merged copy:
-                // merging never makes a page less readable (garbage content stays garbage).
+                // extract from the mutated source (after the same narrow repairs the importer
+                // applies) extracts identically from the merged copy: merging never makes a page
+                // less readable. Garbage content stays garbage, and a page PdfPig reads as empty
+                // from the source may read better from the copy (the repairs and page-tree walk
+                // can recover what PdfPig alone does not).
                 foreach (bool lenient in new[] { false, true })
                 {
                     string?[] merged = Texts(result.Pdf, lenient) ?? throw new InvalidDataException($"merged output does not reopen (lenient={lenient})");
@@ -75,12 +80,12 @@ public sealed class PdfOpsFuzzTests
                         failures.Add($"{id}: base pages changed (lenient={lenient})");
                     }
 
-                    if (isReadable && Texts(mutated, lenient) is string?[] source && source.Length == imported)
+                    if (isReadable && Texts(PdfRepair.StreamLengths(mutated), lenient) is string?[] source && source.Length == imported)
                     {
                         compared += lenient ? 1 : 0;
                         for (int page = 0; page < imported; page++)
                         {
-                            if (source[page] is string text && merged[basePages + page] != text)
+                            if (source[page] is { Length: > 0 } text && merged[basePages + page] != text)
                             {
                                 failures.Add($"{id}: page {page + 1} text differs after merge (lenient={lenient})");
                             }
