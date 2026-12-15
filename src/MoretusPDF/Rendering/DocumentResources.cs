@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using MoretusPDF.Drawing;
 using MoretusPDF.Fonts;
 using MoretusPDF.Images;
 using MoretusPDF.Pdf;
@@ -14,11 +15,11 @@ namespace MoretusPDF.Rendering;
 /// </summary>
 internal sealed class DocumentResources
 {
-    private readonly Dictionary<TrueTypeFont, FontUsage> fonts = [];
+    private readonly Dictionary<OpenTypeFont, FontUsage> fonts = [];
     private readonly Dictionary<ImageData, string> images = [];
     private readonly Dictionary<(byte[] Pdf, int Page), string> forms = [];
 
-    public FontUsage Font(TrueTypeFont font)
+    public FontUsage Font(OpenTypeFont font)
     {
         if (!fonts.TryGetValue(font, out FontUsage? usage))
         {
@@ -77,45 +78,52 @@ internal sealed class DocumentResources
 }
 
 /// <summary>Glyphs of one font used by one document, and their Unicode values for ToUnicode.</summary>
-internal sealed class FontUsage(TrueTypeFont font, string name)
+internal sealed class FontUsage(OpenTypeFont font, string name)
 {
     private readonly SortedDictionary<ushort, int> glyphs = [];
 
     public string Name { get; } = name;
 
-    /// <summary>Encodes text as 2-byte glyph ids (Identity-H) and records the glyphs used.</summary>
-    public string Encode(string text)
+    /// <summary>Encodes one glyph as a 2-byte code (Identity-H, code = glyph id) and records it for embedding and ToUnicode.</summary>
+    public string Encode(ShapedGlyph glyph)
     {
-        StringBuilder hex = new(text.Length * 4);
-        foreach (Rune rune in text.EnumerateRunes())
+        if (glyph.Id != 0)
         {
-            ushort glyph = font.GetGlyph(rune.Value);
-            if (glyph != 0)
-            {
-                glyphs.TryAdd(glyph, rune.Value);
-            }
-
-            hex.Append(CultureInfo.InvariantCulture, $"{glyph:X4}");
+            glyphs.TryAdd(glyph.Id, glyph.CodePoint);
         }
 
-        return hex.ToString();
+        return glyph.Id.ToString("X4", CultureInfo.InvariantCulture);
     }
 
     public int Write(PdfWriter writer)
     {
-        byte[] subset = font.Subset(glyphs.Keys);
-        string baseFont = Pdf.PdfFormat.Name(SubsetTag() + "+" + font.PostScriptName);
         double scale = 1000.0 / font.UnitsPerEm;
         int flags = 32 | (font.Italic ? 64 : 0);
         string bbox = string.Join(' ', font.BoundingBox.Select(v => Num(v * scale)));
+        string baseFont;
+        string fontFileEntry;
+        string cidFontType;
+        if (font.IsCff)
+        {
+            // The whole CFF program is embedded, so the name carries no subset tag.
+            baseFont = Pdf.PdfFormat.Name(font.PostScriptName);
+            fontFileEntry = $"/FontFile3 {writer.AddStream(" /Subtype /OpenType", font.CffProgram())} 0 R";
+            cidFontType = "/Subtype /CIDFontType0";
+        }
+        else
+        {
+            byte[] subset = font.Subset(glyphs.Keys);
+            baseFont = Pdf.PdfFormat.Name(SubsetTag() + "+" + font.PostScriptName);
+            fontFileEntry = $"/FontFile2 {writer.AddStream($" /Length1 {subset.Length}", subset)} 0 R";
+            cidFontType = "/Subtype /CIDFontType2 /CIDToGIDMap /Identity";
+        }
 
-        int fontFile = writer.AddStream($" /Length1 {subset.Length}", subset);
         int descriptor = writer.Add(
             $"<< /Type /FontDescriptor /FontName {baseFont} /Flags {flags} /FontBBox [{bbox}] /ItalicAngle {Num(font.ItalicAngle)} " +
-            $"/Ascent {Num(font.Ascender * scale)} /Descent {Num(font.Descender * scale)} /CapHeight {Num(font.CapHeight * scale)} /StemV 80 /FontFile2 {fontFile} 0 R >>");
+            $"/Ascent {Num(font.Ascender * scale)} /Descent {Num(font.Descender * scale)} /CapHeight {Num(font.CapHeight * scale)} /StemV 80 {fontFileEntry} >>");
         int cidFont = writer.Add(
-            $"<< /Type /Font /Subtype /CIDFontType2 /BaseFont {baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
-            $"/FontDescriptor {descriptor} 0 R /CIDToGIDMap /Identity /DW 0 /W [{Widths(scale)}] >>");
+            $"<< /Type /Font {cidFontType} /BaseFont {baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
+            $"/FontDescriptor {descriptor} 0 R /DW 0 /W [{Widths(scale)}] >>");
         int toUnicode = writer.AddStream(string.Empty, Encoding.ASCII.GetBytes(ToUnicode()));
         return writer.Add($"<< /Type /Font /Subtype /Type0 /BaseFont {baseFont} /Encoding /Identity-H /DescendantFonts [{cidFont} 0 R] /ToUnicode {toUnicode} 0 R >>");
     }

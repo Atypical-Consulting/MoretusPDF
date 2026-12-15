@@ -8,11 +8,12 @@ public sealed record TextStyle
 
     internal float? Size { get; init; }
 
-    internal string? Family { get; init; }
+    /// <summary>Families in fallback order: per character, the first one that has the glyph wins.</summary>
+    internal IReadOnlyList<string>? Families { get; init; }
 
     internal string? Color { get; init; }
 
-    internal bool? IsBold { get; init; }
+    internal FontWeight? Weight { get; init; }
 
     internal bool? IsItalic { get; init; }
 
@@ -22,9 +23,9 @@ public sealed record TextStyle
     internal TextStyle InheritFrom(TextStyle parent) => new()
     {
         Size = Size ?? parent.Size,
-        Family = Family ?? parent.Family,
+        Families = Families ?? parent.Families,
         Color = Color ?? parent.Color,
-        IsBold = IsBold ?? parent.IsBold,
+        Weight = Weight ?? parent.Weight,
         IsItalic = IsItalic ?? parent.IsItalic,
         LineHeightFactor = LineHeightFactor ?? parent.LineHeightFactor,
     };

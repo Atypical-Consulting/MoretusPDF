@@ -72,9 +72,13 @@ internal sealed class Canvas
         }
     }
 
-    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, string text)
+    /// <summary>
+    /// Shows laid-out glyphs. Kerning becomes TJ adjustments, so the drawn advance of every glyph is
+    /// exactly the one used by the layout.
+    /// </summary>
+    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, IReadOnlyList<ShapedGlyph> glyphs)
     {
-        if (color.IsTransparent || text.Length == 0)
+        if (color.IsTransparent || glyphs.Count == 0)
         {
             return;
         }
@@ -87,7 +91,32 @@ internal sealed class Canvas
             content.Append(CultureInfo.InvariantCulture, $"{color.Operands} RG {Num(size * 0.03)} w 2 Tr ");
         }
 
-        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm <{usage.Encode(text)}> Tj ET\n");
+        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm ");
+        if (glyphs.All(g => g.Kern == 0))
+        {
+            content.Append('<');
+            foreach (ShapedGlyph glyph in glyphs)
+            {
+                content.Append(usage.Encode(glyph));
+            }
+
+            content.Append("> Tj ET\n");
+            return;
+        }
+
+        content.Append("[<");
+        double toThousandths = 1000.0 / font.Font.UnitsPerEm;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            if (glyphs[i].Kern != 0 && i > 0)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"> {Num(-glyphs[i].Kern * toThousandths)} <");
+            }
+
+            content.Append(usage.Encode(glyphs[i]));
+        }
+
+        content.Append(">] TJ ET\n");
     }
 
     public void DrawImage(ImageData image, float x, float y, float width, float height)

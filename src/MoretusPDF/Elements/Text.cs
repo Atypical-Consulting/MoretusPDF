@@ -5,35 +5,73 @@ using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Elements;
 
-internal sealed record ResolvedStyle(ResolvedFont Font, float Size, PdfColor Color, float? LineHeightFactor)
+internal sealed record ResolvedStyle(FontSet Fonts, float Size, PdfColor Color, float? LineHeightFactor)
 {
-    private float Scale => Size / Font.Font.UnitsPerEm;
+    private ResolvedFont Primary => Fonts.Primary;
 
-    public float Ascent => Font.Font.Ascender * Scale;
+    private float Scale => Size / Primary.Font.UnitsPerEm;
 
-    public float Descent => -Font.Font.Descender * Scale;
+    public float Ascent => Primary.Font.Ascender * Scale;
+
+    public float Descent => -Primary.Font.Descender * Scale;
 
     public float LineHeight => LineHeightFactor is float factor
         ? factor * Size
-        : (Font.Font.Ascender - Font.Font.Descender + Font.Font.LineGap) * Scale;
-
-    public float Width(string text)
-    {
-        int units = 0;
-        foreach (Rune rune in text.EnumerateRunes())
-        {
-            units += Font.Font.GetAdvance(Font.Font.GetGlyph(rune.Value));
-        }
-
-        return units * Scale;
-    }
+        : (Primary.Font.Ascender - Primary.Font.Descender + Primary.Font.LineGap) * Scale;
 
     public static ResolvedStyle From(TextStyle style)
     {
-        ResolvedFont font = FontManager.Resolve(style.Family, style.IsBold ?? false, style.IsItalic ?? false);
-        return new ResolvedStyle(font, style.Size ?? 12, PdfColor.Parse(style.Color ?? "#000000"), style.LineHeightFactor);
+        FontSet fonts = FontManager.Resolve(style.Families, (int)(style.Weight ?? FontWeight.Normal), style.IsItalic ?? false);
+        return new ResolvedStyle(fonts, style.Size ?? 12, PdfColor.Parse(style.Color ?? "#000000"), style.LineHeightFactor);
+    }
+
+    /// <summary>
+    /// Splits <paramref name="text"/> into pieces of the font that renders each character (fallback
+    /// chain), kerning consecutive glyphs of the same piece. Widths are final: drawing reuses them.
+    /// </summary>
+    public List<Piece> Shape(string text)
+    {
+        List<Piece> pieces = [];
+        List<ShapedGlyph> glyphs = [];
+        ResolvedFont? current = null;
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            ResolvedFont font = Fonts.For(rune.Value);
+            if (current is { } previous && previous != font)
+            {
+                pieces.Add(Piece(previous, glyphs));
+                glyphs = [];
+            }
+
+            current = font;
+            ushort id = font.Font.GetGlyph(rune.Value);
+            int kern = glyphs.Count > 0 ? font.Font.GetKerning(glyphs[^1].Id, id) : 0;
+            glyphs.Add(new ShapedGlyph(id, rune.Value, kern));
+        }
+
+        if (current is { } last)
+        {
+            pieces.Add(Piece(last, glyphs));
+        }
+
+        return pieces;
+    }
+
+    /// <summary>A piece made of glyphs already shaped; its width includes their kerning.</summary>
+    public Piece Piece(ResolvedFont font, IReadOnlyList<ShapedGlyph> glyphs)
+    {
+        int units = 0;
+        foreach (ShapedGlyph glyph in glyphs)
+        {
+            units += font.Font.GetAdvance(glyph.Id) + glyph.Kern;
+        }
+
+        return new Piece(this, font, [.. glyphs], units * Size / font.Font.UnitsPerEm);
     }
 }
+
+/// <summary>Consecutive glyphs of one style and one font, never broken across lines.</summary>
+internal sealed record Piece(ResolvedStyle Style, ResolvedFont Font, ShapedGlyph[] Glyphs, float Width);
 
 internal sealed class TextSpan
 {
@@ -97,7 +135,7 @@ internal sealed class TextElement : Element
             float x = (available.Width - line.Width) * Alignment;
             foreach (Run run in line.Runs)
             {
-                context.Canvas.DrawText(run.Style.Font, run.Style.Size, run.Style.Color, x + run.X, y + line.Baseline, run.Text);
+                context.Canvas.DrawText(run.Font, run.Style.Size, run.Style.Color, x + run.X, y + line.Baseline, run.Glyphs);
             }
 
             y += line.Height;
@@ -164,17 +202,17 @@ internal sealed class TextElement : Element
         return lines;
     }
 
-    private sealed record Run(string Text, ResolvedStyle Style, float X);
+    private sealed record Run(ResolvedStyle Style, ResolvedFont Font, List<ShapedGlyph> Glyphs, float X);
 
     private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline);
 
-    /// <summary>Greedy line breaking. Pieces of one word may carry different styles and never break apart.</summary>
+    /// <summary>Greedy line breaking. Pieces of one word may carry different styles or fonts and never break apart.</summary>
     private sealed class LineBuilder(float maxWidth)
     {
         private readonly List<Line> lines = [];
-        private readonly List<(string Text, ResolvedStyle Style)> line = [];
-        private readonly List<(string Text, ResolvedStyle Style)> word = [];
-        private readonly List<ResolvedStyle> spaces = [];
+        private readonly List<Piece> line = [];
+        private readonly List<Piece> word = [];
+        private readonly List<Piece> spaces = [];
         private float lineWidth;
         private float wordWidth;
         private ResolvedStyle? lastStyle;
@@ -183,8 +221,12 @@ internal sealed class TextElement : Element
         {
             if (text.Length > 0)
             {
-                word.Add((text, style));
-                wordWidth += style.Width(text);
+                foreach (Piece piece in style.Shape(text))
+                {
+                    word.Add(piece);
+                    wordWidth += piece.Width;
+                }
+
                 lastStyle = style;
             }
         }
@@ -194,7 +236,7 @@ internal sealed class TextElement : Element
             FlushWord();
             if (line.Count > 0)
             {
-                spaces.Add(style);
+                spaces.AddRange(style.Shape(" "));
             }
         }
 
@@ -222,7 +264,7 @@ internal sealed class TextElement : Element
                 return;
             }
 
-            float spaceWidth = spaces.Sum(s => s.Width(" "));
+            float spaceWidth = spaces.Sum(s => s.Width);
             if (line.Count > 0 && lineWidth + spaceWidth + wordWidth > maxWidth + Epsilon)
             {
                 EndLine(line[^1].Style);
@@ -230,7 +272,7 @@ internal sealed class TextElement : Element
 
             if (line.Count > 0)
             {
-                line.AddRange(spaces.Select(s => (" ", s)));
+                line.AddRange(spaces);
                 lineWidth += spaceWidth;
             }
 
@@ -249,22 +291,21 @@ internal sealed class TextElement : Element
             wordWidth = 0;
         }
 
+        /// <summary>A word wider than the line is cut between glyphs; glyphs cut apart lose their kerning.</summary>
         private void SplitLongWord()
         {
-            foreach ((string text, ResolvedStyle style) in word)
+            foreach (Piece piece in word)
             {
-                StringRuneEnumerator runes = text.EnumerateRunes();
-                foreach (Rune rune in runes)
+                foreach (ShapedGlyph glyph in piece.Glyphs)
                 {
-                    string piece = rune.ToString();
-                    float width = style.Width(piece);
-                    if (line.Count > 0 && lineWidth + width > maxWidth + Epsilon)
+                    Piece single = piece.Style.Piece(piece.Font, [glyph with { Kern = 0 }]);
+                    if (line.Count > 0 && lineWidth + single.Width > maxWidth + Epsilon)
                     {
-                        EndLine(style);
+                        EndLine(piece.Style);
                     }
 
-                    line.Add((piece, style));
-                    lineWidth += width;
+                    line.Add(single);
+                    lineWidth += single.Width;
                 }
             }
         }
@@ -273,26 +314,19 @@ internal sealed class TextElement : Element
         {
             List<Run> runs = [];
             float x = 0;
-            StringBuilder text = new();
-            ResolvedStyle? style = null;
-            float start = 0;
-            foreach ((string piece, ResolvedStyle pieceStyle) in line)
+            foreach (Piece piece in line)
             {
-                if (style is not null && !ReferenceEquals(style, pieceStyle))
+                if (runs.Count > 0 && ReferenceEquals(runs[^1].Style, piece.Style) && runs[^1].Font == piece.Font)
                 {
-                    runs.Add(new Run(text.ToString(), style, start));
-                    text.Clear();
-                    start = x;
+                    // A piece starts with no kerning, so concatenating keeps the measured width.
+                    runs[^1].Glyphs.AddRange(piece.Glyphs);
+                }
+                else
+                {
+                    runs.Add(new Run(piece.Style, piece.Font, [.. piece.Glyphs], x));
                 }
 
-                style = pieceStyle;
-                text.Append(piece);
-                x += pieceStyle.Width(piece);
-            }
-
-            if (style is not null)
-            {
-                runs.Add(new Run(text.ToString(), style, start));
+                x += piece.Width;
             }
 
             IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fallback];

@@ -101,17 +101,60 @@ public static class TextSpanDescriptorExtensions
     public static T FontSize<T>(this T descriptor, float value)
         where T : TextSpanDescriptor => descriptor.Change(s => s.FontSize(value));
 
-    /// <summary>Font family, as registered in <see cref="Drawing.FontManager"/>.</summary>
-    public static T FontFamily<T>(this T descriptor, string value)
-        where T : TextSpanDescriptor => descriptor.Change(s => s.FontFamily(value));
+    /// <summary>
+    /// Font families, as registered in <see cref="Drawing.FontManager"/>, in fallback order: each
+    /// character uses the first family that has its glyph, then any registered font that has it.
+    /// </summary>
+    public static T FontFamily<T>(this T descriptor, params string[] values)
+        where T : TextSpanDescriptor => descriptor.Change(s => s.FontFamily(values));
 
     /// <summary>Text colour.</summary>
     public static T FontColor<T>(this T descriptor, string value)
         where T : TextSpanDescriptor => descriptor.Change(s => s.FontColor(value));
 
-    /// <summary>Bold weight (synthesized when no bold face of the family is registered).</summary>
+    /// <summary>Font weight; the closest registered face is chosen with the CSS font matching rules.</summary>
+    public static T Weight<T>(this T descriptor, FontWeight weight)
+        where T : TextSpanDescriptor => descriptor.Change(s => s.Weight(weight));
+
+    /// <summary>Weight 100.</summary>
+    public static T Thin<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.Thin);
+
+    /// <summary>Weight 200.</summary>
+    public static T ExtraLight<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.ExtraLight);
+
+    /// <summary>Weight 300.</summary>
+    public static T Light<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.Light);
+
+    /// <summary>Weight 400.</summary>
+    public static T NormalWeight<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.Normal);
+
+    /// <summary>Weight 500.</summary>
+    public static T Medium<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.Medium);
+
+    /// <summary>Weight 600.</summary>
+    public static T SemiBold<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.SemiBold);
+
+    /// <summary>Weight 700 (synthesized when the family has no face of 600 or more); false restores 400.</summary>
     public static T Bold<T>(this T descriptor, bool value = true)
         where T : TextSpanDescriptor => descriptor.Change(s => s.Bold(value));
+
+    /// <summary>Weight 800.</summary>
+    public static T ExtraBold<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.ExtraBold);
+
+    /// <summary>Weight 900.</summary>
+    public static T Black<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.Black);
+
+    /// <summary>Weight 1000.</summary>
+    public static T ExtraBlack<T>(this T descriptor)
+        where T : TextSpanDescriptor => descriptor.Weight(FontWeight.ExtraBlack);
 
     /// <summary>Italic style (synthesized when no italic face of the family is registered).</summary>
     public static T Italic<T>(this T descriptor, bool value = true)
@@ -136,8 +179,26 @@ public static class TextStyleExtensions
     /// <summary>Font size in points.</summary>
     public static TextStyle FontSize(this TextStyle style, float value) => Checked(style) with { Size = value };
 
-    /// <summary>Font family, as registered in <see cref="Drawing.FontManager"/>.</summary>
-    public static TextStyle FontFamily(this TextStyle style, string value) => Checked(style) with { Family = value };
+    /// <summary>
+    /// Font families, as registered in <see cref="Drawing.FontManager"/>, in fallback order: each
+    /// character uses the first family that has its glyph, then any registered font that has it,
+    /// else the .notdef glyph of the first family.
+    /// </summary>
+    public static TextStyle FontFamily(this TextStyle style, params string[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Length == 0)
+        {
+            throw new ArgumentException("At least one font family is required.", nameof(values));
+        }
+
+        foreach (string value in values)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(value, nameof(values));
+        }
+
+        return Checked(style) with { Families = [.. values] };
+    }
 
     /// <summary>Text colour.</summary>
     public static TextStyle FontColor(this TextStyle style, string value)
@@ -146,8 +207,46 @@ public static class TextStyleExtensions
         return Checked(style) with { Color = value };
     }
 
-    /// <summary>Bold weight.</summary>
-    public static TextStyle Bold(this TextStyle style, bool value = true) => Checked(style) with { IsBold = value };
+    /// <summary>Font weight; the closest registered face is chosen with the CSS font matching rules.</summary>
+    public static TextStyle Weight(this TextStyle style, FontWeight weight)
+    {
+        if (!Enum.IsDefined(weight))
+        {
+            throw new ArgumentOutOfRangeException(nameof(weight), weight, "Unknown font weight.");
+        }
+
+        return Checked(style) with { Weight = weight };
+    }
+
+    /// <summary>Weight 100.</summary>
+    public static TextStyle Thin(this TextStyle style) => style.Weight(FontWeight.Thin);
+
+    /// <summary>Weight 200.</summary>
+    public static TextStyle ExtraLight(this TextStyle style) => style.Weight(FontWeight.ExtraLight);
+
+    /// <summary>Weight 300.</summary>
+    public static TextStyle Light(this TextStyle style) => style.Weight(FontWeight.Light);
+
+    /// <summary>Weight 400.</summary>
+    public static TextStyle NormalWeight(this TextStyle style) => style.Weight(FontWeight.Normal);
+
+    /// <summary>Weight 500.</summary>
+    public static TextStyle Medium(this TextStyle style) => style.Weight(FontWeight.Medium);
+
+    /// <summary>Weight 600.</summary>
+    public static TextStyle SemiBold(this TextStyle style) => style.Weight(FontWeight.SemiBold);
+
+    /// <summary>Weight 700 (synthesized when the family has no face of 600 or more); false restores 400.</summary>
+    public static TextStyle Bold(this TextStyle style, bool value = true) => style.Weight(value ? FontWeight.Bold : FontWeight.Normal);
+
+    /// <summary>Weight 800.</summary>
+    public static TextStyle ExtraBold(this TextStyle style) => style.Weight(FontWeight.ExtraBold);
+
+    /// <summary>Weight 900.</summary>
+    public static TextStyle Black(this TextStyle style) => style.Weight(FontWeight.Black);
+
+    /// <summary>Weight 1000.</summary>
+    public static TextStyle ExtraBlack(this TextStyle style) => style.Weight(FontWeight.ExtraBlack);
 
     /// <summary>Italic style.</summary>
     public static TextStyle Italic(this TextStyle style, bool value = true) => Checked(style) with { IsItalic = value };
