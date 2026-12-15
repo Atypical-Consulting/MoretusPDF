@@ -119,6 +119,8 @@ internal sealed class OpenTypeFont
             };
             Italic = (reader.U16(os2.Offset + 62) & 1) != 0;
             CapHeight = reader.U16(os2.Offset) >= 2 && os2.Length >= 90 ? reader.S16(os2.Offset + 88) : Ascender;
+            StrikeoutSize = reader.S16(os2.Offset + 26);
+            StrikeoutPosition = reader.S16(os2.Offset + 28);
         }
         else
         {
@@ -129,6 +131,23 @@ internal sealed class OpenTypeFont
         }
 
         ItalicAngle = tables.TryGetValue("post", out (int Offset, int Length) post) && post.Length >= 8 ? reader.S32(post.Offset + 4) / 65536.0 : 0;
+        if (post.Length >= 12)
+        {
+            UnderlinePosition = reader.S16(post.Offset + 8);
+            UnderlineThickness = reader.S16(post.Offset + 10);
+        }
+
+        // Missing or nonsensical decoration metrics fall back to common proportions of the em.
+        if (UnderlineThickness <= 0 || UnderlineThickness > UnitsPerEm / 4)
+        {
+            (UnderlinePosition, UnderlineThickness) = (-UnitsPerEm / 10, UnitsPerEm / 20);
+        }
+
+        if (StrikeoutSize <= 0 || StrikeoutSize > UnitsPerEm / 4 || StrikeoutPosition <= 0 || StrikeoutPosition > UnitsPerEm)
+        {
+            (StrikeoutPosition, StrikeoutSize) = (UnitsPerEm * 26 / 100, UnderlineThickness);
+        }
+
         FamilyName = ReadName(16) ?? ReadName(1) ?? "Unknown";
         string postScript = new([.. (ReadName(6) ?? FamilyName).Where(c => c is > ' ' and < (char)0x7F)]);
         PostScriptName = postScript.Length > 0 ? postScript : "Font";
@@ -158,6 +177,18 @@ internal sealed class OpenTypeFont
     public int CapHeight { get; }
 
     public double ItalicAngle { get; }
+
+    /// <summary>Top of the underline relative to the baseline (post table), in font units; negative is below.</summary>
+    public int UnderlinePosition { get; }
+
+    /// <summary>Underline thickness (post table), in font units.</summary>
+    public int UnderlineThickness { get; }
+
+    /// <summary>Top of the strikeout stroke above the baseline (OS/2 table), in font units.</summary>
+    public int StrikeoutPosition { get; }
+
+    /// <summary>Strikeout stroke thickness (OS/2 table), in font units.</summary>
+    public int StrikeoutSize { get; }
 
     public int GlyphCount { get; }
 

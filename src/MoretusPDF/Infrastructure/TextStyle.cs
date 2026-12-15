@@ -19,6 +19,17 @@ public sealed record TextStyle
 
     internal float? LineHeightFactor { get; init; }
 
+    internal string? Background { get; init; }
+
+    internal bool? HasUnderline { get; init; }
+
+    internal bool? HasStrikethrough { get; init; }
+
+    /// <summary>Extra advance after every glyph, as a fraction of the font size.</summary>
+    internal float? LetterSpacingFactor { get; init; }
+
+    internal TextPosition? Position { get; init; }
+
     /// <summary>Values set here win; unset values come from <paramref name="parent"/>.</summary>
     internal TextStyle InheritFrom(TextStyle parent) => new()
     {
@@ -28,5 +39,18 @@ public sealed record TextStyle
         Weight = Weight ?? parent.Weight,
         IsItalic = IsItalic ?? parent.IsItalic,
         LineHeightFactor = LineHeightFactor ?? parent.LineHeightFactor,
+        Background = Background ?? parent.Background,
+        HasUnderline = HasUnderline ?? parent.HasUnderline,
+        HasStrikethrough = HasStrikethrough ?? parent.HasStrikethrough,
+        LetterSpacingFactor = LetterSpacingFactor ?? parent.LetterSpacingFactor,
+        Position = Position ?? parent.Position,
     };
+}
+
+/// <summary>Vertical position of a span relative to the baseline.</summary>
+internal enum TextPosition
+{
+    Normal = 0,
+    Superscript = 1,
+    Subscript = 2,
 }

@@ -216,3 +216,15 @@ internal sealed class DefaultTextStyleElement : ContainerElement
 
     public override void ApplyTextStyle(TextStyle style) => Child.ApplyTextStyle(Style.InheritFrom(style));
 }
+
+/// <summary>Makes the area of its content, on every page it is drawn on, a link to an external URL.</summary>
+internal sealed class HyperlinkElement : ContainerElement
+{
+    public string Url { get; set; } = string.Empty;
+
+    public override void Draw(RenderContext context, Size available)
+    {
+        context.Canvas.AddLink(0, 0, available.Width, available.Height, Url);
+        Child.Draw(context, available);
+    }
+}

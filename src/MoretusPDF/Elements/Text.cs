@@ -5,24 +5,70 @@ using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Elements;
 
-internal sealed record ResolvedStyle(FontSet Fonts, float Size, PdfColor Color, float? LineHeightFactor)
+/// <summary>A span style with its fonts resolved. <see cref="NominalSize"/> drives the line metrics.</summary>
+internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor Color, float? LineHeightFactor)
 {
-    private ResolvedFont Primary => Fonts.Primary;
+    /// <summary>Glyph size of superscripts and subscripts, relative to the nominal size.</summary>
+    public const float ScriptScale = 0.65f;
 
-    private float Scale => Size / Primary.Font.UnitsPerEm;
+    /// <summary>Rise of a superscript baseline, relative to the nominal size.</summary>
+    public const float SuperscriptRise = 0.33f;
+
+    /// <summary>Drop of a subscript baseline, relative to the nominal size.</summary>
+    public const float SubscriptDrop = 0.14f;
+
+    public PdfColor Background { get; init; }
+
+    public bool Underline { get; init; }
+
+    public bool Strikethrough { get; init; }
+
+    /// <summary>Extra advance after every glyph, as a fraction of the glyph size.</summary>
+    public float LetterSpacingFactor { get; init; }
+
+    public TextPosition Position { get; init; }
+
+    /// <summary>Target of a hyperlink span.</summary>
+    public string? Url { get; init; }
+
+    /// <summary>Size of the glyphs: smaller for superscripts and subscripts.</summary>
+    public float Size => Position == TextPosition.Normal ? NominalSize : NominalSize * ScriptScale;
+
+    /// <summary>Extra advance after every glyph, in points.</summary>
+    public float LetterSpacing => LetterSpacingFactor * Size;
+
+    /// <summary>Offset of the glyph baseline from the line baseline (y grows downwards).</summary>
+    public float Shift => Position switch
+    {
+        TextPosition.Superscript => -NominalSize * SuperscriptRise,
+        TextPosition.Subscript => NominalSize * SubscriptDrop,
+        _ => 0,
+    };
 
     public float Ascent => Primary.Font.Ascender * Scale;
 
     public float Descent => -Primary.Font.Descender * Scale;
 
     public float LineHeight => LineHeightFactor is float factor
-        ? factor * Size
+        ? factor * NominalSize
         : (Primary.Font.Ascender - Primary.Font.Descender + Primary.Font.LineGap) * Scale;
 
-    public static ResolvedStyle From(TextStyle style)
+    private ResolvedFont Primary => Fonts.Primary;
+
+    private float Scale => NominalSize / Primary.Font.UnitsPerEm;
+
+    public static ResolvedStyle From(TextStyle style, string? url)
     {
         FontSet fonts = FontManager.Resolve(style.Families, (int)(style.Weight ?? FontWeight.Normal), style.IsItalic ?? false);
-        return new ResolvedStyle(fonts, style.Size ?? 12, PdfColor.Parse(style.Color ?? "#000000"), style.LineHeightFactor);
+        return new ResolvedStyle(fonts, style.Size ?? 12, PdfColor.Parse(style.Color ?? "#000000"), style.LineHeightFactor)
+        {
+            Background = style.Background is string background ? PdfColor.Parse(background) : default,
+            Underline = style.HasUnderline ?? false,
+            Strikethrough = style.HasStrikethrough ?? false,
+            LetterSpacingFactor = style.LetterSpacingFactor ?? 0,
+            Position = style.Position ?? TextPosition.Normal,
+            Url = url,
+        };
     }
 
     /// <summary>
@@ -57,7 +103,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float Size, PdfColor Color, 
         return pieces;
     }
 
-    /// <summary>A piece made of glyphs already shaped; its width includes their kerning.</summary>
+    /// <summary>A piece made of glyphs already shaped; its width includes their kerning and letter spacing.</summary>
     public Piece Piece(ResolvedFont font, IReadOnlyList<ShapedGlyph> glyphs)
     {
         int units = 0;
@@ -66,7 +112,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float Size, PdfColor Color, 
             units += font.Font.GetAdvance(glyph.Id) + glyph.Kern;
         }
 
-        return new Piece(this, font, [.. glyphs], units * Size / font.Font.UnitsPerEm);
+        return new Piece(this, font, [.. glyphs], (units * Size / font.Font.UnitsPerEm) + (glyphs.Count * LetterSpacing));
     }
 }
 
@@ -82,10 +128,18 @@ internal sealed class TextSpan
 
     public TextStyle Style { get; set; } = TextStyle.Default;
 
+    /// <summary>Set for hyperlink spans.</summary>
+    public string? Url { get; set; }
+
     public ResolvedStyle? Resolved { get; set; }
 }
 
-/// <summary>A paragraph of styled spans, wrapped on spaces, split across pages line by line.</summary>
+/// <summary>
+/// A text block of styled spans. A paragraph ends at each line feed. Lines break at spaces, after
+/// hyphens, at soft hyphens (U+00AD, shown as a hyphen only where the line breaks) and at zero-width
+/// spaces (U+200B); no-break spaces (U+00A0, U+2007, U+202F) never break. The block is split
+/// across pages line by line.
+/// </summary>
 internal sealed class TextElement : Element
 {
     private int currentLine;
@@ -95,14 +149,24 @@ internal sealed class TextElement : Element
 
     public TextStyle DefaultStyle { get; set; } = TextStyle.Default;
 
+    /// <summary>0 = left, 0.5 = centre, 1 = right.</summary>
     public float Alignment { get; set; }
+
+    /// <summary>Stretches every line to the full width, except the last line of each paragraph.</summary>
+    public bool Justify { get; set; }
+
+    /// <summary>Vertical space between paragraphs, dropped at the top of a page.</summary>
+    public float ParagraphSpacing { get; set; }
+
+    /// <summary>Indentation of the first line of each paragraph.</summary>
+    public float FirstLineIndentation { get; set; }
 
     public override void ApplyTextStyle(TextStyle style)
     {
         TextStyle paragraph = DefaultStyle.InheritFrom(style);
         foreach (TextSpan span in Spans)
         {
-            span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph));
+            span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph), span.Url);
         }
     }
 
@@ -132,25 +196,78 @@ internal sealed class TextElement : Element
         for (int i = currentLine; i < end; i++)
         {
             Line line = lines[i];
-            float x = (available.Width - line.Width) * Alignment;
-            foreach (Run run in line.Runs)
+            if (i > currentLine)
             {
-                context.Canvas.DrawText(run.Font, run.Style.Size, run.Style.Color, x + run.X, y + line.Baseline, run.Glyphs);
+                y += line.SpacingBefore;
             }
 
+            float x = line.Indent + ((available.Width - line.Width) * Alignment);
+            DrawLine(context.Canvas, line, x, y);
             y += line.Height;
         }
 
         currentLine = end >= lines.Count ? 0 : end;
     }
 
+    /// <summary>Backgrounds first, then glyphs, then underline and strikethrough over them, then link areas.</summary>
+    private static void DrawLine(Canvas canvas, Line line, float x, float y)
+    {
+        foreach (Run run in line.Runs)
+        {
+            ResolvedStyle style = run.Style;
+            canvas.FillRectangle(x + run.X, y + line.Baseline - style.Ascent, run.Width, style.Ascent + style.Descent, style.Background);
+        }
+
+        foreach (Run run in line.Runs)
+        {
+            ResolvedStyle style = run.Style;
+            canvas.DrawText(run.Font, style.Size, style.Color, x + run.X, y + line.Baseline + style.Shift, run.Glyphs, style.LetterSpacing);
+            float scale = style.Size / run.Font.Font.UnitsPerEm;
+            float baseline = y + line.Baseline + style.Shift;
+            if (style.Underline)
+            {
+                canvas.FillRectangle(x + run.X, baseline - (run.Font.Font.UnderlinePosition * scale), run.Width, run.Font.Font.UnderlineThickness * scale, style.Color);
+            }
+
+            if (style.Strikethrough)
+            {
+                canvas.FillRectangle(x + run.X, baseline - (run.Font.Font.StrikeoutPosition * scale), run.Width, run.Font.Font.StrikeoutSize * scale, style.Color);
+            }
+        }
+
+        // Consecutive runs of one hyperlink become a single link area covering the line height.
+        for (int i = 0; i < line.Runs.Count; i++)
+        {
+            if (line.Runs[i].Style.Url is not string url)
+            {
+                continue;
+            }
+
+            int last = i;
+            while (last + 1 < line.Runs.Count && line.Runs[last + 1].Style.Url == url)
+            {
+                last++;
+            }
+
+            float left = line.Runs[i].X;
+            canvas.AddLink(x + left, y, line.Runs[last].X + line.Runs[last].Width - left, line.Height, url);
+            i = last;
+        }
+    }
+
     private (int End, float Height) Fit(List<Line> lines, float available)
     {
         float height = 0;
         int i = currentLine;
-        while (i < lines.Count && height + lines[i].Height <= available + Epsilon)
+        while (i < lines.Count)
         {
-            height += lines[i].Height;
+            float next = lines[i].Height + (i > currentLine ? lines[i].SpacingBefore : 0);
+            if (height + next > available + Epsilon)
+            {
+                break;
+            }
+
+            height += next;
             i++;
         }
 
@@ -167,175 +284,320 @@ internal sealed class TextElement : Element
             return hit.Lines;
         }
 
-        LineBuilder builder = new(width);
+        Tokenizer tokenizer = new();
         foreach (TextSpan span in Spans)
         {
             ResolvedStyle style = span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.");
-            string text = span.Dynamic?.Invoke(context) ?? span.Text;
-            StringBuilder word = new();
-            foreach (char c in text)
-            {
-                if (c == '\n' || (char.IsWhiteSpace(c) && c is not '\u00A0' and not '\u202F'))
-                {
-                    builder.AddWord(word.ToString(), style);
-                    word.Clear();
-                    if (c == '\n')
-                    {
-                        builder.Break(style);
-                    }
-                    else if (c != '\r')
-                    {
-                        builder.Space(style);
-                    }
-                }
-                else
-                {
-                    word.Append(c);
-                }
-            }
-
-            builder.AddWord(word.ToString(), style);
+            tokenizer.Add(span.Dynamic?.Invoke(context) ?? span.Text, style);
         }
 
-        List<Line> lines = builder.Finish();
+        List<Line> lines = Break(tokenizer.Finish(), width);
         cache = (width, page, total, lines);
         return lines;
     }
 
-    private sealed record Run(ResolvedStyle Style, ResolvedFont Font, List<ShapedGlyph> Glyphs, float X);
-
-    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline);
-
-    /// <summary>Greedy line breaking. Pieces of one word may carry different styles or fonts and never break apart.</summary>
-    private sealed class LineBuilder(float maxWidth)
+    /// <summary>Greedy line breaking over fragments; a fragment wider than a whole line is cut between glyphs.</summary>
+    private List<Line> Break(List<Fragment> fragments, float width)
     {
-        private readonly List<Line> lines = [];
-        private readonly List<Piece> line = [];
-        private readonly List<Piece> word = [];
-        private readonly List<Piece> spaces = [];
-        private float lineWidth;
-        private float wordWidth;
-        private ResolvedStyle? lastStyle;
-
-        public void AddWord(string text, ResolvedStyle style)
+        List<Line> lines = [];
+        List<float> through = [];
+        bool paragraphStart = true;
+        int first = 0;
+        while (first < fragments.Count)
         {
-            if (text.Length > 0)
+            float indent = paragraphStart ? FirstLineIndentation : 0;
+            float available = width - indent;
+            through.Clear();
+            int end = first;
+            while (end < fragments.Count)
             {
-                foreach (Piece piece in style.Shape(text))
+                Fragment fragment = fragments[end];
+                float candidate = end == first ? fragment.Width : through[^1] + fragments[end - 1].GlueWidth + fragment.Width;
+                if (end > first && candidate > available + Epsilon)
                 {
-                    word.Add(piece);
-                    wordWidth += piece.Width;
+                    break;
                 }
 
-                lastStyle = style;
-            }
-        }
+                if (end == first && candidate > available + Epsilon && fragment.Pieces.Sum(p => p.Glyphs.Length) > 1)
+                {
+                    SplitIntoGlyphs(fragments, end);
+                    continue;
+                }
 
-        public void Space(ResolvedStyle style)
-        {
-            FlushWord();
-            if (line.Count > 0)
+                through.Add(candidate);
+                end++;
+                if (fragment.HardBreak)
+                {
+                    break;
+                }
+            }
+
+            // A soft hyphen is drawn where the line breaks: back off to an earlier break when it does not fit.
+            while (end - first > 1 && end < fragments.Count && !fragments[end - 1].HardBreak
+                && fragments[end - 1].Hyphen is Piece hyphen && through[end - 1 - first] + hyphen.Width > available + Epsilon)
             {
-                spaces.AddRange(style.Shape(" "));
+                end--;
             }
+
+            float spacing = paragraphStart && lines.Count > 0 ? ParagraphSpacing : 0;
+            lines.Add(BuildLine(fragments, first, end, available, indent, spacing));
+            paragraphStart = fragments[end - 1].HardBreak;
+            first = end;
         }
 
-        public void Break(ResolvedStyle style)
-        {
-            FlushWord();
-            EndLine(style);
-        }
+        return lines;
+    }
 
-        public List<Line> Finish()
+    private static void SplitIntoGlyphs(List<Fragment> fragments, int index)
+    {
+        Fragment whole = fragments[index];
+        List<Fragment> parts = [];
+        foreach (Piece piece in whole.Pieces)
         {
-            FlushWord();
-            if (line.Count > 0)
+            foreach (ShapedGlyph glyph in piece.Glyphs)
             {
-                EndLine(lastStyle!);
+                // Glyphs cut apart lose their kerning.
+                Fragment part = new(piece.Style);
+                part.Append(piece.Style.Piece(piece.Font, [glyph with { Kern = 0 }]));
+                parts.Add(part);
             }
-
-            return lines;
         }
 
-        private void FlushWord()
+        Fragment tail = parts[^1];
+        tail.Glue.AddRange(whole.Glue);
+        tail.GlueWidth = whole.GlueWidth;
+        tail.Hyphen = whole.Hyphen;
+        tail.HardBreak = whole.HardBreak;
+        fragments.RemoveAt(index);
+        fragments.InsertRange(index, parts);
+    }
+
+    private Line BuildLine(List<Fragment> fragments, int first, int end, float available, float indent, float spacing)
+    {
+        bool paragraphEnd = end == fragments.Count || fragments[end - 1].HardBreak;
+        Piece? hyphen = paragraphEnd ? null : fragments[end - 1].Hyphen;
+        float natural = hyphen?.Width ?? 0;
+        int gaps = 0;
+        for (int j = first; j < end; j++)
         {
-            if (word.Count == 0)
+            natural += fragments[j].Width;
+            if (j < end - 1)
+            {
+                natural += fragments[j].GlueWidth;
+                gaps += fragments[j].GlueWidth > 0 ? 1 : 0;
+            }
+        }
+
+        float extra = Justify && !paragraphEnd && gaps > 0 ? Math.Max(0, (available - natural) / gaps) : 0;
+        List<Run> runs = [];
+        float x = 0;
+        bool split = false;
+        void Add(Piece piece)
+        {
+            if (!split && runs.Count > 0 && ReferenceEquals(runs[^1].Style, piece.Style) && runs[^1].Font == piece.Font)
+            {
+                // A piece starts with no kerning, so concatenating keeps the measured width.
+                runs[^1].Glyphs.AddRange(piece.Glyphs);
+                runs[^1].Width += piece.Width;
+            }
+            else
+            {
+                runs.Add(new Run(piece.Style, piece.Font, x) { Width = piece.Width, Glyphs = [.. piece.Glyphs] });
+            }
+
+            split = false;
+            x += piece.Width;
+        }
+
+        for (int j = first; j < end; j++)
+        {
+            fragments[j].Pieces.ForEach(Add);
+            if (j < end - 1)
+            {
+                fragments[j].Glue.ForEach(Add);
+                if (extra > 0 && fragments[j].GlueWidth > 0)
+                {
+                    // Justification widens the gap without touching glyph advances: the next word starts a new run.
+                    x += extra;
+                    split = true;
+                }
+            }
+        }
+
+        if (hyphen is not null)
+        {
+            Add(hyphen);
+        }
+
+        IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fragments[first].Style];
+        ResolvedStyle tallest = styles.MaxBy(s => s.LineHeight)!;
+        float height = tallest.LineHeight;
+        float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
+        return new Line(runs, indent + x, height, baseline, spacing, indent);
+    }
+
+    private sealed class Run(ResolvedStyle style, ResolvedFont font, float x)
+    {
+        public ResolvedStyle Style { get; } = style;
+
+        public ResolvedFont Font { get; } = font;
+
+        public float X { get; } = x;
+
+        public float Width { get; set; }
+
+        public List<ShapedGlyph> Glyphs { get; init; } = [];
+    }
+
+    /// <summary>A laid-out line; <see cref="Width"/> includes <see cref="Indent"/>.</summary>
+    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline, float SpacingBefore, float Indent);
+
+    /// <summary>
+    /// The smallest unit of line breaking: glyphs that stay together, the spaces that follow them
+    /// (dropped at the end of a line, widened by justification), and how the text continues.
+    /// </summary>
+    private sealed class Fragment(ResolvedStyle style)
+    {
+        public ResolvedStyle Style { get; private set; } = style;
+
+        public List<Piece> Pieces { get; } = [];
+
+        public float Width { get; private set; }
+
+        public List<Piece> Glue { get; } = [];
+
+        public float GlueWidth { get; set; }
+
+        /// <summary>Drawn only when the line breaks after this fragment (soft hyphen).</summary>
+        public Piece? Hyphen { get; set; }
+
+        /// <summary>A line feed follows: the line and the paragraph end here.</summary>
+        public bool HardBreak { get; set; }
+
+        public void Append(Piece piece)
+        {
+            Pieces.Add(piece);
+            Width += piece.Width;
+            Style = piece.Style;
+        }
+
+        public void AppendGlue(IEnumerable<Piece> pieces)
+        {
+            foreach (Piece piece in pieces)
+            {
+                Glue.Add(piece);
+                GlueWidth += piece.Width;
+            }
+        }
+    }
+
+    /// <summary>Turns spans into fragments. A word may cross spans, so it can mix styles and fonts.</summary>
+    private sealed class Tokenizer
+    {
+        private readonly List<Fragment> fragments = [];
+        private readonly StringBuilder pending = new();
+        private Fragment? word;
+        private ResolvedStyle style = null!;
+
+        /// <summary>True when a fragment was added since the last line feed: leading spaces are dropped.</summary>
+        private bool lineOpen;
+
+        public void Add(string text, ResolvedStyle spanStyle)
+        {
+            style = spanStyle;
+            foreach (char c in text)
+            {
+                switch (c)
+                {
+                    case '\n':
+                        CloseWord(null);
+                        if (lineOpen)
+                        {
+                            fragments[^1].HardBreak = true;
+                        }
+                        else
+                        {
+                            fragments.Add(new Fragment(style) { HardBreak = true });
+                        }
+
+                        lineOpen = false;
+                        break;
+                    case '\r':
+                        break;
+                    case '­':
+                        // Invisible and never extracted; a break opportunity that shows a hyphen when taken.
+                        CloseWord(style.Shape("-")[0]);
+                        break;
+                    case '​':
+                        CloseWord(null);
+                        break;
+                    case '-' or '‐':
+                        bool inWord = pending.Length > 0 || word is not null;
+                        pending.Append(c);
+                        if (inWord)
+                        {
+                            CloseWord(null);
+                        }
+
+                        break;
+                    case ' ' or ' ' or ' ':
+                        pending.Append(c);
+                        break;
+                    default:
+                        if (char.IsWhiteSpace(c))
+                        {
+                            CloseWord(null);
+                            if (lineOpen)
+                            {
+                                fragments[^1].AppendGlue(style.Shape(" "));
+                            }
+                        }
+                        else
+                        {
+                            pending.Append(c);
+                        }
+
+                        break;
+                }
+            }
+
+            ShapePending();
+        }
+
+        public List<Fragment> Finish()
+        {
+            CloseWord(null);
+            return fragments;
+        }
+
+        private void ShapePending()
+        {
+            if (pending.Length == 0)
             {
                 return;
             }
 
-            float spaceWidth = spaces.Sum(s => s.Width);
-            if (line.Count > 0 && lineWidth + spaceWidth + wordWidth > maxWidth + Epsilon)
+            word ??= new Fragment(style);
+            foreach (Piece piece in style.Shape(pending.ToString()))
             {
-                EndLine(line[^1].Style);
+                word.Append(piece);
             }
 
-            if (line.Count > 0)
-            {
-                line.AddRange(spaces);
-                lineWidth += spaceWidth;
-            }
-
-            spaces.Clear();
-            if (line.Count == 0 && wordWidth > maxWidth + Epsilon)
-            {
-                SplitLongWord();
-            }
-            else
-            {
-                line.AddRange(word);
-                lineWidth += wordWidth;
-            }
-
-            word.Clear();
-            wordWidth = 0;
+            pending.Clear();
         }
 
-        /// <summary>A word wider than the line is cut between glyphs; glyphs cut apart lose their kerning.</summary>
-        private void SplitLongWord()
+        private void CloseWord(Piece? hyphen)
         {
-            foreach (Piece piece in word)
+            ShapePending();
+            if (word is null)
             {
-                foreach (ShapedGlyph glyph in piece.Glyphs)
-                {
-                    Piece single = piece.Style.Piece(piece.Font, [glyph with { Kern = 0 }]);
-                    if (line.Count > 0 && lineWidth + single.Width > maxWidth + Epsilon)
-                    {
-                        EndLine(piece.Style);
-                    }
-
-                    line.Add(single);
-                    lineWidth += single.Width;
-                }
-            }
-        }
-
-        private void EndLine(ResolvedStyle fallback)
-        {
-            List<Run> runs = [];
-            float x = 0;
-            foreach (Piece piece in line)
-            {
-                if (runs.Count > 0 && ReferenceEquals(runs[^1].Style, piece.Style) && runs[^1].Font == piece.Font)
-                {
-                    // A piece starts with no kerning, so concatenating keeps the measured width.
-                    runs[^1].Glyphs.AddRange(piece.Glyphs);
-                }
-                else
-                {
-                    runs.Add(new Run(piece.Style, piece.Font, [.. piece.Glyphs], x));
-                }
-
-                x += piece.Width;
+                return;
             }
 
-            IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fallback];
-            ResolvedStyle tallest = styles.MaxBy(s => s.LineHeight)!;
-            float height = tallest.LineHeight;
-            float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
-            lines.Add(new Line(runs, lineWidth, height, baseline));
-            line.Clear();
-            lineWidth = 0;
+            word.Hyphen = hyphen;
+            fragments.Add(word);
+            word = null;
+            lineOpen = true;
         }
     }
 }
