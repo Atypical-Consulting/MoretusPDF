@@ -151,6 +151,7 @@ internal sealed class TextElement : Element
             string text = span.Dynamic?.Invoke(context) ?? span.Text;
             StringBuilder word = new();
             TextPosition wordStart = default;
+            int check = SplitCheck;
             for (int c = s == resume.Span ? Math.Min(resume.Char, text.Length) : 0; c < text.Length; c++)
             {
                 char character = text[c];
@@ -158,6 +159,7 @@ internal sealed class TextElement : Element
                 {
                     builder.AddWord(word.ToString(), style, wordStart);
                     word.Clear();
+                    check = SplitCheck;
                     if (builder.Height > available.Height + Epsilon)
                     {
                         cache = (width, page, total, resume, builder.Lines, false);
@@ -181,6 +183,28 @@ internal sealed class TextElement : Element
                     }
 
                     word.Append(character);
+
+                    // A word with no space for a long stretch (URL, hash, CJK) is split into lines as
+                    // it grows, so the page stops at the height it can show instead of buffering the
+                    // whole remainder. Checked at doubling lengths to stay linear; never inside a
+                    // surrogate pair. Splitting early gives the same lines as splitting at the end.
+                    if (word.Length >= check && !char.IsHighSurrogate(character))
+                    {
+                        check *= 2;
+                        string pending = word.ToString();
+                        if (builder.Splitting || builder.PendingWidth + style.Width(pending) > width + Epsilon)
+                        {
+                            builder.AddWord(pending, style, wordStart);
+                            word.Clear();
+                            builder.SplitWord();
+                            check = SplitCheck;
+                            if (builder.Height > available.Height + Epsilon)
+                            {
+                                cache = (width, page, total, resume, builder.Lines, false);
+                                return builder.Lines;
+                            }
+                        }
+                    }
                 }
             }
 
@@ -191,6 +215,9 @@ internal sealed class TextElement : Element
         cache = (width, page, total, resume, lines, true);
         return lines;
     }
+
+    /// <summary>Word length (UTF-16 units) at which a growing word is first checked for splitting.</summary>
+    private const int SplitCheck = 64;
 
     /// <summary>A place in the text: span index and UTF-16 index in the span's text.</summary>
     private readonly record struct TextPosition(int Span, int Char);
@@ -212,12 +239,19 @@ internal sealed class TextElement : Element
         private float lineWidth;
         private float wordWidth;
         private ResolvedStyle? lastStyle;
+        private bool splitting;
 
         /// <summary>Lines finished so far.</summary>
         public List<Line> Lines => lines;
 
         /// <summary>Total height of <see cref="Lines"/>.</summary>
         public float Height { get; private set; }
+
+        /// <summary>Width of the word pieces added since the last space.</summary>
+        public float PendingWidth => wordWidth;
+
+        /// <summary>True while the current word was already split by <see cref="SplitWord"/>.</summary>
+        public bool Splitting => splitting;
 
         public void AddWord(string text, ResolvedStyle style, TextPosition start)
         {
@@ -245,6 +279,17 @@ internal sealed class TextElement : Element
             EndLine(style, position);
         }
 
+        /// <summary>
+        /// Splits the pending part of a word wider than the line before the word ends. The caller
+        /// guarantees <see cref="Splitting"/> or <see cref="PendingWidth"/> above the line width, so
+        /// the word would be split character by character anyway; the rest of the word continues it.
+        /// </summary>
+        public void SplitWord()
+        {
+            FlushWord();
+            splitting = true;
+        }
+
         public List<Line> Finish()
         {
             FlushWord();
@@ -258,8 +303,18 @@ internal sealed class TextElement : Element
 
         private void FlushWord()
         {
+            bool continued = splitting;
+            splitting = false;
             if (word.Count == 0)
             {
+                return;
+            }
+
+            if (continued)
+            {
+                SplitLongWord();
+                word.Clear();
+                wordWidth = 0;
                 return;
             }
 
