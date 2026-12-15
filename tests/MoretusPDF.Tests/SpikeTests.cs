@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
-using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 

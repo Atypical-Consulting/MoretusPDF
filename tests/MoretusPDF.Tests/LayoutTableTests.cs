@@ -1,6 +1,6 @@
 using System.Globalization;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
-using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Tests;
 

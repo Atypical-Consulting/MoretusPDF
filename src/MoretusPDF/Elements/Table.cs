@@ -1,3 +1,4 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Elements;

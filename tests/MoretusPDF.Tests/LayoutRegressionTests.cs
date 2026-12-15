@@ -1,5 +1,5 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
-using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Tests;
 

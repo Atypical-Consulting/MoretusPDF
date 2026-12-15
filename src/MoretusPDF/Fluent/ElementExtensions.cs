@@ -1,3 +1,4 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Elements;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;

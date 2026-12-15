@@ -4,12 +4,14 @@ namespace MoretusPDF;
 
 /// <summary>
 /// Source-compatible stand-in for QuestPDF's global <c>Settings</c>, so that start-up code such as
-/// <c>MoretusPDF.Settings.License = LicenseType.Community;</c> compiles. MoretusPDF keeps no mutable global state
-/// besides the font registry: every setter accepts and ignores its value, and every getter returns the behaviour
-/// MoretusPDF actually has.
+/// <c>MoretusPDF.Settings.License = LicenseType.Community;</c> compiles. Except for
+/// <see cref="CheckIfAllTextGlyphsAreAvailable"/>, every setter accepts and ignores its value, and every getter
+/// returns the behaviour MoretusPDF actually has.
 /// </summary>
 public static class Settings
 {
+    private static volatile bool checkGlyphs;
+
     /// <summary>Ignored: MoretusPDF is MIT licensed and needs no licence key. Always null.</summary>
     public static LicenseType? License
     {
@@ -17,7 +19,7 @@ public static class Settings
         set => _ = value;
     }
 
-    /// <summary>Ignored. Always false: layout errors are reported by <see cref="DocumentLayoutException"/>.</summary>
+    /// <summary>Ignored. Always false: layout errors are reported by <see cref="Drawing.Exceptions.DocumentLayoutException"/>.</summary>
     public static bool EnableDebugging
     {
         get => false;
@@ -38,10 +40,16 @@ public static class Settings
         set => _ = value;
     }
 
-    /// <summary>Ignored. Always false: a character missing from the font prints as an empty box.</summary>
+    /// <summary>
+    /// When true, generating a document whose text contains a character that no registered font can draw (neither
+    /// the requested families nor the fallback fonts) throws <see cref="Drawing.Exceptions.DocumentDrawingException"/>
+    /// naming the character, as in QuestPDF. When false (the default, also in a debugger), the character prints as
+    /// the primary font's empty box. Control and format characters (line feeds, soft hyphens, zero-width spaces) are
+    /// never drawn and never checked.
+    /// </summary>
     public static bool CheckIfAllTextGlyphsAreAvailable
     {
-        get => false;
-        set => _ = value;
+        get => checkGlyphs;
+        set => checkGlyphs = value;
     }
 }

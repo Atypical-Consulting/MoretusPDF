@@ -1,3 +1,4 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Images;
 using MoretusPDF.Pdf;
 using MoretusPDF.Rendering;
@@ -73,7 +74,7 @@ internal sealed class LayersElement : Element
     public override IEnumerable<Element> Children => Layers.Select(l => l.Layer);
 
     private Element Primary => Layers.FirstOrDefault(l => l.Primary).Layer
-        ?? throw new Infrastructure.DocumentComposeException("Layers need exactly one PrimaryLayer().");
+        ?? throw new DocumentComposeException("Layers need exactly one PrimaryLayer().");
 
     public override SpacePlan Measure(RenderContext context, Size available) => Primary.Measure(context, available);
 

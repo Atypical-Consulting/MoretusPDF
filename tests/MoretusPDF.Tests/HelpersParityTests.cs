@@ -7,27 +7,38 @@ using UglyToad.PdfPig;
 namespace MoretusPDF.Tests;
 
 /// <summary>QuestPDF source-compatibility shims: Settings, LicenseType, Color, DocumentSettings, metadata dates, GeneratePdf(path).</summary>
+[Collection(GlobalSettingsTests.Name)]
 public sealed class HelpersParityTests
 {
     private static readonly DateTimeOffset Noon = new(2026, 3, 14, 12, 0, 0, TimeSpan.FromHours(1));
 
     [Fact]
-    public void Settings_accept_values_and_keep_no_global_state()
+    public void Settings_accept_values_and_keep_no_other_global_state()
     {
         Settings.License = LicenseType.Community;
         Settings.EnableDebugging = true;
         Settings.EnableCaching = true;
         Settings.UseEnvironmentFonts = true;
-        Settings.CheckIfAllTextGlyphsAreAvailable = true;
 
         Assert.Null(Settings.License);
         Assert.False(Settings.EnableDebugging);
         Assert.False(Settings.EnableCaching);
         Assert.False(Settings.UseEnvironmentFonts);
-        Assert.False(Settings.CheckIfAllTextGlyphsAreAvailable);
 
-        // Nothing besides the font registry may be static mutable state: Settings has no static field at all.
-        Assert.Empty(typeof(Settings).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public));
+        // CheckIfAllTextGlyphsAreAvailable works as in QuestPDF (see ReviewApiTests) and is off by default.
+        Assert.False(Settings.CheckIfAllTextGlyphsAreAvailable);
+        Settings.CheckIfAllTextGlyphsAreAvailable = true;
+        try
+        {
+            Assert.True(Settings.CheckIfAllTextGlyphsAreAvailable);
+        }
+        finally
+        {
+            Settings.CheckIfAllTextGlyphsAreAvailable = false;
+        }
+
+        // Besides the font registry, that switch is the only static mutable state.
+        Assert.Single(typeof(Settings).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public));
     }
 
     [Fact]

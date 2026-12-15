@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Elements;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;

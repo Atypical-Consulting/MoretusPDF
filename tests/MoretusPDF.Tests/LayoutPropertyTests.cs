@@ -1,4 +1,5 @@
 using System.Text;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
 using UglyToad.PdfPig;

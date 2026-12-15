@@ -79,3 +79,14 @@ internal static class Pdf
         return [.. document.GetPages().SelectMany(p => p.Letters)];
     }
 }
+
+/// <summary>
+/// Tests that switch a process-wide setting (<see cref="Settings.CheckIfAllTextGlyphsAreAvailable"/>) run
+/// alone, so the other tests never render while it is on.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class GlobalSettingsTests
+{
+    /// <summary>Collection name.</summary>
+    public const string Name = "Global settings";
+}

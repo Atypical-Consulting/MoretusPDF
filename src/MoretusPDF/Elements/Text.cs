@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
 using MoretusPDF.Drawing;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;
 
@@ -83,6 +85,13 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
         foreach (Rune rune in text.EnumerateRunes())
         {
             ResolvedFont font = Fonts.For(rune.Value);
+            if (Settings.CheckIfAllTextGlyphsAreAvailable && !font.Font.HasGlyph(rune.Value) && !IsInvisible(rune))
+            {
+                throw new DocumentDrawingException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"No registered font has a glyph for U+{rune.Value:X4} '{rune}'. Register a font that has it (FontManager.RegisterFont) or set Settings.CheckIfAllTextGlyphsAreAvailable to false to print an empty box."));
+            }
+
             if (current is { } previous && previous != font)
             {
                 pieces.Add(Piece(previous, glyphs));
@@ -102,6 +111,9 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
 
         return pieces;
     }
+
+    private static bool IsInvisible(Rune rune) =>
+        Rune.IsControl(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Format;
 
     /// <summary>A piece made of glyphs already shaped; its width includes their kerning and letter spacing.</summary>
     public Piece Piece(ResolvedFont font, IReadOnlyList<ShapedGlyph> glyphs)

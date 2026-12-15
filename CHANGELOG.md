@@ -17,9 +17,12 @@ Core:
 QuestPDF compatibility:
 - The full Material `Colors` palette and every QuestPDF `PageSizes` name, with exact ISO/ANSI sizes.
 - `Color` struct converting to and from `string` and `uint` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter accepts `#RGB`, `#ARGB`, `#RRGGBB` and `#AARRGGBB`, with surrounding whitespace trimmed.
-- Source-compatibility shims: `Settings` and `LicenseType` (accepted and ignored), `DocumentSettings.Default`, `WithSettings`/`GetSettings`, `GeneratePdf(string path)`, nullable `CreationDate`/`ModifiedDate`.
+- Source-compatibility shims: `Settings` (accepted and ignored except `CheckIfAllTextGlyphsAreAvailable`) and `LicenseType`, `DocumentSettings.Default`, `WithSettings`/`GetSettings`, `GeneratePdf(string path)`, nullable `CreationDate`/`ModifiedDate`.
 - QuestPDF parameter names on `LineHorizontal`/`LineVertical` (`thickness`), `RelativeColumn`/`ConstantColumn` (`width`), `Image(Stream)` (`fileStream`), `FontColor` (`color`) and `LineHeight` (`factor`), so named arguments port unchanged.
 - `docs/porting-from-questpdf.md`: namespace mapping, behaviour differences, signature mismatches and unsupported members.
+- `DocumentLayoutException`, `DocumentComposeException` and the new `DocumentDrawingException` live in `MoretusPDF.Drawing.Exceptions`, like QuestPDF's, so ported `catch` blocks compile.
+- `MoretusPDF.Helpers.Fonts`: QuestPDF's family name constants (`Fonts.Arial`, `Fonts.Lato`…).
+- `Settings.CheckIfAllTextGlyphsAreAvailable` is honoured: when true, a character that no registered font has fails the generation with `DocumentDrawingException` instead of printing an empty box. It defaults to false.
 
 Layout:
 - `Row.AutoItem`, as wide as its content.

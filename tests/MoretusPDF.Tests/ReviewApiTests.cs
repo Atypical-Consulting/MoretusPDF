@@ -1,4 +1,5 @@
 // Probes written the way QuestPDF 2024.x code is written; only "QuestPDF." was replaced by "MoretusPDF.".
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
 using MoretusPDF.Infrastructure;
@@ -93,6 +94,7 @@ internal sealed class ReviewStatementDocument(IEnumerable<ReviewStatementLine> l
         container.BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingVertical(4);
 }
 
+[Collection(GlobalSettingsTests.Name)]
 public sealed partial class ReviewApiTests
 {
     private static List<ReviewStatementLine> Lines(int count) =>

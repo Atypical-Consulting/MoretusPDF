@@ -11,10 +11,11 @@ The comparison was made against the public API of QuestPDF 2024.10 and 2024.12: 
 | QuestPDF | MoretusPDF | Contents |
 |---|---|---|
 | `QuestPDF.Fluent` | `MoretusPDF.Fluent` | `Document`, descriptors, fluent extension methods, `GeneratePdf` |
-| `QuestPDF.Helpers` | `MoretusPDF.Helpers` | `Colors`, `PageSizes` |
+| `QuestPDF.Helpers` | `MoretusPDF.Helpers` | `Colors`, `PageSizes`, `Fonts` |
 | `QuestPDF.Infrastructure` | `MoretusPDF.Infrastructure` | `IDocument`, `IContainer`, `IDocumentContainer`, `DocumentMetadata`, `DocumentSettings`, `TextStyle`, `Unit`, `Color`, `LicenseType`, `PageSize` (see below) |
 | `QuestPDF.Drawing` | `MoretusPDF.Drawing` | `FontManager.RegisterFont`, `RegisterFontWithCustomName` |
-| `QuestPDF.Settings` | `MoretusPDF.Settings` | accepted but ignored (see below) |
+| `QuestPDF.Drawing.Exceptions` | `MoretusPDF.Drawing.Exceptions` | `DocumentLayoutException`, `DocumentComposeException`, `DocumentDrawingException` |
+| `QuestPDF.Settings` | `MoretusPDF.Settings` | accepted but ignored, except `CheckIfAllTextGlyphsAreAvailable` (see below) |
 | none | `MoretusPDF.Operations` | `PdfMerger` (replaces `Document.Merge` / `DocumentOperation` for appending existing PDFs) |
 
 A typical start-up line ports as is:
@@ -40,6 +41,7 @@ These members have the same name, parameters, return type and behaviour as in Qu
   - `Colors`: the full Material palette. That is 19 hues, each with `Lighten5`…`Lighten1`, `Medium` and `Darken1`…`Darken4`, plus `Accent1`…`Accent4` except for Brown, Grey and BlueGrey. `Black`, `White` and `Transparent` are also included.
   - `PageSizes`: every QuestPDF name, namely `A0`–`A10`, `B0`–`B10`, `C0`–`C10`, `Env10`, `EnvC4`, `EnvDL`, `Executive`, `Legal`, `Letter`, `Ledger`, `Tabloid`, `Postcard`, `ARCH_A`–`ARCH_E3` and `PointsPerInch`.
   - `PageSize.Landscape()`, `PageSize.Portrait()` and `new PageSize(w, h, Unit)`.
+  - `Fonts`: the same family name constants (`Fonts.Arial`, `Fonts.Lato`, `Fonts.TimesNewRoman`…). They are only names: see the Fonts row below for what happens when the family is not registered.
 
 ## Behaviour differences
 
@@ -48,8 +50,8 @@ These members have the same name, parameters, return type and behaviour as in Qu
 | Colour type | Since 2024.10, `Colors.*` are `Color` values (`static readonly`), and parameters are `Color`. | `Colors.*` are `const string` (`"#RRGGBB"`), and every parameter is a `string`. The `Color` struct exists and converts implicitly to and from `string` and `uint`, so `Color accent = Colors.Blue.Medium; x.Background(accent);` compiles. `Colors.Red.Medium.WithAlpha(…)` does not compile, because the constant is a string. Write `((Color)Colors.Red.Medium).WithAlpha(…)` instead. Partial alpha is drawn with an ExtGState opacity, as in QuestPDF. |
 | Page size values | Rounded to whole points (A4 = 595 × 842). | Exact ISO/ANSI conversions (A4 = 595.2756 × 841.8898), so sizes differ by less than 1 pt. `Ledger` (11 × 17 in, portrait) and `Tabloid` (17 × 11 in, landscape) keep QuestPDF's orientation, even though the print trade usually uses the opposite names. |
 | `PageSize` | A class in `QuestPDF.Helpers`, with public fields `Width` and `Height`. `Landscape`/`Portrait` are extension methods. | A `readonly record struct` in `MoretusPDF.Infrastructure`, with properties. `new PageSize(…)` needs `using MoretusPDF.Infrastructure;`, which QuestPDF documents already import. A `PageSize` cannot be `null`. |
-| `Settings` | Global, mutable configuration. | Every setter is ignored and every getter returns the behaviour MoretusPDF actually has (`License` is `null`, `UseEnvironmentFonts` is `false`, and so on). MoretusPDF keeps no global mutable state other than the font registry. |
-| Fonts | System fonts plus the bundled Lato. Text without a family uses Lato. | Only fonts registered through `FontManager`, never system fonts. Text without a family, or with an unknown family, uses the first registered family. Each character comes from the first listed family that has it, then from the registered fonts in registration order; a character found nowhere prints as the primary font's empty box. |
+| `Settings` | Global, mutable configuration. `CheckIfAllTextGlyphsAreAvailable` defaults to true while a debugger is attached. | `CheckIfAllTextGlyphsAreAvailable` works as in QuestPDF: when true, text with a character that no registered font has fails with `DocumentDrawingException`. It defaults to false, debugger or not, so output never depends on the environment. Every other setter is ignored and every getter returns the behaviour MoretusPDF actually has (`License` is `null`, `UseEnvironmentFonts` is `false`, and so on). |
+| Fonts | System fonts plus the bundled Lato. Text without a family uses Lato. | Only fonts registered through `FontManager`, never system fonts. Text without a family, or with an unknown family (`Fonts.Arial` when no Arial font is registered), uses the first registered family. Each character comes from the first listed family that has it, then from the registered fonts in registration order; a character found nowhere prints as the primary font's empty box. |
 | Text shaping | Full shaping through HarfBuzz (ligatures, complex scripts, right-to-left). | Kerning only (GPOS pair adjustments and the legacy `kern` table), within one span and one font. No ligatures, complex scripts or right-to-left text. No automatic hyphenation. |
 | Images | PNG, JPEG, WebP, BMP and more, resampled and re-encoded according to the quality settings. | PNG and JPEG only, never resampled or re-encoded: `WithRasterDpi` and `WithCompressionQuality` only validate their argument. Other formats throw `NotSupportedException`. `Image(Stream)` restores the position of a seekable stream after reading, where QuestPDF leaves it at the end. |
 | Links on rotated content | Not compared. | A PDF link area is a rectangle, so a link on content rotated by an angle that is not a multiple of 90° covers the bounding box of the rotated content. |

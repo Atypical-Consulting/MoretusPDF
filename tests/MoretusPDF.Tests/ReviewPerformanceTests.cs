@@ -18,6 +18,7 @@ namespace MoretusPDF.Tests;
 /// is the main cost of the merge regression (nasa-tm-2002-211805-pdf13.pdf merges 3.7x slower than on
 /// main) and breaks the documented "an intact stream is copied byte for byte".
 /// </summary>
+[Collection(SerialTimingTests.Name)]
 public sealed class ReviewPerformanceTests
 {
     [Fact]
