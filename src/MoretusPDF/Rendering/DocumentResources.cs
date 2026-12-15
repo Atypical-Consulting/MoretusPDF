@@ -21,7 +21,10 @@ internal sealed class DocumentResources
 
     // Keyed by alpha byte, sorted, so the /ExtGState dictionary does not depend on drawing order.
     private readonly SortedDictionary<byte, string> opacities = [];
-    private readonly Dictionary<(byte[] Pdf, int Page), string> forms = [];
+
+    // Keyed by content hash and page: the same template passed as one array or as copies is written once.
+    private readonly Dictionary<(string Hash, int Page), (byte[] Pdf, string Name)> forms = [];
+    private readonly Dictionary<byte[], string> templateHashes = new(ReferenceEqualityComparer.Instance);
 
     public FontUsage Font(OpenTypeFont font)
     {
@@ -59,13 +62,19 @@ internal sealed class DocumentResources
 
     public string Form(byte[] pdf, int page)
     {
-        if (!forms.TryGetValue((pdf, page), out string? name))
+        if (!templateHashes.TryGetValue(pdf, out string? hash))
         {
-            name = $"Fm{forms.Count + 1}";
-            forms.Add((pdf, page), name);
+            hash = Convert.ToHexString(SHA256.HashData(pdf));
+            templateHashes.Add(pdf, hash);
         }
 
-        return name;
+        if (!forms.TryGetValue((hash, page), out (byte[] Pdf, string Name) entry))
+        {
+            entry = (pdf, $"Fm{forms.Count + 1}");
+            forms.Add((hash, page), entry);
+        }
+
+        return entry.Name;
     }
 
     /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
@@ -84,7 +93,7 @@ internal sealed class DocumentResources
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer, written)} 0 R");
         }
 
-        foreach (((byte[] pdf, int page), string name) in forms)
+        foreach (((_, int page), (byte[] pdf, string name)) in forms)
         {
             using PdfImporter importer = new(pdf, writer);
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
