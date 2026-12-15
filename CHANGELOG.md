@@ -68,5 +68,7 @@ Verification:
 
 ### Fixed
 
+- Characters that a font draws with the same glyph (U+0020 and U+00A0, `-` and U+2011, U+00B5 and U+03BC, U+2126 and U+03A9) each extract as themselves: the second character gets its own code, mapped to the same glyph by an embedded encoding CMap. Before, every occurrence extracted as whichever of them came first in the document.
+- Font family names are case-insensitive for every face: faces registered under another casing of a family name are no longer ignored, so the face chosen no longer depends on the order in which spellings were registered.
 - Damaged PNGs (truncated data, bad dimensions, zlib errors, preset dictionary, out-of-range palette index) throw `InvalidDataException` or `NotSupportedException` instead of index or zlib exceptions. Images over 30 000 px per side are refused before decompression. JPEGs without a scan are rejected.
 - An empty FlateDecode stream is written as a valid zlib stream on .NET 10 too (its `ZLibStream` writes nothing for empty input).

@@ -102,22 +102,51 @@ internal sealed class DocumentResources
     }
 }
 
-/// <summary>Glyphs of one font used by one document, and their Unicode values for ToUnicode.</summary>
+/// <summary>
+/// Glyphs of one font used by one document, and their Unicode values for ToUnicode. A glyph shows
+/// the character it was first used for under its own id as code (Identity-H). When the font maps
+/// other characters to the same glyph (a no-break space and a space, U+2011 and a hyphen, a micro
+/// sign and a mu), each of them gets its own code above the font's glyph ids, mapped to the same
+/// glyph by an embedded encoding CMap, so that every character extracts as itself.
+/// </summary>
 internal sealed class FontUsage(OpenTypeFont font, string name)
 {
+    // Code = glyph id -> the character it was first used for.
     private readonly SortedDictionary<ushort, int> glyphs = [];
+
+    // Extra codes, numbered from the font's glyph count in order of first use.
+    private readonly Dictionary<(ushort Glyph, int CodePoint), ushort> aliases = [];
 
     public string Name { get; } = name;
 
-    /// <summary>Encodes one glyph as a 2-byte code (Identity-H, code = glyph id) and records it for embedding and ToUnicode.</summary>
+    /// <summary>Encodes one glyph as a 2-byte code and records it for embedding and ToUnicode.</summary>
     public string Encode(ShapedGlyph glyph)
     {
-        if (glyph.Id != 0)
+        ushort code = glyph.Id;
+        if (glyph.Id != 0 && !glyphs.TryAdd(glyph.Id, glyph.CodePoint) && glyphs[glyph.Id] != glyph.CodePoint)
         {
-            glyphs.TryAdd(glyph.Id, glyph.CodePoint);
+            code = Alias(glyph);
         }
 
-        return glyph.Id.ToString("X4", CultureInfo.InvariantCulture);
+        return code.ToString("X4", CultureInfo.InvariantCulture);
+    }
+
+    private ushort Alias(ShapedGlyph glyph)
+    {
+        if (!aliases.TryGetValue((glyph.Id, glyph.CodePoint), out ushort code))
+        {
+            int next = font.GlyphCount + aliases.Count;
+            if (next > ushort.MaxValue)
+            {
+                // No 2-byte code left above the glyph ids: the glyph extracts as its first character.
+                return glyph.Id;
+            }
+
+            code = (ushort)next;
+            aliases.Add((glyph.Id, glyph.CodePoint), code);
+        }
+
+        return code;
     }
 
     public int Write(PdfWriter writer)
@@ -150,7 +179,38 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
             $"<< /Type /Font {cidFontType} /BaseFont {baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
             $"/FontDescriptor {descriptor} 0 R /DW 0 /W [{Widths(scale)}] >>");
         int toUnicode = writer.AddStream(string.Empty, Encoding.ASCII.GetBytes(ToUnicode()));
-        return writer.Add($"<< /Type /Font /Subtype /Type0 /BaseFont {baseFont} /Encoding /Identity-H /DescendantFonts [{cidFont} 0 R] /ToUnicode {toUnicode} 0 R >>");
+        string encoding = aliases.Count == 0 ? "/Identity-H" : $"{EncodingCMap(writer)} 0 R";
+        return writer.Add($"<< /Type /Font /Subtype /Type0 /BaseFont {baseFont} /Encoding {encoding} /DescendantFonts [{cidFont} 0 R] /ToUnicode {toUnicode} 0 R >>");
+    }
+
+    /// <summary>Every code written, in ascending order, with the glyph (CID) it shows and the character it stands for.</summary>
+    private IEnumerable<(ushort Code, ushort Glyph, int CodePoint)> Codes() =>
+        glyphs.Select(g => (g.Key, g.Key, g.Value))
+            .Concat(aliases.OrderBy(a => a.Value).Select(a => (a.Value, a.Key.Glyph, a.Key.CodePoint)));
+
+    /// <summary>
+    /// The encoding CMap used when some glyph has more than one code: each code to its glyph id as
+    /// CID (horizontal writing, like Identity-H).
+    /// </summary>
+    private int EncodingCMap(PdfWriter writer)
+    {
+        string cmapName = $"MoretusPDF-{Name}-H";
+        StringBuilder cmap = new($"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> def\n/CMapName /{cmapName} def\n/CMapType 1 def\n/WMode 0 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+        foreach ((ushort Code, ushort Glyph, int CodePoint)[] chunk in Codes().Chunk(100))
+        {
+            cmap.Append(CultureInfo.InvariantCulture, $"{chunk.Length} begincidchar\n");
+            foreach ((ushort code, ushort glyph, _) in chunk)
+            {
+                cmap.Append(CultureInfo.InvariantCulture, $"<{code:X4}> {glyph}\n");
+            }
+
+            cmap.Append("endcidchar\n");
+        }
+
+        cmap.Append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+        return writer.AddStream(
+            $" /Type /CMap /CMapName /{cmapName} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /WMode 0",
+            Encoding.ASCII.GetBytes(cmap.ToString()));
     }
 
     private string Widths(double scale)
@@ -170,13 +230,13 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
     private string ToUnicode()
     {
         StringBuilder cmap = new("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
-        foreach (KeyValuePair<ushort, int>[] chunk in glyphs.Chunk(100))
+        foreach ((ushort Code, ushort Glyph, int CodePoint)[] chunk in Codes().Chunk(100))
         {
             cmap.Append(CultureInfo.InvariantCulture, $"{chunk.Length} beginbfchar\n");
-            foreach ((ushort glyph, int codePoint) in chunk)
+            foreach ((ushort code, _, int codePoint) in chunk)
             {
                 string utf16 = Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(char.ConvertFromUtf32(codePoint)));
-                cmap.Append(CultureInfo.InvariantCulture, $"<{glyph:X4}> <{utf16}>\n");
+                cmap.Append(CultureInfo.InvariantCulture, $"<{code:X4}> <{utf16}>\n");
             }
 
             cmap.Append("endbfchar\n");

@@ -51,6 +51,17 @@ public sealed class ReviewGuaranteesTests
         Assert.Contains(expectedFragment, extracted, StringComparison.Ordinal);
     }
 
+    /// <summary>The same with a TrueType font (CIDFontType2): in Roboto the ohm sign U+2126 and the Greek capital omega U+03A9 share one glyph.</summary>
+    [Fact]
+    public void Characters_sharing_one_TrueType_glyph_each_extract_as_themselves()
+    {
+        const string text = "R = 5 \u2126, \u03A9 = 5 \u2126";
+        byte[] pdf = Render(c => c.Text(text).FontFamily("Roboto"));
+        Assets.Save("review-guarantees-shared-glyph-truetype.pdf", pdf);
+
+        Assert.Equal(text, Assert.Single(Pdf.PageTexts(pdf)));
+    }
+
     // ---- (1) Determinism regardless of the order other code registers fonts ---------------------
 
     /// <summary>
