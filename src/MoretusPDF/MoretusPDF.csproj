@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>MoretusPDF</PackageId>
+    <Authors>Atypical Consulting</Authors>
+    <Description>Deterministic, fully managed PDF generation (QuestPDF-style fluent API) plus merge and vector background on existing PDFs. MIT licensed, no commercial licence.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>pdf;pdf-generation;merge;questpdf-alternative</PackageTags>
+    <RepositoryUrl>https://github.com/Atypical-Consulting/MoretusPDF</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Atypical-Consulting/MoretusPDF</PackageProjectUrl>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Version>0.1.0</Version>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PackageReleaseNotes>See https://github.com/Atypical-Consulting/MoretusPDF/blob/main/CHANGELOG.md</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="MoretusPDF.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+[*.cs]
+# xUnit needs public test classes; test names stay readable without these rules.
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA5394.severity = none

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - run: dotnet build -c Release
+      - run: dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
+
+  # Production runs in Linux x64 containers whose root filesystem is read-only; only /tmp is writable.
+  read-only-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet publish tests/MoretusPDF.Tests -f net11.0 -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/app"
+      - run: >
+          docker run --rm --read-only --tmpfs /tmp -e HOME=/tmp -w /tmp
+          -v "$RUNNER_TEMP/app:/app:ro"
+          mcr.microsoft.com/dotnet/runtime:11.0
+          dotnet /app/MoretusPDF.Tests.dll

@@ -1,0 +1,199 @@
+using System.Globalization;
+using System.Text;
+using MoretusPDF.Elements;
+using MoretusPDF.Fluent;
+using MoretusPDF.Infrastructure;
+using MoretusPDF.Pdf;
+using static MoretusPDF.Pdf.PdfFormat;
+
+namespace MoretusPDF.Rendering;
+
+/// <summary>One page set: page geometry and the containers composed by the user.</summary>
+internal sealed class PageSet
+{
+    public PageSize Size { get; set; } = Helpers.PageSizes.A4;
+
+    public float MarginLeft { get; set; }
+
+    public float MarginTop { get; set; }
+
+    public float MarginRight { get; set; }
+
+    public float MarginBottom { get; set; }
+
+    public PdfColor Color { get; set; } = new(255, 255, 255, 0);
+
+    public TextStyle DefaultStyle { get; set; } = TextStyle.Default;
+
+    public ContainerElement Background { get; } = new();
+
+    public ContainerElement Header { get; } = new();
+
+    public ContainerElement Content { get; } = new();
+
+    public ContainerElement Footer { get; } = new();
+
+    public ContainerElement Foreground { get; } = new();
+
+    public IEnumerable<ContainerElement> Slots => [Background, Header, Content, Footer, Foreground];
+}
+
+internal sealed class DocumentContainer : IDocumentContainer
+{
+    public List<PageSet> Pages { get; } = [];
+
+    public IDocumentContainer Page(Action<PageDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        PageDescriptor descriptor = new();
+        handler(descriptor);
+        Pages.Add(descriptor.PageSet);
+        return this;
+    }
+}
+
+internal static class DocumentRenderer
+{
+    private const int MaxPages = 100_000;
+
+    /// <summary>
+    /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y".
+    /// The document is composed again for each pass, so no layout state leaks between passes.
+    /// </summary>
+    public static byte[] Generate(IDocument document)
+    {
+        int total = 0;
+        for (int attempt = 0; ; attempt++)
+        {
+            DocumentContainer container = new();
+            document.Compose(container);
+            foreach (PageSet set in container.Pages)
+            {
+                foreach (ContainerElement slot in set.Slots)
+                {
+                    slot.ApplyTextStyle(set.DefaultStyle);
+                }
+            }
+
+            DocumentResources resources = new();
+            List<(PageSet Set, byte[] Content)> pages = Render(container.Pages, total, resources);
+            if (pages.Count == total || attempt == 3)
+            {
+                return Write(pages, resources, document.GetMetadata());
+            }
+
+            total = pages.Count;
+        }
+    }
+
+    private static List<(PageSet Set, byte[] Content)> Render(List<PageSet> sets, int total, DocumentResources resources)
+    {
+        List<(PageSet Set, byte[] Content)> pages = [];
+        RenderContext context = new(resources) { TotalPages = total };
+        foreach (PageSet set in sets)
+        {
+            Size page = new(set.Size.Width, set.Size.Height);
+            Size area = new(page.Width - set.MarginLeft - set.MarginRight, page.Height - set.MarginTop - set.MarginBottom);
+            while (true)
+            {
+                context.PageNumber = pages.Count + 1;
+                if (context.PageNumber > MaxPages)
+                {
+                    throw new DocumentLayoutException($"The document exceeds {MaxPages} pages: the layout does not converge.");
+                }
+
+                Canvas canvas = new(resources, page.Height);
+                context.Canvas = canvas;
+                canvas.FillRectangle(0, 0, page.Width, page.Height, set.Color);
+                DrawLayer(context, set.Background, page);
+
+                SpacePlan header = Fixed(context, set.Header, area, "header");
+                SpacePlan footer = Fixed(context, set.Footer, area, "footer");
+                Size content = new(area.Width, area.Height - header.Height - footer.Height);
+                SpacePlan plan = set.Content.Measure(context, content);
+                if (plan.IsWrap || content.Height < 0 || (!plan.IsFull && plan.Height <= 0))
+                {
+                    throw new DocumentLayoutException($"Content does not fit on page {context.PageNumber}: an element is larger than the space between header and footer ({PdfFormat.Num(content.Width)} x {PdfFormat.Num(content.Height)} pt).");
+                }
+
+                canvas.Translate(set.MarginLeft, set.MarginTop);
+                set.Header.Draw(context, new Size(area.Width, header.Height));
+                canvas.Translate(0, header.Height);
+                set.Content.Draw(context, content);
+                canvas.Translate(0, content.Height);
+                set.Footer.Draw(context, new Size(area.Width, footer.Height));
+                canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
+                DrawLayer(context, set.Foreground, page);
+
+                pages.Add((set, canvas.ToBytes()));
+                if (plan.IsFull)
+                {
+                    break;
+                }
+            }
+        }
+
+        return pages;
+    }
+
+    private static SpacePlan Fixed(RenderContext context, ContainerElement slot, Size area, string name)
+    {
+        SpacePlan plan = slot.Measure(context, area);
+        return plan.IsFull
+            ? plan
+            : throw new DocumentLayoutException($"The page {name} does not fit on page {context.PageNumber}: it must fit entirely on every page.");
+    }
+
+    private static void DrawLayer(RenderContext context, ContainerElement layer, Size page)
+    {
+        if (!layer.Measure(context, page).IsWrap)
+        {
+            layer.Draw(context, page);
+        }
+    }
+
+    private static byte[] Write(List<(PageSet Set, byte[] Content)> pages, DocumentResources resources, DocumentMetadata metadata)
+    {
+        PdfWriter writer = new();
+        int catalog = writer.Reserve();
+        int pagesId = writer.Reserve();
+        int resourcesId = writer.Reserve();
+        List<int> pageIds = [];
+        foreach ((PageSet set, byte[] content) in pages)
+        {
+            int contentId = writer.AddStream(string.Empty, content);
+            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R >>"));
+        }
+
+        writer.Set(resourcesId, resources.Write(writer));
+        writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R >>");
+        return writer.Finish(catalog, writer.Add(Info(metadata)));
+    }
+
+    private static string Info(DocumentMetadata metadata)
+    {
+        StringBuilder info = new("<<");
+        void Entry(string key, string? value)
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                info.Append(CultureInfo.InvariantCulture, $" /{key} {TextString(value)}");
+            }
+        }
+
+        Entry("Title", metadata.Title);
+        Entry("Author", metadata.Author);
+        Entry("Subject", metadata.Subject);
+        Entry("Keywords", metadata.Keywords);
+        Entry("Creator", metadata.Creator);
+        Entry("Producer", metadata.Producer);
+        if (metadata.TimeProvider is TimeProvider clock)
+        {
+            string date = Date(clock.GetUtcNow());
+            info.Append(CultureInfo.InvariantCulture, $" /CreationDate {date} /ModDate {date}");
+        }
+
+        return info.Append(" >>").ToString();
+    }
+}

@@ -1,0 +1,306 @@
+using MoretusPDF.Elements;
+using MoretusPDF.Images;
+using MoretusPDF.Infrastructure;
+using MoretusPDF.Rendering;
+
+namespace MoretusPDF.Fluent;
+
+/// <summary>Layout modifiers and content elements for <see cref="IContainer"/>.</summary>
+public static class ElementExtensions
+{
+    /// <summary>Applies a reusable style function, for example <c>.Element(CellStyle)</c>.</summary>
+    public static IContainer Element(this IContainer element, Func<IContainer, IContainer> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return handler(element);
+    }
+
+    /// <summary>Composes content with a delegate.</summary>
+    public static void Element(this IContainer element, Action<IContainer> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        handler(element);
+    }
+
+    /// <summary>Padding on all sides.</summary>
+    public static IContainer Padding(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.PaddingHorizontal(value, unit).PaddingVertical(value, unit);
+
+    /// <summary>Left and right padding.</summary>
+    public static IContainer PaddingHorizontal(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.PaddingLeft(value, unit).PaddingRight(value, unit);
+
+    /// <summary>Top and bottom padding.</summary>
+    public static IContainer PaddingVertical(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.PaddingTop(value, unit).PaddingBottom(value, unit);
+
+    /// <summary>Left padding.</summary>
+    public static IContainer PaddingLeft(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<PaddingElement>(p => p.Left += value.ToPoints(unit));
+
+    /// <summary>Right padding.</summary>
+    public static IContainer PaddingRight(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<PaddingElement>(p => p.Right += value.ToPoints(unit));
+
+    /// <summary>Top padding.</summary>
+    public static IContainer PaddingTop(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<PaddingElement>(p => p.Top += value.ToPoints(unit));
+
+    /// <summary>Bottom padding.</summary>
+    public static IContainer PaddingBottom(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<PaddingElement>(p => p.Bottom += value.ToPoints(unit));
+
+    /// <summary>Border on all sides, centred on the edges (it takes no layout space).</summary>
+    public static IContainer Border(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.BorderHorizontal(value, unit).BorderVertical(value, unit);
+
+    /// <summary>Left and right borders.</summary>
+    public static IContainer BorderVertical(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.BorderLeft(value, unit).BorderRight(value, unit);
+
+    /// <summary>Top and bottom borders.</summary>
+    public static IContainer BorderHorizontal(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.BorderTop(value, unit).BorderBottom(value, unit);
+
+    /// <summary>Left border.</summary>
+    public static IContainer BorderLeft(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<BorderElement>(b => b.Left = value.ToPoints(unit));
+
+    /// <summary>Right border.</summary>
+    public static IContainer BorderRight(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<BorderElement>(b => b.Right = value.ToPoints(unit));
+
+    /// <summary>Top border.</summary>
+    public static IContainer BorderTop(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<BorderElement>(b => b.Top = value.ToPoints(unit));
+
+    /// <summary>Bottom border.</summary>
+    public static IContainer BorderBottom(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<BorderElement>(b => b.Bottom = value.ToPoints(unit));
+
+    /// <summary>Border colour (applies to the border defined just before).</summary>
+    public static IContainer BorderColor(this IContainer element, string color) =>
+        element.Modify<BorderElement>(b => b.Color = PdfColor.Parse(color));
+
+    /// <summary>Fills the element area with a colour.</summary>
+    public static IContainer Background(this IContainer element, string color) =>
+        element.Modify<BackgroundElement>(b => b.Color = PdfColor.Parse(color));
+
+    /// <summary>Aligns content to the left.</summary>
+    public static IContainer AlignLeft(this IContainer element) => element.Modify<AlignmentElement>(a => a.Horizontal = 0);
+
+    /// <summary>Centres content horizontally.</summary>
+    public static IContainer AlignCenter(this IContainer element) => element.Modify<AlignmentElement>(a => a.Horizontal = 0.5f);
+
+    /// <summary>Aligns content to the right.</summary>
+    public static IContainer AlignRight(this IContainer element) => element.Modify<AlignmentElement>(a => a.Horizontal = 1);
+
+    /// <summary>Aligns content to the top.</summary>
+    public static IContainer AlignTop(this IContainer element) => element.Modify<AlignmentElement>(a => a.Vertical = 0);
+
+    /// <summary>Centres content vertically.</summary>
+    public static IContainer AlignMiddle(this IContainer element) => element.Modify<AlignmentElement>(a => a.Vertical = 0.5f);
+
+    /// <summary>Aligns content to the bottom.</summary>
+    public static IContainer AlignBottom(this IContainer element) => element.Modify<AlignmentElement>(a => a.Vertical = 1);
+
+    /// <summary>Fixed width.</summary>
+    public static IContainer Width(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MinWidth = c.MaxWidth = value.ToPoints(unit));
+
+    /// <summary>Minimum width.</summary>
+    public static IContainer MinWidth(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MinWidth = value.ToPoints(unit));
+
+    /// <summary>Maximum width.</summary>
+    public static IContainer MaxWidth(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MaxWidth = value.ToPoints(unit));
+
+    /// <summary>Fixed height.</summary>
+    public static IContainer Height(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MinHeight = c.MaxHeight = value.ToPoints(unit));
+
+    /// <summary>Minimum height.</summary>
+    public static IContainer MinHeight(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MinHeight = value.ToPoints(unit));
+
+    /// <summary>Maximum height.</summary>
+    public static IContainer MaxHeight(this IContainer element, float value, Unit unit = Unit.Point) =>
+        element.Modify<ConstrainedElement>(c => c.MaxHeight = value.ToPoints(unit));
+
+    /// <summary>Default text style for the content of this element.</summary>
+    public static IContainer DefaultTextStyle(this IContainer element, TextStyle textStyle) =>
+        element.Set(new DefaultTextStyleElement { Style = textStyle ?? throw new ArgumentNullException(nameof(textStyle)) });
+
+    /// <summary>Default text style for the content of this element.</summary>
+    public static IContainer DefaultTextStyle(this IContainer element, Func<TextStyle, TextStyle> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return element.DefaultTextStyle(handler(TextStyle.Default));
+    }
+
+    /// <summary>Scales the content down until it fits.</summary>
+    public static IContainer ScaleToFit(this IContainer element) => element.Set(new ScaleToFitElement());
+
+    /// <summary>A horizontal line of the given thickness, as wide as the container.</summary>
+    public static LineDescriptor LineHorizontal(this IContainer element, float size, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: true, size.ToPoints(unit))));
+
+    /// <summary>A vertical line of the given thickness, as tall as the container.</summary>
+    public static LineDescriptor LineVertical(this IContainer element, float size, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: false, size.ToPoints(unit))));
+
+    /// <summary>A PNG image. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.</summary>
+    public static ImageDescriptor Image(this IContainer element, byte[] imageData)
+    {
+        ArgumentNullException.ThrowIfNull(imageData);
+        return new ImageDescriptor(element.Set(new ImageElement(ImageData.FromPng(imageData))));
+    }
+
+    /// <summary>A PNG image read from a stream.</summary>
+    public static ImageDescriptor Image(this IContainer element, Stream imageStream)
+    {
+        ArgumentNullException.ThrowIfNull(imageStream);
+        using MemoryStream buffer = new();
+        imageStream.CopyTo(buffer);
+        return element.Image(buffer.ToArray());
+    }
+
+    /// <summary>A PNG image read from a file.</summary>
+    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(File.ReadAllBytes(filePath));
+
+    /// <summary>
+    /// A page of an existing PDF, drawn unchanged as vector graphics and scaled to fit, for example
+    /// <c>page.Background().PdfPage(formTemplate)</c> to print values over an official form.
+    /// </summary>
+    public static void PdfPage(this IContainer element, byte[] pdf, int pageNumber = 1)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        element.Set(new PdfPageElement(pdf, pageNumber));
+    }
+
+    /// <summary>Vertical stack of items.</summary>
+    public static void Column(this IContainer element, Action<ColumnDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        ColumnDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Column);
+    }
+
+    /// <summary>Horizontal sequence of items.</summary>
+    public static void Row(this IContainer element, Action<RowDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        RowDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Row);
+    }
+
+    /// <summary>Table with column definitions, an optional repeated header and cells.</summary>
+    public static void Table(this IContainer element, Action<TableDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        TableDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Table);
+    }
+
+    /// <summary>Stacked layers: one primary layer plus layers painted over the same area.</summary>
+    public static void Layers(this IContainer element, Action<LayersDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        LayersDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Layers);
+    }
+
+    /// <summary>A text block made of a single span.</summary>
+    public static TextBlockDescriptor Text(this IContainer element, string? text)
+    {
+        TextElement paragraph = new();
+        TextSpan span = new() { Text = text ?? string.Empty };
+        paragraph.Spans.Add(span);
+        element.Set(paragraph);
+        return new TextBlockDescriptor(span, paragraph);
+    }
+
+    /// <summary>A text block made of several spans, page numbers included.</summary>
+    public static void Text(this IContainer element, Action<TextDescriptor> content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        TextElement paragraph = new();
+        content(new TextDescriptor(paragraph));
+        element.Set(paragraph);
+    }
+
+    internal static T Set<T>(this IContainer element, T child)
+        where T : Element
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        ContainerElement container = (ContainerElement)element;
+        if (container.Child is not EmptyElement)
+        {
+            throw new DocumentComposeException("This container already has content: each container holds a single child. Use Column, Row or Layers to combine elements.");
+        }
+
+        container.Child = child;
+        return child;
+    }
+
+    /// <summary>Changes the element if it is already a <typeparamref name="T"/>, else wraps the content in a new one.</summary>
+    private static T Modify<T>(this IContainer element, Action<T> change)
+        where T : ContainerElement, new()
+    {
+        if (element is T existing)
+        {
+            change(existing);
+            return existing;
+        }
+
+        T created = new();
+        change(created);
+        return element.Set(created);
+    }
+}
+
+/// <summary>Configures a line.</summary>
+public sealed class LineDescriptor
+{
+    private readonly LineElement line;
+
+    internal LineDescriptor(LineElement line) => this.line = line;
+
+    /// <summary>Line colour.</summary>
+    public LineDescriptor LineColor(string color)
+    {
+        line.Color = PdfColor.Parse(color);
+        return this;
+    }
+}
+
+/// <summary>Configures how an image is scaled into its container.</summary>
+public sealed class ImageDescriptor
+{
+    private readonly ImageElement image;
+
+    internal ImageDescriptor(ImageElement image) => this.image = image;
+
+    /// <summary>Full container width, height from the aspect ratio (default).</summary>
+    public ImageDescriptor FitWidth() => Scale(ImageScaling.FitWidth);
+
+    /// <summary>Full container height, width from the aspect ratio.</summary>
+    public ImageDescriptor FitHeight() => Scale(ImageScaling.FitHeight);
+
+    /// <summary>As large as possible inside the container, aspect ratio kept.</summary>
+    public ImageDescriptor FitArea() => Scale(ImageScaling.FitArea);
+
+    /// <summary>Stretched to the container.</summary>
+    public ImageDescriptor FitUnproportionally() => Scale(ImageScaling.FitUnproportionally);
+
+    private ImageDescriptor Scale(ImageScaling scaling)
+    {
+        image.Scaling = scaling;
+        return this;
+    }
+}

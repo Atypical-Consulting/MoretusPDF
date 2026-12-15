@@ -1,0 +1,161 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using MoretusPDF.Fonts;
+using MoretusPDF.Images;
+using MoretusPDF.Pdf;
+using static MoretusPDF.Pdf.PdfFormat;
+
+namespace MoretusPDF.Rendering;
+
+/// <summary>
+/// Fonts, images and imported pages used by one render pass. Owned by a single render, never
+/// shared between threads: that is what keeps concurrent documents from losing each other's glyphs.
+/// </summary>
+internal sealed class DocumentResources
+{
+    private readonly Dictionary<TrueTypeFont, FontUsage> fonts = [];
+    private readonly Dictionary<ImageData, string> images = [];
+    private readonly Dictionary<(byte[] Pdf, int Page), string> forms = [];
+
+    public FontUsage Font(TrueTypeFont font)
+    {
+        if (!fonts.TryGetValue(font, out FontUsage? usage))
+        {
+            usage = new FontUsage(font, $"F{fonts.Count + 1}");
+            fonts.Add(font, usage);
+        }
+
+        return usage;
+    }
+
+    public string Image(ImageData image)
+    {
+        if (!images.TryGetValue(image, out string? name))
+        {
+            name = $"Im{images.Count + 1}";
+            images.Add(image, name);
+        }
+
+        return name;
+    }
+
+    public string Form(byte[] pdf, int page)
+    {
+        if (!forms.TryGetValue((pdf, page), out string? name))
+        {
+            name = $"Fm{forms.Count + 1}";
+            forms.Add((pdf, page), name);
+        }
+
+        return name;
+    }
+
+    /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
+    public string Write(PdfWriter writer)
+    {
+        StringBuilder fontEntries = new();
+        foreach (FontUsage usage in fonts.Values)
+        {
+            fontEntries.Append(CultureInfo.InvariantCulture, $" /{usage.Name} {usage.Write(writer)} 0 R");
+        }
+
+        StringBuilder xobjects = new();
+        foreach ((ImageData image, string name) in images)
+        {
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer)} 0 R");
+        }
+
+        foreach (((byte[] pdf, int page), string name) in forms)
+        {
+            using PdfImporter importer = new(pdf, writer);
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
+        }
+
+        return $"<< /ProcSet [/PDF /Text /ImageB /ImageC] /Font <<{fontEntries} >> /XObject <<{xobjects} >> >>";
+    }
+}
+
+/// <summary>Glyphs of one font used by one document, and their Unicode values for ToUnicode.</summary>
+internal sealed class FontUsage(TrueTypeFont font, string name)
+{
+    private readonly SortedDictionary<ushort, int> glyphs = [];
+
+    public string Name { get; } = name;
+
+    /// <summary>Encodes text as 2-byte glyph ids (Identity-H) and records the glyphs used.</summary>
+    public string Encode(string text)
+    {
+        StringBuilder hex = new(text.Length * 4);
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            ushort glyph = font.GetGlyph(rune.Value);
+            if (glyph != 0)
+            {
+                glyphs.TryAdd(glyph, rune.Value);
+            }
+
+            hex.Append(CultureInfo.InvariantCulture, $"{glyph:X4}");
+        }
+
+        return hex.ToString();
+    }
+
+    public int Write(PdfWriter writer)
+    {
+        byte[] subset = font.Subset(glyphs.Keys);
+        string baseFont = Pdf.PdfFormat.Name(SubsetTag() + "+" + font.PostScriptName);
+        double scale = 1000.0 / font.UnitsPerEm;
+        int flags = 32 | (font.Italic ? 64 : 0);
+        string bbox = string.Join(' ', font.BoundingBox.Select(v => Num(v * scale)));
+
+        int fontFile = writer.AddStream($" /Length1 {subset.Length}", subset);
+        int descriptor = writer.Add(
+            $"<< /Type /FontDescriptor /FontName {baseFont} /Flags {flags} /FontBBox [{bbox}] /ItalicAngle {Num(font.ItalicAngle)} " +
+            $"/Ascent {Num(font.Ascender * scale)} /Descent {Num(font.Descender * scale)} /CapHeight {Num(font.CapHeight * scale)} /StemV 80 /FontFile2 {fontFile} 0 R >>");
+        int cidFont = writer.Add(
+            $"<< /Type /Font /Subtype /CIDFontType2 /BaseFont {baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
+            $"/FontDescriptor {descriptor} 0 R /CIDToGIDMap /Identity /DW 0 /W [{Widths(scale)}] >>");
+        int toUnicode = writer.AddStream(string.Empty, Encoding.ASCII.GetBytes(ToUnicode()));
+        return writer.Add($"<< /Type /Font /Subtype /Type0 /BaseFont {baseFont} /Encoding /Identity-H /DescendantFonts [{cidFont} 0 R] /ToUnicode {toUnicode} 0 R >>");
+    }
+
+    private string Widths(double scale)
+    {
+        StringBuilder widths = new();
+        int previous = -2;
+        foreach (ushort glyph in glyphs.Keys)
+        {
+            widths.Append(glyph == previous + 1 ? " " : (previous < 0 ? string.Empty : "] ") + glyph.ToString(CultureInfo.InvariantCulture) + " [");
+            widths.Append(Num(font.GetAdvance(glyph) * scale));
+            previous = glyph;
+        }
+
+        return previous < 0 ? string.Empty : widths.Append(']').ToString();
+    }
+
+    private string ToUnicode()
+    {
+        StringBuilder cmap = new("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+        foreach (KeyValuePair<ushort, int>[] chunk in glyphs.Chunk(100))
+        {
+            cmap.Append(CultureInfo.InvariantCulture, $"{chunk.Length} beginbfchar\n");
+            foreach ((ushort glyph, int codePoint) in chunk)
+            {
+                string utf16 = Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(char.ConvertFromUtf32(codePoint)));
+                cmap.Append(CultureInfo.InvariantCulture, $"<{glyph:X4}> <{utf16}>\n");
+            }
+
+            cmap.Append("endbfchar\n");
+        }
+
+        return cmap.Append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n").ToString();
+    }
+
+    /// <summary>Six capital letters derived from the glyph set: stable across runs, distinct across subsets.</summary>
+    private string SubsetTag()
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(font.PostScriptName + ":" + string.Join(',', glyphs.Keys)));
+        return new string([.. hash.Take(6).Select(b => (char)('A' + (b % 26)))]);
+    }
+}

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MoretusPDF/MoretusPDF.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MoretusPDF.Tests/MoretusPDF.Tests.csproj" />
+  </Folder>
+</Solution>
