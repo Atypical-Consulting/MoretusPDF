@@ -62,6 +62,13 @@ internal sealed class PdfWriter
 
     public static byte[] Deflate(ReadOnlySpan<byte> data)
     {
+        // Some runtimes (.NET 10) write nothing at all when nothing was written to the ZLibStream:
+        // an empty FlateDecode stream is not valid zlib data, so write the empty zlib stream instead.
+        if (data.IsEmpty)
+        {
+            return [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
+        }
+
         using MemoryStream output = new();
         using (ZLibStream zlib = new(output, CompressionLevel.Optimal, leaveOpen: true))
         {
