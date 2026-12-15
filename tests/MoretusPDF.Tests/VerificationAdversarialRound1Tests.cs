@@ -6,6 +6,7 @@ using MoretusPDF.Operations;
 namespace MoretusPDF.Tests;
 
 /// <summary>Adversarial checks of the verification track (round 1): each test shows a defect.</summary>
+[Collection(SerialTimingTests.Name)]
 public sealed class VerificationAdversarialRound1Tests
 {
     /// <summary>
@@ -47,7 +48,9 @@ public sealed class VerificationAdversarialRound1Tests
     {
         _ = Paragraph(500); // JIT, font loading
         long small = Enumerable.Range(0, 3).Min(_ => Paragraph(4000));
-        long large = Paragraph(32000);
+        // Best of three on both sides: the other target framework runs the suite in a parallel
+        // process, and a single sample of the large run would carry all of that noise.
+        long large = Enumerable.Range(0, 3).Min(_ => Paragraph(32000));
 
         double ratio = (double)large / Math.Max(1, small);
         Assert.True(ratio < 24, $"4 000 words: {small} ms, 32 000 words: {large} ms (x{ratio:F1}, linear would be about x8)");
@@ -56,6 +59,8 @@ public sealed class VerificationAdversarialRound1Tests
     private static long Paragraph(int words)
     {
         string text = string.Join(' ', Enumerable.Range(0, words).Select(i => $"mot{i}"));
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
         Stopwatch watch = Stopwatch.StartNew();
         _ = Document.Create(container => container.Page(page =>
         {
@@ -66,4 +71,12 @@ public sealed class VerificationAdversarialRound1Tests
         })).GeneratePdf();
         return watch.ElapsedMilliseconds;
     }
+}
+
+/// <summary>Tests that measure time run alone, not next to the CPU-bound fuzz and render tests.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class SerialTimingTests
+{
+    /// <summary>Collection name.</summary>
+    public const string Name = "Timing";
 }

@@ -56,7 +56,7 @@ internal sealed class TextSpan
 internal sealed class TextElement : Element
 {
     private TextPosition resume;
-    private (float Width, int Page, int Total, TextPosition Start, List<Line> Lines)? cache;
+    private (float Width, int Page, int Total, TextPosition Start, List<Line> Lines, bool Complete)? cache;
 
     public List<TextSpan> Spans { get; } = [];
 
@@ -75,7 +75,7 @@ internal sealed class TextElement : Element
 
     public override SpacePlan Measure(RenderContext context, Size available)
     {
-        List<Line> lines = Layout(context, available.Width);
+        List<Line> lines = Layout(context, available);
         if (lines.Count == 0)
         {
             return SpacePlan.Full(0, 0);
@@ -95,7 +95,7 @@ internal sealed class TextElement : Element
 
     public override void Draw(RenderContext context, Size available)
     {
-        List<Line> lines = Layout(context, available.Width);
+        List<Line> lines = Layout(context, available);
         (int end, _) = Fit(lines, available.Height);
         float y = 0;
         for (int i = 0; i < end; i++)
@@ -126,13 +126,19 @@ internal sealed class TextElement : Element
         return (i, height);
     }
 
-    /// <summary>Lines of the text not drawn yet, broken at <paramref name="width"/>.</summary>
-    private List<Line> Layout(RenderContext context, float width)
+    /// <summary>
+    /// Lines of the text not drawn yet, broken at the available width. Layout stops once the lines
+    /// overflow the available height (the overflowing line tells the caller the text continues), so
+    /// a page costs the lines it shows, not the rest of the paragraph.
+    /// </summary>
+    private List<Line> Layout(RenderContext context, Size available)
     {
+        float width = available.Width;
         bool dynamic = Spans.Any(s => s.Dynamic is not null);
         int page = dynamic ? context.PageNumber : 0;
         int total = dynamic ? context.TotalPages : 0;
-        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Start == resume)
+        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Start == resume
+            && (hit.Complete || hit.Lines.Sum(l => l.Height) > available.Height + Epsilon))
         {
             return hit.Lines;
         }
@@ -152,6 +158,12 @@ internal sealed class TextElement : Element
                 {
                     builder.AddWord(word.ToString(), style, wordStart);
                     word.Clear();
+                    if (builder.Height > available.Height + Epsilon)
+                    {
+                        cache = (width, page, total, resume, builder.Lines, false);
+                        return builder.Lines;
+                    }
+
                     if (character == '\n')
                     {
                         builder.Break(style, new TextPosition(s, c));
@@ -176,7 +188,7 @@ internal sealed class TextElement : Element
         }
 
         List<Line> lines = builder.Finish();
-        cache = (width, page, total, resume, lines);
+        cache = (width, page, total, resume, lines, true);
         return lines;
     }
 
@@ -200,6 +212,12 @@ internal sealed class TextElement : Element
         private float lineWidth;
         private float wordWidth;
         private ResolvedStyle? lastStyle;
+
+        /// <summary>Lines finished so far.</summary>
+        public List<Line> Lines => lines;
+
+        /// <summary>Total height of <see cref="Lines"/>.</summary>
+        public float Height { get; private set; }
 
         public void AddWord(string text, ResolvedStyle style, TextPosition start)
         {
@@ -325,6 +343,7 @@ internal sealed class TextElement : Element
             float height = tallest.LineHeight;
             float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
             lines.Add(new Line(runs, lineWidth, height, baseline, line.Count > 0 ? line[0].Start : emptyStart));
+            Height += height;
             line.Clear();
             lineWidth = 0;
         }
