@@ -50,10 +50,15 @@ internal sealed class TextSpan
 /// <summary>A paragraph of styled spans, wrapped on spaces, split across pages line by line.</summary>
 internal sealed class TextElement : Element
 {
-    // Resume point: offset in the paragraph's characters of the first one not drawn yet. An offset, not a
-    // line index, because the remaining text may be laid out at another width on the next page.
-    private int resume;
-    private (float Width, int Page, int Total, int Resume, float Height, bool Complete, List<Line> Lines)? cache;
+    // Words are handed to the line builder in pieces of at most this many characters, so that a paragraph
+    // without whitespace still stops being laid out once the page is full.
+    private const int Chunk = 64;
+
+    // Resume point: the first character not drawn yet, as a span and an offset in that span's text. Not a
+    // line index, because the remaining text may be laid out at another width on the next page; not an offset
+    // in the whole paragraph, because a page number span changes length from page to page.
+    private Position resume;
+    private (float Width, int Page, int Total, Position Resume, float Height, bool Complete, List<Line> Lines)? cache;
 
     public List<TextSpan> Spans { get; } = [];
 
@@ -111,7 +116,7 @@ internal sealed class TextElement : Element
             y += line.Height;
         }
 
-        resume = end >= lines.Count ? 0 : lines[end - 1].End;
+        resume = end >= lines.Count ? default : lines[end - 1].End;
     }
 
     private static (int End, float Height) Fit(List<Line> lines, float available)
@@ -144,70 +149,78 @@ internal sealed class TextElement : Element
         }
 
         LineBuilder builder = new(width);
-        int offset = 0;
-        foreach (TextSpan span in Spans)
+        for (int index = 0; index < Spans.Count; index++)
         {
+            TextSpan span = Spans[index];
             ResolvedStyle style = span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.");
             string text = span.Dynamic?.Invoke(context) ?? span.Text;
-            StringBuilder word = new();
 
             // Characters before the resume point were drawn on earlier pages: jump over them.
-            int skip = Math.Clamp(resume - offset, 0, text.Length);
-            offset += skip;
-            int wordStart = offset;
+            int skip = index < resume.Span ? text.Length : index == resume.Span ? Math.Clamp(resume.Char, 0, text.Length) : 0;
+            int wordStart = skip;
             for (int i = skip; i < text.Length; i++)
             {
                 char c = text[i];
-                offset++;
                 if (c == '\n' || (char.IsWhiteSpace(c) && c is not '\u00A0' and not '\u202F'))
                 {
-                    builder.AddWord(word.ToString(), style, wordStart);
-                    word.Clear();
-                    wordStart = offset;
+                    builder.AddWord(text[wordStart..i], style, new Position(index, wordStart));
+                    wordStart = i + 1;
                     if (c == '\n')
                     {
-                        builder.Break(style, offset);
+                        builder.Break(style, new Position(index, i + 1));
                     }
                     else if (c != '\r')
                     {
                         builder.Space(style);
                     }
-
-                    if (builder.Height > height + Epsilon)
-                    {
-                        cache = (width, page, total, resume, height, false, builder.Lines);
-                        return builder.Lines;
-                    }
+                }
+                else if (i + 1 - wordStart >= Chunk && !char.IsHighSurrogate(c))
+                {
+                    builder.AddWord(text[wordStart..(i + 1)], style, new Position(index, wordStart));
+                    wordStart = i + 1;
                 }
                 else
                 {
-                    word.Append(c);
+                    continue;
+                }
+
+                if (builder.Height > height + Epsilon)
+                {
+                    cache = (width, page, total, resume, height, false, builder.Lines);
+                    return builder.Lines;
                 }
             }
 
-            builder.AddWord(word.ToString(), style, wordStart);
+            builder.AddWord(text[wordStart..], style, new Position(index, wordStart));
         }
 
-        List<Line> lines = builder.Finish(offset);
+        List<Line> lines = builder.Finish(new Position(Spans.Count, 0));
         cache = (width, page, total, resume, height, true, lines);
         return lines;
     }
 
+    /// <summary>A place in the text: the span index and the character offset in that span's text.</summary>
+    private readonly record struct Position(int Span, int Char);
+
     private sealed record Run(string Text, ResolvedStyle Style, float X);
 
-    /// <summary>A laid-out line; <paramref name="End"/> is the character offset where the next line starts.</summary>
-    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline, int End);
+    /// <summary>A laid-out line; <paramref name="End"/> is where the next line starts.</summary>
+    private sealed record Line(List<Run> Runs, float Width, float Height, float Baseline, Position End);
 
-    /// <summary>Greedy line breaking. Pieces of one word may carry different styles and never break apart.</summary>
+    /// <summary>
+    /// Greedy line breaking. Pieces of one word may carry different styles and never break apart, unless the
+    /// word is wider than a line: it is then split between characters, and the rest of it is placed character
+    /// by character as it arrives (<see cref="splitting"/>), so a word of any length costs only what is laid out.
+    /// </summary>
     private sealed class LineBuilder(float maxWidth)
     {
         private readonly List<Line> lines = [];
         private readonly List<(string Text, ResolvedStyle Style)> line = [];
-        private readonly List<(string Text, ResolvedStyle Style)> word = [];
+        private readonly List<(string Text, ResolvedStyle Style, Position Start)> word = [];
         private readonly List<ResolvedStyle> spaces = [];
         private float lineWidth;
         private float wordWidth;
-        private int wordStart;
+        private bool splitting;
         private ResolvedStyle? lastStyle;
 
         /// <summary>Gets the lines ended so far; they never change afterwards.</summary>
@@ -216,23 +229,43 @@ internal sealed class TextElement : Element
         /// <summary>Gets the total height of <see cref="Lines"/>.</summary>
         public float Height { get; private set; }
 
-        public void AddWord(string text, ResolvedStyle style, int start)
+        public void AddWord(string text, ResolvedStyle style, Position start)
         {
-            if (text.Length > 0)
+            if (text.Length == 0)
             {
-                if (word.Count == 0)
-                {
-                    wordStart = start;
-                }
+                return;
+            }
 
-                word.Add((text, style));
-                wordWidth += style.Width(text);
-                lastStyle = style;
+            lastStyle = style;
+            if (splitting)
+            {
+                Split(text, style, start);
+                return;
+            }
+
+            // Consecutive pieces of one span are joined, so a word is measured as a whole, as before chunking.
+            if (word.Count > 0 && word[^1].Start.Span == start.Span && ReferenceEquals(word[^1].Style, style))
+            {
+                word[^1] = (word[^1].Text + text, style, word[^1].Start);
+            }
+            else
+            {
+                word.Add((text, style, start));
+            }
+
+            wordWidth = word.Sum(w => w.Style.Width(w.Text));
+
+            if (wordWidth > maxWidth + Epsilon)
+            {
+                // Too wide for any line: it is split whatever comes next, so place it now.
+                FlushWord();
+                splitting = true;
             }
         }
 
         public void Space(ResolvedStyle style)
         {
+            splitting = false;
             FlushWord();
             if (line.Count > 0)
             {
@@ -240,13 +273,14 @@ internal sealed class TextElement : Element
             }
         }
 
-        public void Break(ResolvedStyle style, int end)
+        public void Break(ResolvedStyle style, Position end)
         {
+            splitting = false;
             FlushWord();
             EndLine(style, end);
         }
 
-        public List<Line> Finish(int end)
+        public List<Line> Finish(Position end)
         {
             FlushWord();
             if (line.Count > 0)
@@ -267,7 +301,7 @@ internal sealed class TextElement : Element
             float spaceWidth = spaces.Sum(s => s.Width(" "));
             if (line.Count > 0 && lineWidth + spaceWidth + wordWidth > maxWidth + Epsilon)
             {
-                EndLine(line[^1].Style, wordStart);
+                EndLine(line[^1].Style, word[0].Start);
             }
 
             if (line.Count > 0)
@@ -279,11 +313,14 @@ internal sealed class TextElement : Element
             spaces.Clear();
             if (line.Count == 0 && wordWidth > maxWidth + Epsilon)
             {
-                SplitLongWord();
+                foreach ((string text, ResolvedStyle style, Position start) in word)
+                {
+                    Split(text, style, start);
+                }
             }
             else
             {
-                line.AddRange(word);
+                line.AddRange(word.Select(w => (w.Text, w.Style)));
                 lineWidth += wordWidth;
             }
 
@@ -291,29 +328,26 @@ internal sealed class TextElement : Element
             wordWidth = 0;
         }
 
-        private void SplitLongWord()
+        /// <summary>Places a piece of a word too wide for a line, ending lines between characters.</summary>
+        private void Split(string text, ResolvedStyle style, Position start)
         {
-            int position = wordStart;
-            foreach ((string text, ResolvedStyle style) in word)
+            int position = start.Char;
+            foreach (Rune rune in text.EnumerateRunes())
             {
-                StringRuneEnumerator runes = text.EnumerateRunes();
-                foreach (Rune rune in runes)
+                string piece = rune.ToString();
+                float width = style.Width(piece);
+                if (line.Count > 0 && lineWidth + width > maxWidth + Epsilon)
                 {
-                    string piece = rune.ToString();
-                    float width = style.Width(piece);
-                    if (line.Count > 0 && lineWidth + width > maxWidth + Epsilon)
-                    {
-                        EndLine(style, position);
-                    }
-
-                    line.Add((piece, style));
-                    lineWidth += width;
-                    position += piece.Length;
+                    EndLine(style, start with { Char = position });
                 }
+
+                line.Add((piece, style));
+                lineWidth += width;
+                position += piece.Length;
             }
         }
 
-        private void EndLine(ResolvedStyle fallback, int end)
+        private void EndLine(ResolvedStyle fallback, Position end)
         {
             List<Run> runs = [];
             float x = 0;
