@@ -105,6 +105,12 @@ public readonly record struct PageSize(float Width, float Height)
 
     /// <summary>The same size rotated to portrait orientation.</summary>
     public PageSize Portrait() => new(Math.Min(Width, Height), Math.Max(Width, Height));
+
+    /// <summary>Creates a page size from a width and height in the given unit, converted to points.</summary>
+    public PageSize(float width, float height, Unit unit)
+        : this(width.ToPoints(unit), height.ToPoints(unit))
+    {
+    }
 }
 
 /// <summary>Thrown when content cannot be laid out, for example an element taller than an empty page.</summary>
