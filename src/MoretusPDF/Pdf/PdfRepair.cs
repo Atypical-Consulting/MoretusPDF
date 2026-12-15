@@ -61,14 +61,15 @@ internal static partial class PdfRepair
             bool broken = entry.Reference is long number
                 ? objects is not null && !objects.Contains(number)
                 : start + entry.Length > pdf.Length;
+            int end = pdf.AsSpan(start).IndexOf(EndStreamKeyword);
             if (!broken)
             {
-                // Plausible length: skip the (possibly binary) data.
-                search = entry.Reference is null ? (int)(start + entry.Length) : start;
+                // Plausible length: skip the (possibly binary) data, never scan it as PDF syntax. An
+                // indirect length is not resolved here, so skip to the next endstream.
+                search = entry.Reference is null ? (int)(start + entry.Length) : end < 0 ? pdf.Length : start + end;
                 continue;
             }
 
-            int end = pdf.AsSpan(start).IndexOf(EndStreamKeyword);
             if (end < 0)
             {
                 break;
