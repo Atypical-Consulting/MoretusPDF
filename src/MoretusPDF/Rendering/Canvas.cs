@@ -38,38 +38,103 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
     public string Operands => $"{Num(R / 255.0)} {Num(G / 255.0)} {Num(B / 255.0)}";
 }
 
+/// <summary>A clickable area of a page, in PDF user space (origin bottom-left), opening an external URL.</summary>
+internal readonly record struct LinkAnnotation(float Left, float Bottom, float Right, float Top, string Url);
+
+/// <summary>A PDF affine matrix [a b c d e f]: a point (x, y) maps to (a x + c y + e, b x + d y + f).</summary>
+internal readonly record struct Affine(double A, double B, double C, double D, double E, double F)
+{
+    public static Affine Identity { get; } = new(1, 0, 0, 1, 0, 0);
+
+    public (double X, double Y) Apply(double x, double y) => ((A * x) + (C * y) + E, (B * x) + (D * y) + F);
+
+    /// <summary>This matrix followed by <paramref name="outer"/> (the PDF <c>cm</c> concatenation M × CTM).</summary>
+    public Affine Then(Affine outer) => new(
+        (A * outer.A) + (B * outer.C),
+        (A * outer.B) + (B * outer.D),
+        (C * outer.A) + (D * outer.C),
+        (C * outer.B) + (D * outer.D),
+        (E * outer.A) + (F * outer.C) + outer.E,
+        (E * outer.B) + (F * outer.D) + outer.F);
+}
+
 /// <summary>
 /// Builds one page content stream. The page is flipped once (origin top-left, y down) so that the
-/// layout engine works in the same coordinates as QuestPDF.
+/// layout engine works in the same coordinates as QuestPDF. The canvas also tracks the current
+/// transformation, so that link areas can be placed in page coordinates.
 /// </summary>
 internal sealed class Canvas
 {
     private readonly StringBuilder content = new();
     private readonly DocumentResources resources;
+    private readonly float pageHeight;
+    private readonly Stack<Affine> saved = new();
+    private Affine transform = Affine.Identity;
 
     public Canvas(DocumentResources resources, float pageHeight)
     {
         this.resources = resources;
+        this.pageHeight = pageHeight;
         content.Append(CultureInfo.InvariantCulture, $"1 0 0 -1 0 {Num(pageHeight)} cm\n");
     }
+
+    /// <summary>Link areas of this page, in drawing order.</summary>
+    public List<LinkAnnotation> Links { get; } = [];
 
     public void Translate(float x, float y)
     {
         if (x != 0 || y != 0)
         {
-            content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 {Num(x)} {Num(y)} cm\n");
+            Concatenate(1, 0, 0, 1, x, y);
         }
     }
 
-    public void Save() => content.Append("q\n");
+    public void Save()
+    {
+        saved.Push(transform);
+        content.Append("q\n");
+    }
 
-    public void Restore() => content.Append("Q\n");
+    public void Restore()
+    {
+        transform = saved.Pop();
+        content.Append("Q\n");
+    }
 
-    public void Scale(float factor) => Transform(factor, 0, 0, factor, 0, 0);
+    public void Scale(float factor) => Concatenate(factor, 0, 0, factor, 0, 0);
 
     /// <summary>Concatenates an affine matrix to the current one (PDF <c>cm</c>); wrap it in <see cref="Save"/>/<see cref="Restore"/>.</summary>
-    public void Transform(double a, double b, double c, double d, double e, double f) =>
+    public void Transform(double a, double b, double c, double d, double e, double f) => Concatenate(a, b, c, d, e, f);
+
+    /// <summary>
+    /// Makes a rectangle (current coordinates) a link to <paramref name="url"/>. Under a rotation the
+    /// link is the page-aligned box around the rotated rectangle (a PDF link /Rect is axis-aligned).
+    /// </summary>
+    public void AddLink(float x, float y, float width, float height, string url)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        (double X, double Y)[] corners = [transform.Apply(x, y), transform.Apply(x + width, y), transform.Apply(x, y + height), transform.Apply(x + width, y + height)];
+        float left = (float)corners.Min(p => p.X);
+        float right = (float)corners.Max(p => p.X);
+        float top = (float)corners.Min(p => p.Y);
+        float bottom = (float)corners.Max(p => p.Y);
+        Links.Add(new LinkAnnotation(left, pageHeight - bottom, right, pageHeight - top, url));
+    }
+
+    /// <summary>
+    /// Writes a <c>cm</c> and tracks it with the values as written (4 decimals), so link areas match
+    /// the drawn content exactly.
+    /// </summary>
+    private void Concatenate(double a, double b, double c, double d, double e, double f)
+    {
+        Affine matrix = new(Math.Round(a, 4), Math.Round(b, 4), Math.Round(c, 4), Math.Round(d, 4), Math.Round(e, 4), Math.Round(f, 4));
+        transform = matrix.Then(transform);
         content.Append(CultureInfo.InvariantCulture, $"{Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm\n");
+    }
 
     public void FillRectangle(float x, float y, float width, float height, PdfColor color)
     {
@@ -84,9 +149,13 @@ internal sealed class Canvas
     private (string Open, string Close) Opacity(PdfColor color) =>
         color.A == 255 ? (string.Empty, string.Empty) : ($"q /{resources.Opacity(color.A)} gs ", " Q");
 
-    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, string text)
+    /// <summary>
+    /// Shows laid-out glyphs. Kerning becomes TJ adjustments, so the drawn advance of every glyph is
+    /// exactly the one used by the layout. Letter spacing becomes the character spacing (Tc).
+    /// </summary>
+    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, IReadOnlyList<ShapedGlyph> glyphs, float letterSpacing = 0)
     {
-        if (color.IsTransparent || text.Length == 0)
+        if (color.IsTransparent || glyphs.Count == 0)
         {
             return;
         }
@@ -100,7 +169,39 @@ internal sealed class Canvas
             content.Append(CultureInfo.InvariantCulture, $"{color.Operands} RG {Num(size * 0.03)} w 2 Tr ");
         }
 
-        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm <{usage.Encode(text)}> Tj ET{close}\n");
+        if (letterSpacing != 0)
+        {
+            content.Append(CultureInfo.InvariantCulture, $"{Num(letterSpacing)} Tc ");
+        }
+
+        // Tc belongs to the graphics state, which outlives the text object: reset it before ET.
+        string end = (letterSpacing != 0 ? "0 Tc ET" : "ET") + close + "\n";
+        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm ");
+        if (glyphs.All(g => g.Kern == 0))
+        {
+            content.Append('<');
+            foreach (ShapedGlyph glyph in glyphs)
+            {
+                content.Append(usage.Encode(glyph));
+            }
+
+            content.Append("> Tj ").Append(end);
+            return;
+        }
+
+        content.Append("[<");
+        double toThousandths = 1000.0 / font.Font.UnitsPerEm;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            if (glyphs[i].Kern != 0 && i > 0)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"> {Num(-glyphs[i].Kern * toThousandths)} <");
+            }
+
+            content.Append(usage.Encode(glyphs[i]));
+        }
+
+        content.Append(">] TJ ").Append(end);
     }
 
     public void DrawImage(ImageData image, float x, float y, float width, float height)

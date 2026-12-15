@@ -85,6 +85,18 @@ public static partial class ElementExtensions
     public static IContainer Background(this IContainer element, string color) =>
         element.Modify<BackgroundElement>(b => b.Color = PdfColor.Parse(color));
 
+    /// <summary>
+    /// Makes the content a clickable link to an external <paramref name="url"/>: a /Link annotation
+    /// with a /URI action covers the space the content occupies, on every page it spans.
+    /// </summary>
+#pragma warning disable CA1054 // QuestPDF API parity: the URL is a string.
+    public static IContainer Hyperlink(this IContainer element, string url)
+#pragma warning restore CA1054
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+        return element.Modify<HyperlinkElement>(h => h.Url = url);
+    }
+
     /// <summary>Aligns content to the left.</summary>
     public static IContainer AlignLeft(this IContainer element) => element.Modify<AlignmentElement>(a => a.Horizontal = 0);
 

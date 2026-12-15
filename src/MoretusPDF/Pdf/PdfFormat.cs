@@ -24,6 +24,33 @@ internal static class PdfFormat
         return "<FEFF" + Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(value)) + ">";
     }
 
+    /// <summary>
+    /// A 7-bit ASCII literal string, as /URI requires: bytes outside printable ASCII (UTF-8 of
+    /// non-ASCII characters, spaces, controls) are percent-encoded; parentheses and backslashes escaped.
+    /// </summary>
+    public static string AsciiString(string value)
+    {
+        StringBuilder builder = new("(");
+        foreach (byte b in Encoding.UTF8.GetBytes(value))
+        {
+            if (b is <= 0x20 or >= 0x7F)
+            {
+                builder.Append(CultureInfo.InvariantCulture, $"%{b:X2}");
+            }
+            else
+            {
+                if (b is (byte)'(' or (byte)')' or (byte)'\\')
+                {
+                    builder.Append('\\');
+                }
+
+                builder.Append((char)b);
+            }
+        }
+
+        return builder.Append(')').ToString();
+    }
+
     public static string Date(DateTimeOffset value)
     {
         TimeSpan offset = value.Offset;

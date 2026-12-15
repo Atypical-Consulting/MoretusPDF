@@ -80,7 +80,7 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content)> pages = Render(container.Pages, total, resources);
+            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, resources);
             if (pages.Count == total || attempt == 3)
             {
                 return Write(pages, resources, document.GetMetadata());
@@ -90,9 +90,9 @@ internal static class DocumentRenderer
         }
     }
 
-    private static List<(PageSet Set, byte[] Content)> Render(List<PageSet> sets, int total, DocumentResources resources)
+    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, DocumentResources resources)
     {
-        List<(PageSet Set, byte[] Content)> pages = [];
+        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = [];
         RenderContext context = new(resources) { TotalPages = total };
         int emptyPages = 0;
         foreach (PageSet set in sets)
@@ -137,7 +137,7 @@ internal static class DocumentRenderer
                 canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
                 DrawLayer(context, set.Foreground, page);
 
-                pages.Add((set, canvas.ToBytes()));
+                pages.Add((set, canvas.ToBytes(), canvas.Links));
                 if (plan.IsFull)
                 {
                     break;
@@ -164,17 +164,29 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content)> pages, DocumentResources resources, DocumentMetadata metadata)
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, DocumentResources resources, DocumentMetadata metadata)
     {
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
-            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R >>"));
+            StringBuilder annotations = new();
+            foreach (LinkAnnotation link in links)
+            {
+                int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action /S /URI /URI {AsciiString(link.Url)} >> >>");
+                annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+            }
+
+            if (annotations.Length > 0)
+            {
+                annotations.Append(']');
+            }
+
+            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R{annotations} >>"));
         }
 
         writer.Set(resourcesId, resources.Write(writer));

@@ -6,16 +6,26 @@ using UglyToad.PdfPig.Content;
 
 namespace MoretusPDF.Tests;
 
-/// <summary>Registers Roboto Regular, Bold and Italic once for the whole test assembly.</summary>
+/// <summary>
+/// Registers the shared test fonts once for the whole test assembly, always in this order (the
+/// order drives the default family and the registered-font fallback): Roboto (Regular, Bold,
+/// Italic, Light, Medium, Black), DejaVu Sans, Source Sans 3 (CFF .otf), then the two faces of
+/// Roboto-Collection.ttc under the family name "Roboto Collection".
+/// </summary>
 public sealed class FontFixture
 {
+    public const string CollectionFamily = "Roboto Collection";
+
     public FontFixture()
     {
-        foreach (string face in new[] { "Regular", "Bold", "Italic" })
+        foreach (string file in new[] { "Roboto-Regular.ttf", "Roboto-Bold.ttf", "Roboto-Italic.ttf", "Roboto-Light.ttf", "Roboto-Medium.ttf", "Roboto-Black.ttf", "DejaVuSans.ttf", "SourceSans3-Regular.otf" })
         {
-            using FileStream stream = File.OpenRead(Assets.Path($"Fonts/Roboto-{face}.ttf"));
+            using FileStream stream = File.OpenRead(Assets.Path($"Fonts/{file}"));
             FontManager.RegisterFont(stream);
         }
+
+        using FileStream collection = File.OpenRead(Assets.Path("Fonts/Roboto-Collection.ttc"));
+        FontManager.RegisterFontWithCustomName(CollectionFamily, collection);
     }
 }
 
