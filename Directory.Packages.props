@@ -5,5 +5,7 @@
   <ItemGroup>
     <PackageVersion Include="PdfPig" Version="0.1.16" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="PDFtoImage" Version="6.0.0" />
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
   </ItemGroup>
 </Project>

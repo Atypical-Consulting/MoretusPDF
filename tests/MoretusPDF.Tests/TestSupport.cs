@@ -25,12 +25,27 @@ internal static class Assets
 
     public static byte[] Read(string relative) => File.ReadAllBytes(Path(relative));
 
-    /// <summary>Saves a generated PDF under the temp directory (the only writable place in production containers).</summary>
+    /// <summary>
+    /// Where generated files go: MORETUS_TEST_OUTPUT when set (CI uploads it), else the temp
+    /// directory (the only writable place in production containers).
+    /// </summary>
+    public static string OutputDirectory { get; } =
+        Environment.GetEnvironmentVariable("MORETUS_TEST_OUTPUT") is { Length: > 0 } output
+            ? output
+            : System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MoretusPDF.Tests");
+
+    /// <summary>
+    /// Saves a generated PDF and validates it strictly (<see cref="PdfValidation"/>). An invalid file
+    /// is kept as <c>name.pid.invalid</c> for inspection (CI uploads it) and the call throws.
+    /// </summary>
     public static void Save(string name, byte[] pdf)
     {
-        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MoretusPDF.Tests");
-        Directory.CreateDirectory(directory);
-        File.WriteAllBytes(System.IO.Path.Combine(directory, name), pdf);
+        Directory.CreateDirectory(OutputDirectory);
+        string path = System.IO.Path.Combine(OutputDirectory, name);
+        string pending = $"{path}.{Environment.ProcessId}.invalid"; // each target framework runs in its own process
+        File.WriteAllBytes(pending, pdf);
+        PdfValidation.Validate(pdf, pending);
+        File.Move(pending, path, overwrite: true);
     }
 }
 

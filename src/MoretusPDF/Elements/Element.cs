@@ -193,14 +193,16 @@ internal sealed class ConstrainedElement : ContainerElement
             return SpacePlan.Wrap;
         }
 
+        // The minimum wins over the maximum (as in QuestPDF), so the plan never goes below it: a parent
+        // that draws this element at its planned size must not see it wrap and silently drop its content.
         Size inner = Inner(available);
         SpacePlan plan = Child.Measure(context, inner);
         return plan.IsWrap
             ? plan
             : plan with
             {
-                Width = Math.Min(Math.Max(plan.Width, MinWidth ?? 0), inner.Width),
-                Height = Math.Min(Math.Max(plan.Height, MinHeight ?? 0), inner.Height),
+                Width = Math.Max(Math.Min(plan.Width, inner.Width), MinWidth ?? 0),
+                Height = Math.Max(Math.Min(plan.Height, inner.Height), MinHeight ?? 0),
             };
     }
 
