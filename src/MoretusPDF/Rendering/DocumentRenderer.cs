@@ -188,10 +188,16 @@ internal static class DocumentRenderer
         Entry("Keywords", metadata.Keywords);
         Entry("Creator", metadata.Creator);
         Entry("Producer", metadata.Producer);
-        if (metadata.TimeProvider is TimeProvider clock)
+        DateTimeOffset? created = metadata.CreationDate ?? metadata.TimeProvider?.GetUtcNow();
+        DateTimeOffset? modified = metadata.ModifiedDate ?? created;
+        if (created is DateTimeOffset creation)
         {
-            string date = Date(clock.GetUtcNow());
-            info.Append(CultureInfo.InvariantCulture, $" /CreationDate {date} /ModDate {date}");
+            info.Append(CultureInfo.InvariantCulture, $" /CreationDate {Date(creation)}");
+        }
+
+        if (modified is DateTimeOffset modification)
+        {
+            info.Append(CultureInfo.InvariantCulture, $" /ModDate {Date(modification)}");
         }
 
         return info.Append(" >>").ToString();
