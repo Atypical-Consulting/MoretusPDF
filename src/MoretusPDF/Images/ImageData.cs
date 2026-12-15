@@ -143,7 +143,8 @@ internal sealed class ImageData
 
         // Adobe (Photoshop) CMYK JPEGs store inverted values; the APP14 marker is how readers know.
         string? decode = components == 4 && adobe ? "1 0 1 0 1 0 1 0" : null;
-        return new ImageData(width, height, colorSpace, 8, jpeg, isJpeg: true, decode, softMask: null);
+        // Copied: the caller may reuse its buffer, and the image must stay what was hashed.
+        return new ImageData(width, height, colorSpace, 8, [.. jpeg], isJpeg: true, decode, softMask: null);
     }
 
     private static (int Width, int Height, int Components) ReadFrame(byte marker, ReadOnlySpan<byte> segment)
