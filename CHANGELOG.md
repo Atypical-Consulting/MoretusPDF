@@ -7,10 +7,66 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+Core:
 - PDF writer that is fully managed and deterministic: no clock, no random identifier, and a content-addressed trailer `/ID`.
-- TrueType font embedding: fonts are reduced to the glyphs used, written as CIDFontType2 with Identity-H encoding and a ToUnicode map. The font registry is safe to use from several threads.
-- QuestPDF-style fluent layout API: `Document`, `IDocument`, `Page`, `Column`, `Row`, `Table` with a repeated header and `ColumnSpan`, `Text` with styled spans, `CurrentPageNumber` and `TotalPages` (two layout passes), `Image` (PNG), `LineHorizontal`/`LineVertical`, `Layers`, `ScaleToFit`, padding, border, background, alignment and size constraints.
+- QuestPDF-style fluent layout API: `Document`, `IDocument`, `Page`, `Column`, `Row`, `Table` with a repeated header and `ColumnSpan`, `Text` with styled spans, `CurrentPageNumber` and `TotalPages` (two layout passes), `Image`, `LineHorizontal`/`LineVertical`, `Layers`, `ScaleToFit`, padding, border, background, alignment and size constraints.
 - `PdfPage`: draws a page of an existing PDF as a vector Form XObject, for example under every page to fill in an official form.
 - `PdfMerger.Merge` and `PdfMerger.IsReadable`: append groups of external PDFs, each group introduced by a separator. Unreadable files are skipped and reported, and the metadata of the base document is kept.
-- Test corpus of real-world PDFs: object streams, xref streams, incremental updates and owner-password encryption.
 - CI on Linux and Windows, plus a test run inside a read-only Linux container. A NuGet package is published when a tag is pushed.
+
+QuestPDF compatibility:
+- The full Material `Colors` palette and every QuestPDF `PageSizes` name, with exact ISO/ANSI sizes.
+- `Color` struct converting to and from `string` and `uint` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter accepts `#RGB`, `#ARGB`, `#RRGGBB` and `#AARRGGBB`, with surrounding whitespace trimmed.
+- Source-compatibility shims: `Settings` and `LicenseType` (accepted and ignored), `DocumentSettings.Default`, `WithSettings`/`GetSettings`, `GeneratePdf(string path)`, nullable `CreationDate`/`ModifiedDate`.
+- QuestPDF parameter names on `LineHorizontal`/`LineVertical` (`thickness`), `RelativeColumn`/`ConstantColumn` (`width`), `Image(Stream)` (`fileStream`), `FontColor` (`color`) and `LineHeight` (`factor`), so named arguments port unchanged.
+- `docs/porting-from-questpdf.md`: namespace mapping, behaviour differences, signature mismatches and unsupported members.
+
+Layout:
+- `Row.AutoItem`, as wide as its content.
+- Tables: `RowSpan`, explicit `Row(n)`/`Column(n)` placement, a `Footer` repeated on every page the table spans, `ExtendLastCellsToTableBottom`.
+- Pagination: `PageBreak`, `EnsureSpace`, `ShowEntire`, `ShowOnce`, `SkipOnce`, `ShowIf`.
+- Sizing: `Extend`, `ExtendHorizontal`, `ExtendVertical`, `Unconstrained`, `AspectRatio`.
+- Transforms: `Rotate(angle)`, `RotateLeft`, `RotateRight`, `Scale`, `ScaleHorizontal`, `ScaleVertical`, `FlipHorizontal`, `FlipVertical`, `TranslateX`, `TranslateY`.
+- A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time; a word wider than the line is cut between glyphs as it is read.
+
+Typography:
+- Fonts: CFF `.otf` faces (embedded as CIDFontType0 with FontFile3) and `.ttc`/`.otc` collections, besides TrueType.
+- Per-character font fallback: `FontFamily(params string[])`, then the registered fonts in registration order.
+- Kerning from GPOS pair adjustments and the legacy `kern` table, identical in measurement and drawing (TJ adjustments), across spaces and across break points where the line does not break.
+- Font weights: `FontWeight`, `Weight`, `Thin` … `ExtraBlack`, with CSS font matching; bold is synthesized only for a weight of 600 or more when the closest registered face is lighter than 600.
+- Justified text, paragraph spacing and first-line indentation.
+- Span styles: underline, strikethrough, background colour, letter spacing, superscript and subscript. `TextStyle` has value equality.
+- Line breaks after hyphens, at soft hyphens (hyphen shown only where the line breaks) and at zero-width spaces; no-break spaces never break; a hyphen-minus never breaks before a digit (UAX #14 LB25).
+- Hyperlinks: `TextDescriptor.Hyperlink` and `IContainer.Hyperlink` write `/Link` annotations with `/URI` actions, page by page. A container link has its content's measured size and is placed where the content is drawn, following rotated, scaled and flipped content.
+- `CurrentPageNumber().Format(...)` and `TotalPages().Format(...)`.
+
+Images and colours:
+- JPEG images (baseline and progressive; grayscale, RGB and CMYK, including Adobe inverted CMYK) embedded unchanged with DCTDecode, with the EXIF orientation applied.
+- Adam7-interlaced PNG; 16-bit PNG written with 16 bits per component.
+- Shared images `MoretusPDF.Infrastructure.Image` (`FromBinaryData`, `FromFile`, `FromStream`) and `container.Image(Image)`; `UseOriginalImage`, `WithRasterDpi` and `WithCompressionQuality` accepted for compatibility.
+- Content-hash deduplication: identical image content (soft masks included) is written once per document.
+- Partial transparency for `#AARRGGBB` colours on fills, borders, lines and text, through ExtGState opacity with deterministic names.
+
+Existing PDFs:
+- `PdfPage` honours the template's `/Rotate` (inherited too) and a crop box with a non-zero origin.
+- Merge keeps the base document's bookmarks and named destinations, adds one bookmark per named group, combines optional content layers with their default visibility, copies a page listed twice in a page tree twice, and resolves each document's named destinations in that document only.
+- Repairs that qpdf and PDFium also make: a stream `/Length` that is wrong or points to a missing object, a missing trailer.
+- A damaged compressed stream is judged the way viewers draw it: a page is skipped only when none of its content decodes.
+
+Verification:
+- Every PDF generated by the test suite is validated strictly: PdfPig with lenient parsing off, byte-level checks (header, xref offsets, `/Size`, references, exact stream `/Length`, complete FlateDecode data with Adler-32, Type0 fonts with ToUnicode, no clock dates) and `qpdf --check` (required in CI).
+- Visual regression goldens rendered with PDFium (PDFtoImage).
+- Seeded fuzzers: random layouts over the whole public API (every token printed once and in order, glyphs on the page, byte-identical output, strict validation) and merges over seven corpus families.
+- A corpus of real-world federal PDFs (NIST, NASA, USGS, IRS forms) and synthetic edge cases, each with a verdict checked against qpdf and PDFium.
+- CI coverage threshold: 92% of lines and 79% of branches of the library.
+
+### Changed
+
+- The image format is detected from the content in every `Image` overload. Unsupported formats throw a `NotSupportedException` that names the format.
+- `Image(Stream)` rewinds a seekable stream after reading, and reads a non-seekable stream once per document, because the document is composed once per layout pass.
+- A glyph wider than its box makes the text return to the next page (and fails with `DocumentLayoutException` if it never fits), as in QuestPDF, instead of overflowing.
+
+### Fixed
+
+- Damaged PNGs (truncated data, bad dimensions, zlib errors, preset dictionary, out-of-range palette index) throw `InvalidDataException` or `NotSupportedException` instead of index or zlib exceptions. Images over 30 000 px per side are refused before decompression. JPEGs without a scan are rejected.
+- An empty FlateDecode stream is written as a valid zlib stream on .NET 10 too (its `ZLibStream` writes nothing for empty input).

@@ -4,11 +4,13 @@ PDF generation and manipulation for .NET, **MIT licensed, with no commercial lic
 
 The library is named after Jan Moretus, the printer who took over Christophe Plantin's workshop in Antwerp.
 
-- **QuestPDF-style fluent API**, limited to a well-defined subset. To port code, replace `QuestPDF.` with `MoretusPDF.` in the `using` directives.
-- **Fully managed.** MoretusPDF writes the PDF itself, with no native library, no temporary file and no system font lookup. It runs in read-only Linux containers.
-- **Deterministic.** The same input and the same `TimeProvider` produce identical bytes. The system clock is never read, and no random identifier is used.
-- **Extractable text.** TrueType fonts are embedded, reduced to the characters used, and carry a ToUnicode map, so accents and `€` extract correctly with PdfPig.
-- **Existing PDFs.** MoretusPDF can merge external PDFs, skipping and reporting the unreadable ones. It can also draw a page of another PDF as **vector graphics**, for example under each generated page to fill in an official form.
+- **QuestPDF-style fluent API.** To port code, replace `QuestPDF.` with `MoretusPDF.` in the `using` directives. [docs/porting-from-questpdf.md](docs/porting-from-questpdf.md) lists what maps one to one, what behaves differently and what does not exist.
+- **Fully managed.** MoretusPDF writes the PDF itself, with no native library, no temporary file and no system font lookup. It runs in read-only Linux containers. The only dependency is PdfPig, used to read existing PDFs.
+- **Deterministic.** The same input and the same `TimeProvider` produce identical bytes. The system clock is never read, no random identifier is used, and resource names (fonts, images, opacity states) are assigned in a fixed order.
+- **Real typography.** TrueType and CFF (`.otf`) fonts and font collections (`.ttc`/`.otc`), per-character font fallback, GPOS and `kern` kerning, CSS font-weight matching, justified text, hyperlinks. Fonts are embedded as subsets with a ToUnicode map, so accents and `€` extract correctly.
+- **Images.** PNG (every colour type and bit depth, interlaced, 16-bit) and JPEG (embedded unchanged), shared and deduplicated by content. `#AARRGGBB` colours are drawn with real transparency.
+- **Existing PDFs.** Merge external PDFs (keeping bookmarks, layers and named destinations), skipping and reporting unreadable ones, or draw a page of another PDF as **vector graphics**, for example under each generated page to fill in an official form.
+- **Verified.** Every PDF the test suite generates goes through PdfPig in strict mode, a byte-level structure check and, in CI, `qpdf --check`. Pages are compared with rendered goldens, and seeded fuzzers generate thousands of random layouts and merges.
 
 ## Example
 
@@ -21,60 +23,89 @@ using MoretusPDF.Infrastructure;
 // Once at startup: fonts come from the application, never from the system.
 FontManager.RegisterFont(File.OpenRead("Roboto-Regular.ttf"));
 FontManager.RegisterFont(File.OpenRead("Roboto-Bold.ttf"));
+FontManager.RegisterFont(File.OpenRead("DejaVuSans.ttf"));   // fallback for characters Roboto lacks
+
+Image logo = Image.FromFile("logo.png");   // decoded once, reusable, thread-safe
 
 byte[] pdf = Document.Create(container => container.Page(page =>
 {
     page.Size(PageSizes.A4);
     page.Margin(1.5f, Unit.Centimetre);
-    page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Roboto"));
+    page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Roboto", "DejaVu Sans"));
 
     page.Header().Row(row =>
     {
         row.RelativeItem().Text("Passenger manifest").FontSize(16).Bold();
-        row.ConstantItem(64).Height(32).Image(logoPng).FitArea();
+        row.ConstantItem(64).Height(32).Image(logo).FitArea();
     });
 
-    page.Content().Table(table =>
+    page.Content().Column(column =>
     {
-        table.ColumnsDefinition(columns =>
+        column.Item().PaddingBottom(8).Text(text =>
         {
-            columns.ConstantColumn(30);
-            columns.RelativeColumn(3);
-            columns.RelativeColumn();
+            text.Justify();
+            text.ParagraphFirstLineIndentation(12);
+            text.Span("Boarding closes 20 minutes before departure. Details on ");
+            text.Hyperlink("our website", "https://example.org/boarding").Underline().FontColor(Colors.Blue.Darken2);
+            text.Span(".");
         });
 
-        // Repeated at the top of every page the table spans.
-        table.Header(header =>
+        column.Item().Table(table =>
         {
-            header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("#").FontColor(Colors.White);
-            header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("Passenger").FontColor(Colors.White);
-            header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("Fare").FontColor(Colors.White);
-        });
+            table.ColumnsDefinition(columns =>
+            {
+                columns.ConstantColumn(30);
+                columns.RelativeColumn(3);
+                columns.RelativeColumn();
+            });
 
-        foreach (Passenger p in passengers)
-        {
-            table.Cell().BorderBottom(0.5f).Padding(3).Text(p.Number);
-            table.Cell().BorderBottom(0.5f).Padding(3).Text(p.Name);
-            table.Cell().BorderBottom(0.5f).Padding(3).AlignRight().Text($"{p.Fare:0.00} €");
-        }
+            // Repeated at the top and bottom of every page the table spans.
+            table.Header(header =>
+            {
+                header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("#").FontColor(Colors.White);
+                header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("Passenger").FontColor(Colors.White);
+                header.Cell().Background(Colors.Blue.Darken2).Padding(3).Text("Fare").FontColor(Colors.White);
+            });
+            table.Footer(footer => footer.Cell().ColumnSpan(3).AlignRight().Text("continued").Italic());
+
+            foreach (Passenger p in passengers)
+            {
+                table.Cell().BorderBottom(0.5f).Padding(3).Text(p.Number);
+                table.Cell().BorderBottom(0.5f).Padding(3).Text(p.Name);
+                table.Cell().BorderBottom(0.5f).Padding(3).AlignRight().Text($"{p.Fare:0.00} €");
+            }
+        });
     });
+
+    page.Foreground().AlignCenter().AlignMiddle()
+        .Text("DRAFT").FontSize(80).FontColor("#20FF0000");   // 12% opaque red, drawn with transparency
 
     page.Footer().AlignCenter().Text(text =>
     {
         text.Span("Page ");
         text.CurrentPageNumber();
         text.Span(" of ");
-        text.TotalPages();
+        text.TotalPages().Format(total => total?.ToString("N0"));
     });
 }))
 .WithMetadata(new DocumentMetadata { Title = "Manifest", TimeProvider = timeProvider })
 .GeneratePdf();
 ```
 
+### Pagination control
+
+```csharp
+column.Item().EnsureSpace(120).Text(longText);    // starts on the next page rather than split with less than 120 pt left
+column.Item().ShowEntire().Element(Signature);     // never split across pages
+column.Item().PageBreak();
+row.AutoItem().Text("Label:");                     // as wide as its content
+table.Cell().RowSpan(2).Text("Spans two rows");
+```
+
 ### Printing over an official form
 
 ```csharp
-page.Background().PdfPage(formTemplatePdf);   // page 1 of the template, kept as vectors
+page.Background().PdfPage(formTemplatePdf);   // page 1 of the template, kept as vectors, /Rotate honoured
 page.Content().PaddingTop(118).PaddingLeft(48).Text("JEAN DUPONT");
 ```
 
@@ -85,50 +116,92 @@ MergeResult result = PdfMerger.Merge(generatedPdf,
 [
     new MergeGroup(separatorPdf, [chart1, chart2, chart3], Name: "Charts"),
 ]);
-// result.Pdf keeps the metadata of generatedPdf.
+// result.Pdf keeps the metadata, bookmarks and layers of generatedPdf, and adds a "Charts" bookmark.
 // result.Skipped lists the unreadable files (group, position, reason). They never fail the merge.
 
-bool ok = PdfMerger.IsReadable(bytes);   // same filter as Merge
+bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as Merge
 ```
 
-`Merge` reads real-world files through PdfPig: object streams, cross-reference streams, incremental updates, and files encrypted with an owner password only. A file that needs a user password, is truncated or damaged, or is not a PDF at all is skipped.
+`Merge` reads real-world files through PdfPig: object streams, cross-reference streams, incremental updates and files encrypted with an owner password only. It repairs what qpdf and PDFium also repair (a stream `/Length` that is wrong or points to a missing object, a missing trailer) and judges damaged compressed content the way viewers draw it. A file that needs a user password, has a broken page tree, or has no readable content on a page is skipped and reported.
 
 ## Supported API
 
 | Area | Members |
 |---|---|
-| Document | `Document.Create`, `IDocument` (`Compose`, `GetMetadata`), `WithMetadata`, `GeneratePdf()`, `GeneratePdf(Stream)` |
+| Document | `Document.Create`, `IDocument` (`Compose`, `GetMetadata`, `GetSettings`), `WithMetadata`, `WithSettings`, `GeneratePdf()`, `GeneratePdf(Stream)`, `GeneratePdf(string path)`; `DocumentMetadata` (title, author, subject, keywords, creator, producer, dates, `TimeProvider`) |
 | Page | `Size`, `Margin*`, `PageColor`, `DefaultTextStyle`, `Header`, `Content`, `Footer`, `Background`, `Foreground` |
-| Layout | `Column` (`Item`, `Spacing`), `Row` (`RelativeItem`, `ConstantItem`, `Spacing`), `Table` (`ColumnsDefinition`, `RelativeColumn`, `ConstantColumn`, `Header`, `Cell`, `ColumnSpan`), `Layers` (`Layer`, `PrimaryLayer`) |
-| Modifiers | `Padding*`, `Border*`, `BorderColor`, `Background`, `AlignLeft/Center/Right/Top/Middle/Bottom`, `Width`, `Height`, `Min/MaxWidth`, `Min/MaxHeight`, `ScaleToFit`, `Element`, `DefaultTextStyle` |
-| Text | `Text(string)`, `Text(text => …)` with `Span`, `Line`, `EmptyLine`, `CurrentPageNumber`, `TotalPages`, `AlignLeft/Center/Right`; styles `FontSize`, `FontFamily`, `FontColor`, `Bold`, `Italic`, `LineHeight` |
-| Graphics | `Image` (PNG; `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally`), `LineHorizontal`, `LineVertical` (`LineColor`), `PdfPage` |
+| Layout | `Column` (`Item`, `Spacing`); `Row` (`RelativeItem`, `ConstantItem`, `AutoItem`, `Spacing`); `Table` (`ColumnsDefinition`, `RelativeColumn`, `ConstantColumn`, `Header`, `Footer`, `Cell`, `ColumnSpan`, `RowSpan`, `Row(n)`/`Column(n)` placement, `ExtendLastCellsToTableBottom`); `Layers` (`Layer`, `PrimaryLayer`) |
+| Pagination | `PageBreak`, `EnsureSpace`, `ShowEntire`, `ShowOnce`, `SkipOnce`, `ShowIf` |
+| Modifiers | `Padding*`, `Border*`, `BorderColor`, `Background`, `AlignLeft/Center/Right/Top/Middle/Bottom`, `Width`, `Height`, `Min/MaxWidth`, `Min/MaxHeight`, `Extend`, `ExtendHorizontal`, `ExtendVertical`, `Unconstrained`, `AspectRatio`, `ScaleToFit`, `Element`, `DefaultTextStyle`, `Hyperlink(url)` |
+| Transforms | `Rotate(angle)`, `RotateLeft`, `RotateRight`, `Scale`, `ScaleHorizontal`, `ScaleVertical`, `FlipHorizontal`, `FlipVertical`, `TranslateX`, `TranslateY` |
+| Text | `Text(string)`, `Text(text => …)` with `Span`, `Line`, `EmptyLine`, `Hyperlink(label, url)`, `CurrentPageNumber()`/`TotalPages()` with `Format(n => …)`; `AlignLeft/Center/Right`, `Justify`, `ParagraphSpacing`, `ParagraphFirstLineIndentation` |
+| Text styles | `FontSize`, `FontFamily(params string[])` (fallback list), `FontColor`, `Weight` and `Thin` … `ExtraBlack`, `Bold`, `Italic`, `LineHeight`, `Underline`, `Strikethrough`, `BackgroundColor`, `LetterSpacing`, `Superscript`, `Subscript`, `NormalPosition`; `TextStyle` has value equality |
+| Line breaking | spaces, after `-` and U+2010 inside a word, soft hyphens (U+00AD, hyphen shown only at a break), zero-width spaces (U+200B); no-break spaces (U+00A0, U+2007, U+202F) never break; a hyphen-minus never breaks before a digit (UAX #14 LB25); a word wider than the line is cut between glyphs |
+| Fonts | `FontManager.RegisterFont(Stream)`, `RegisterFontWithCustomName`; TrueType, CFF `.otf`, `.ttc`/`.otc` collections; GPOS pair and legacy `kern` kerning |
+| Graphics | `Image(byte[] \| Stream \| string path \| Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally` (`UseOriginalImage`, `WithRasterDpi`, `WithCompressionQuality` accepted for compatibility); shared `Image.FromBinaryData/FromFile/FromStream`; `LineHorizontal`, `LineVertical` (`LineColor`); `PdfPage` |
+| Colours | `Colors` (full Material palette), `Color` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter takes `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB` |
+| Helpers | `PageSizes` (A, B, C series, envelopes, US and ARCH sizes), `PageSize.Landscape()`/`Portrait()`, `Unit` |
 | Existing PDFs | `PdfMerger.Merge`, `PdfMerger.IsReadable` |
+| Compatibility | `Settings` (accepted and ignored), `LicenseType`, `DocumentSettings.Default` |
 
-### Known limits (deliberate, to be added when a document needs them)
+Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow rotated, scaled and flipped content.
 
-- Text is laid out without kerning or complex shaping. That is fine for Latin, Greek and Cyrillic, but not for Arabic or Indic scripts. There is no fallback font: a character missing from the font prints as an empty box.
-- Fonts must be TrueType (`glyf`) files. CFF-based `.otf` files and `.ttc` collections are not supported.
-- Images must be non-interlaced PNG. A partially transparent colour is painted opaque, and only a fully transparent one is skipped.
-- Tables support `ColumnSpan`, but not `RowSpan` or explicit `Row()`/`Column()` placement.
-- `PdfPage` ignores the template's `/Rotate` entry. Templates are expected to be upright.
-- `Colors` holds only a subset of the QuestPDF palette. Any `#RRGGBB` string works everywhere.
+## Known limits
+
+Text:
+- No complex shaping (GSUB ligatures, Arabic, Indic scripts) and no right-to-left text. Kerning applies within one span and one font: a word split across two spans, or across a primary and a fallback font, is not kerned at the join.
+- No automatic hyphenation: words break only at spaces, hyphens, soft hyphens and zero-width spaces. Line breaking follows that subset of UAX #14; other classes (CJK ideographs, closing punctuation) get no special treatment.
+- The space where a line breaks is not drawn, so simple text extraction (PdfPig `page.Text`) joins the last word of one line to the first word of the next. Letter positions are correct.
+- Superscript and subscript use fixed proportions (0.65 of the size, 0.33 rise, 0.14 drop), not the font's OS/2 values.
+- A character found in no registered font prints as the primary font's `.notdef` glyph (an empty box). System fonts are never used.
+- A single glyph wider than its box (for example in a very narrow column, or after a first-line indentation wider than the column) cannot be placed: the document fails with `DocumentLayoutException`, as QuestPDF does.
+
+Images:
+- PNG and JPEG only; GIF, WebP, BMP, TIFF, AVIF/HEIF and SVG throw `NotSupportedException`, and damaged files throw `InvalidDataException`. Images are at most 30 000 px per side.
+- PNG gamma, iCCP and sRGB chunks are ignored, and palette PNGs are expanded to RGB. An Adobe APP14 marker placed after the JPEG frame header is not seen.
+- Images are never resampled or re-encoded, so `WithRasterDpi` and `WithCompressionQuality` only validate their argument.
+
+Layout and links:
+- A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).
+- Not available: `MultiColumn`, `Grid`, `Decoration`, `Inlined`, dynamic components, `IComponent`, `Section`/`SectionLink`, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
+
+Existing PDFs:
+- A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
+- Files that need a user password are skipped; MoretusPDF does not decrypt them.
+
+Output:
+- No PDF/A, encryption, attachments, images or SVG output; only PDF.
 
 ## Dependencies and licences
 
 | Package | Licence | Used for |
 |---|---|---|
-| [PdfPig](https://github.com/UglyToad/PdfPig) | Apache-2.0 | Reading existing PDFs (merge, `PdfPage`) |
+| [PdfPig](https://github.com/UglyToad/PdfPig) | Apache-2.0 | Reading existing PDFs (merge, `PdfPage`), decoding damaged streams the way viewers do |
 
-Test-only:
+Test-only packages (not shipped):
 
-| Package or asset | Licence |
+| Package | Licence | Used for |
+|---|---|---|
+| [xunit.v3](https://github.com/xunit/xunit) | Apache-2.0 | Test framework, on Microsoft.Testing.Platform |
+| [PDFtoImage](https://github.com/sungaila/PDFtoImage) | MIT (bundles PDFium, BSD-3-Clause/Apache-2.0, and SkiaSharp, MIT) | Rendering pages for the visual regression goldens |
+| [coverlet.MTP](https://github.com/coverlet-coverage/coverlet) | MIT | Code coverage in CI |
+| PdfPig | Apache-2.0 | Reading every generated PDF back in the tests |
+
+Test assets (`tests/MoretusPDF.Tests/Assets`, each folder has a README with provenance):
+
+| Asset | Licence |
 |---|---|
-| xunit.v3 | Apache-2.0 |
-| Roboto fonts (`tests/…/Assets/Fonts`) | Apache-2.0 |
-| PDF corpus (`tests/…/Assets/Corpus`) | US federal government works, public domain (see the corpus README) |
+| Roboto 2.138 (Regular, Bold, Italic, Light, Medium, Black), unmodified | Apache-2.0 |
+| `Roboto-Collection.ttc`, generated from Roboto with fontTools | Apache-2.0 |
+| DejaVu Sans 2.37, unmodified | Bitstream Vera licence (DejaVu changes public domain) |
+| Source Sans 3 3.052R (CFF `.otf`), unmodified | SIL OFL 1.1 |
+| Kerning oracles, generated with HarfBuzz (used as a tool only) from the fonts above | Same as the fonts |
+| PNG and JPEG test images, generated by `Images/generate_images.py` | MIT |
+| PDF corpus: NASA, NIST and USGS documents | US federal government works, public domain |
+| Synthetic PDF corpus, generated by `Corpus/Synthetic/generate.py` | MIT |
+| Visual goldens (PNG renderings of MoretusPDF output) | MIT |
 
-MoretusPDF itself is released under the [MIT licence](LICENSE).
+MoretusPDF itself is released under the [MIT licence](LICENSE). No QuestPDF code is used.
 
 ## Building
 
@@ -137,4 +210,6 @@ dotnet build
 dotnet test --project tests/MoretusPDF.Tests
 ```
 
-The library targets `net11.0` and `net10.0`. Pushing a `v*.*.*` tag publishes the package to nuget.org through `.github/workflows/publish.yml` (NuGet Trusted Publishing).
+The library targets `net11.0` and `net10.0`. The suite runs on both. Set `MORETUS_FUZZ_COUNT=5000` to run more fuzz seeds, `MORETUS_FUZZ_SEEDS=12,34` to replay some, and `MORETUS_UPDATE_GOLDENS=1` to rewrite the visual goldens after an intended change. With `qpdf` on `PATH`, every generated PDF also goes through `qpdf --check` (CI requires it). CI fails below 92% line and 79% branch coverage.
+
+Pushing a `v*.*.*` tag publishes the package to nuget.org through `.github/workflows/publish.yml` (NuGet Trusted Publishing).
