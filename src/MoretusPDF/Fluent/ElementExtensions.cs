@@ -1,5 +1,4 @@
 using MoretusPDF.Elements;
-using MoretusPDF.Images;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;
 
@@ -150,24 +149,42 @@ public static class ElementExtensions
     public static LineDescriptor LineVertical(this IContainer element, float size, Unit unit = Unit.Point) =>
         new(element.Set(new LineElement(horizontal: false, size.ToPoints(unit))));
 
-    /// <summary>A PNG image. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.</summary>
-    public static ImageDescriptor Image(this IContainer element, byte[] imageData)
-    {
-        ArgumentNullException.ThrowIfNull(imageData);
-        return new ImageDescriptor(element.Set(new ImageElement(ImageData.FromPng(imageData))));
-    }
+    /// <summary>
+    /// A PNG or JPEG image, detected from its content. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.
+    /// To draw the same image several times, load it once with <see cref="Infrastructure.Image.FromBinaryData"/>.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The data is not a PNG or JPEG image, or uses an unsupported variant.</exception>
+    /// <exception cref="InvalidDataException">The image is damaged.</exception>
+    public static ImageDescriptor Image(this IContainer element, byte[] imageData) => element.Image(Infrastructure.Image.FromBinaryData(imageData));
 
-    /// <summary>A PNG image read from a stream.</summary>
+    /// <summary>
+    /// A PNG or JPEG image read from a stream (not disposed), from its current position to the end.
+    /// The document is composed once per layout pass: a seekable stream is rewound to where it started
+    /// after reading, and a non-seekable stream is read once per document, its image reused by later passes.
+    /// </summary>
     public static ImageDescriptor Image(this IContainer element, Stream imageStream)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
-        using MemoryStream buffer = new();
-        imageStream.CopyTo(buffer);
-        return element.Image(buffer.ToArray());
+        if (!imageStream.CanSeek)
+        {
+            return element.Image(ComposeScope.ReadOnce(imageStream));
+        }
+
+        long start = imageStream.Position;
+        Infrastructure.Image image = Infrastructure.Image.FromStream(imageStream);
+        imageStream.Position = start;
+        return element.Image(image);
     }
 
-    /// <summary>A PNG image read from a file.</summary>
-    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(File.ReadAllBytes(filePath));
+    /// <summary>A PNG or JPEG image read from a file.</summary>
+    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(Infrastructure.Image.FromFile(filePath));
+
+    /// <summary>A shared image, decoded once: see <see cref="Infrastructure.Image"/>.</summary>
+    public static ImageDescriptor Image(this IContainer element, Infrastructure.Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new ImageDescriptor(element.Set(new ImageElement(image.Data)));
+    }
 
     /// <summary>
     /// A page of an existing PDF, drawn unchanged as vector graphics and scaled to fit, for example
@@ -297,6 +314,39 @@ public sealed class ImageDescriptor
 
     /// <summary>Stretched to the container.</summary>
     public ImageDescriptor FitUnproportionally() => Scale(ImageScaling.FitUnproportionally);
+
+    /// <summary>
+    /// Embeds the original image data. Always the case here: PNG samples are kept losslessly and
+    /// JPEG files are embedded unchanged, so this call only exists for QuestPDF compatibility.
+    /// </summary>
+    /// <param name="value">Ignored: the original data is always used.</param>
+    public ImageDescriptor UseOriginalImage(bool value = true) => this;
+
+    /// <summary>
+    /// Target resolution when QuestPDF resamples images. Images are never resampled here (they are
+    /// embedded at their native resolution), so the value is only validated.
+    /// </summary>
+    /// <param name="dpi">Resolution in dots per inch; must be positive.</param>
+    public ImageDescriptor WithRasterDpi(int dpi)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
+        return this;
+    }
+
+    /// <summary>
+    /// Compression quality when QuestPDF re-encodes images. Images are never re-encoded here (PNG is
+    /// kept lossless, JPEG unchanged), so the value is only validated.
+    /// </summary>
+    /// <param name="quality">Requested quality.</param>
+    public ImageDescriptor WithCompressionQuality(ImageCompressionQuality quality)
+    {
+        if (!Enum.IsDefined(quality))
+        {
+            throw new ArgumentOutOfRangeException(nameof(quality), quality, "Unknown image compression quality.");
+        }
+
+        return this;
+    }
 
     private ImageDescriptor Scale(ImageScaling scaling)
     {

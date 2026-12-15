@@ -63,10 +63,11 @@ internal static class DocumentRenderer
     public static byte[] Generate(IDocument document)
     {
         int total = 0;
+        ComposeScope scope = new();
         for (int attempt = 0; ; attempt++)
         {
             DocumentContainer container = new();
-            document.Compose(container);
+            scope.Compose(() => document.Compose(container));
             foreach (PageSet set in container.Pages)
             {
                 foreach (ContainerElement slot in set.Slots)

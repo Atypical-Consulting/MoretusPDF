@@ -34,7 +34,7 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
         return new PdfColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, alpha);
     }
 
-    // ponytail: partial alpha is painted opaque; add an ExtGState /ca when a document needs translucency.
+    /// <summary>RGB operands for rg/RG. Partial alpha is applied separately through an ExtGState.</summary>
     public string Operands => $"{Num(R / 255.0)} {Num(G / 255.0)} {Num(B / 255.0)}";
 }
 
@@ -71,9 +71,14 @@ internal sealed class Canvas
     {
         if (!color.IsTransparent && width > 0 && height > 0)
         {
-            content.Append(CultureInfo.InvariantCulture, $"{color.Operands} rg {Num(x)} {Num(y)} {Num(width)} {Num(height)} re f\n");
+            (string open, string close) = Opacity(color);
+            content.Append(CultureInfo.InvariantCulture, $"{open}{color.Operands} rg {Num(x)} {Num(y)} {Num(width)} {Num(height)} re f{close}\n");
         }
     }
+
+    /// <summary>Operators that wrap a partially transparent paint in its own graphics state (nothing when opaque).</summary>
+    private (string Open, string Close) Opacity(PdfColor color) =>
+        color.A == 255 ? (string.Empty, string.Empty) : ($"q /{resources.Opacity(color.A)} gs ", " Q");
 
     public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, string text)
     {
@@ -84,19 +89,34 @@ internal sealed class Canvas
 
         FontUsage usage = resources.Font(font.Font);
         string skew = font.SyntheticItalic ? "0.2" : "0";
-        content.Append(CultureInfo.InvariantCulture, $"BT /{usage.Name} {Num(size)} Tf {color.Operands} rg ");
+        (string open, string close) = Opacity(color);
+        content.Append(CultureInfo.InvariantCulture, $"{open}BT /{usage.Name} {Num(size)} Tf {color.Operands} rg ");
         if (font.SyntheticBold)
         {
             content.Append(CultureInfo.InvariantCulture, $"{color.Operands} RG {Num(size * 0.03)} w 2 Tr ");
         }
 
-        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm <{usage.Encode(text)}> Tj ET\n");
+        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm <{usage.Encode(text)}> Tj ET{close}\n");
     }
 
     public void DrawImage(ImageData image, float x, float y, float width, float height)
     {
         string name = resources.Image(image);
-        content.Append(CultureInfo.InvariantCulture, $"q {Num(width)} 0 0 {Num(-height)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
+
+        // Maps the unit square of the image (row 0 at the top) onto the box, applying the EXIF
+        // orientation in the flipped page space: the JPEG data itself stays untouched.
+        (float a, float b, float c, float d, float e, float f) = image.Orientation switch
+        {
+            2 => (-width, 0f, 0f, -height, x + width, y + height),
+            3 => (-width, 0f, 0f, height, x + width, y),
+            4 => (width, 0f, 0f, height, x, y),
+            5 => (0f, height, -width, 0f, x + width, y),
+            6 => (0f, height, width, 0f, x, y),
+            7 => (0f, -height, width, 0f, x, y + height),
+            8 => (0f, -height, -width, 0f, x + width, y + height),
+            _ => (width, 0f, 0f, -height, x, y + height),
+        };
+        content.Append(CultureInfo.InvariantCulture, $"q {Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm /{name} Do Q\n");
     }
 
     /// <summary>Draws a page of another PDF, unchanged and vectorial, scaled into the given box.</summary>
