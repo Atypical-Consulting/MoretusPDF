@@ -26,6 +26,12 @@ internal sealed class ShowEntireElement : ContainerElement
 /// <summary>Moves the content to the next page when it would be split with less than <see cref="MinHeight"/> left.</summary>
 internal sealed class EnsureSpaceElement : ContainerElement
 {
+    // Page on which a split was accepted, and the smallest height accepted there. Parents measure their
+    // children again at the size they were measured at (a nested column drawn at its own height), which is
+    // below MinHeight: a split accepted on this page is accepted again when measured with at least that much
+    // room, so the second answer matches the first. Only a cache of the first decision: QuestPDF semantics.
+    private (int Page, float Height)? accepted;
+
     public float MinHeight { get; set; }
 
     public override SpacePlan Measure(RenderContext context, Size available)
@@ -36,17 +42,16 @@ internal sealed class EnsureSpaceElement : ContainerElement
             return plan;
         }
 
-        // Once accepted, a split claims at least MinHeight: the parent then draws it in a box where this
-        // test passes again, instead of a box shrunk to the split content (empty for a page break).
-        return available.Height < MinHeight ? SpacePlan.Wrap : plan with { Height = Math.Max(plan.Height, MinHeight) };
-    }
+        if (available.Height >= MinHeight)
+        {
+            float height = accepted is { } hit && hit.Page == context.PageNumber ? Math.Min(hit.Height, plan.Height) : plan.Height;
+            accepted = (context.PageNumber, height);
+            return plan;
+        }
 
-    public override void Draw(RenderContext context, Size available)
-    {
-        // The content itself keeps its own size (as in QuestPDF): only the box claimed from the parent is MinHeight.
-        SpacePlan plan = Child.Measure(context, available);
-        bool inflated = plan.Type == SpacePlanType.PartialRender && plan.Height < MinHeight;
-        Child.Draw(context, inflated ? new Size(available.Width, plan.Height) : available);
+        return accepted is { } again && again.Page == context.PageNumber && available.Height + Epsilon >= again.Height
+            ? plan
+            : SpacePlan.Wrap;
     }
 }
 
