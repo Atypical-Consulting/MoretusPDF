@@ -113,10 +113,20 @@ public static class ScaleExtensions
 public static class TranslateExtensions
 {
     /// <summary>Moves the content to the right (negative: to the left).</summary>
-    public static IContainer TranslateX(this IContainer element, float value, Unit unit = Unit.Point) =>
-        element.Modify<TranslateElement>(t => t.X += value.ToPoints(unit));
+    public static IContainer TranslateX(this IContainer element, float value, Unit unit = Unit.Point)
+    {
+        float points = Finite(value.ToPoints(unit));
+        return element.Modify<TranslateElement>(t => t.X += points);
+    }
 
     /// <summary>Moves the content down (negative: up).</summary>
-    public static IContainer TranslateY(this IContainer element, float value, Unit unit = Unit.Point) =>
-        element.Modify<TranslateElement>(t => t.Y += value.ToPoints(unit));
+    public static IContainer TranslateY(this IContainer element, float value, Unit unit = Unit.Point)
+    {
+        float points = Finite(value.ToPoints(unit));
+        return element.Modify<TranslateElement>(t => t.Y += points);
+    }
+
+    private static float Finite(float value) => float.IsFinite(value)
+        ? value
+        : throw new ArgumentOutOfRangeException(nameof(value), value, "The offset must be a finite number.");
 }
