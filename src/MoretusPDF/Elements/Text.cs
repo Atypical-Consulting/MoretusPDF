@@ -53,7 +53,7 @@ internal sealed class TextElement : Element
     // Resume point: offset in the paragraph's characters of the first one not drawn yet. An offset, not a
     // line index, because the remaining text may be laid out at another width on the next page.
     private int resume;
-    private (float Width, int Page, int Total, int Resume, List<Line> Lines)? cache;
+    private (float Width, int Page, int Total, int Resume, float Height, bool Complete, List<Line> Lines)? cache;
 
     public List<TextSpan> Spans { get; } = [];
 
@@ -72,7 +72,7 @@ internal sealed class TextElement : Element
 
     public override SpacePlan Measure(RenderContext context, Size available)
     {
-        List<Line> lines = Layout(context, available.Width);
+        List<Line> lines = Layout(context, available.Width, available.Height);
         if (lines.Count == 0)
         {
             return SpacePlan.Full(0, 0);
@@ -96,7 +96,7 @@ internal sealed class TextElement : Element
 
     public override void Draw(RenderContext context, Size available)
     {
-        List<Line> lines = Layout(context, available.Width);
+        List<Line> lines = Layout(context, available.Width, available.Height);
         (int end, _) = Fit(lines, available.Height);
         float y = 0;
         for (int i = 0; i < end; i++)
@@ -127,12 +127,18 @@ internal sealed class TextElement : Element
         return (i, height);
     }
 
-    private List<Line> Layout(RenderContext context, float width)
+    /// <summary>
+    /// Lays out the text from the resume point, stopping after the first line that ends below
+    /// <paramref name="height"/>: each page costs only its own text, so a long paragraph stays linear.
+    /// Lines are final once ended (greedy breaking never looks ahead), so stopping early changes none of them.
+    /// </summary>
+    private List<Line> Layout(RenderContext context, float width, float height)
     {
         bool dynamic = Spans.Any(s => s.Dynamic is not null);
         int page = dynamic ? context.PageNumber : 0;
         int total = dynamic ? context.TotalPages : 0;
-        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Resume == resume)
+        if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Resume == resume
+            && (hit.Complete || height <= hit.Height))
         {
             return hit.Lines;
         }
@@ -144,15 +150,15 @@ internal sealed class TextElement : Element
             ResolvedStyle style = span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.");
             string text = span.Dynamic?.Invoke(context) ?? span.Text;
             StringBuilder word = new();
-            int wordStart = offset;
-            foreach (char c in text)
-            {
-                if (offset++ < resume)
-                {
-                    wordStart = offset;
-                    continue;
-                }
 
+            // Characters before the resume point were drawn on earlier pages: jump over them.
+            int skip = Math.Clamp(resume - offset, 0, text.Length);
+            offset += skip;
+            int wordStart = offset;
+            for (int i = skip; i < text.Length; i++)
+            {
+                char c = text[i];
+                offset++;
                 if (c == '\n' || (char.IsWhiteSpace(c) && c is not '\u00A0' and not '\u202F'))
                 {
                     builder.AddWord(word.ToString(), style, wordStart);
@@ -166,6 +172,12 @@ internal sealed class TextElement : Element
                     {
                         builder.Space(style);
                     }
+
+                    if (builder.Height > height + Epsilon)
+                    {
+                        cache = (width, page, total, resume, height, false, builder.Lines);
+                        return builder.Lines;
+                    }
                 }
                 else
                 {
@@ -177,7 +189,7 @@ internal sealed class TextElement : Element
         }
 
         List<Line> lines = builder.Finish(offset);
-        cache = (width, page, total, resume, lines);
+        cache = (width, page, total, resume, height, true, lines);
         return lines;
     }
 
@@ -197,6 +209,12 @@ internal sealed class TextElement : Element
         private float wordWidth;
         private int wordStart;
         private ResolvedStyle? lastStyle;
+
+        /// <summary>Gets the lines ended so far; they never change afterwards.</summary>
+        public List<Line> Lines => lines;
+
+        /// <summary>Gets the total height of <see cref="Lines"/>.</summary>
+        public float Height { get; private set; }
 
         public void AddWord(string text, ResolvedStyle style, int start)
         {
@@ -326,6 +344,7 @@ internal sealed class TextElement : Element
             float height = tallest.LineHeight;
             float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
             lines.Add(new Line(runs, lineWidth, height, baseline, end));
+            Height += height;
             line.Clear();
             lineWidth = 0;
         }
