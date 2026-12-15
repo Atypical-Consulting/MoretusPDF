@@ -121,27 +121,38 @@ internal static partial class PdfRepair
     }
 
     /// <summary>
-    /// True when Flate data yields at least some output, or ends cleanly. Garbage that inflates to
-    /// nothing is what PdfPig silently passes through undecoded, and what viewers show as a blank page.
+    /// True when Flate data decodes without error (a truncated stream counts as decoded, as viewers
+    /// show what it holds). Corrupt data is what PdfPig silently passes through undecoded, qpdf
+    /// reports as a decode error and PDFium shows as nothing, wherever in the data the damage starts.
     /// </summary>
-    public static bool Inflates(ReadOnlySpan<byte> data)
+    public static bool Inflates(ReadOnlySpan<byte> data) => InflatedLength(data) >= 0;
+
+    /// <summary>Number of bytes Flate data decodes to, or -1 when it is corrupt (see <see cref="Inflates"/>).</summary>
+    public static long InflatedLength(ReadOnlySpan<byte> data)
     {
         if (data.Length == 0)
         {
-            return true;
+            return 0;
         }
 
         // zlib header (deflate method, valid check bits) is optional in practice: try raw deflate too.
         bool zlib = data.Length >= 2 && (data[0] & 0x0F) == 8 && ((data[0] << 8) | data[1]) % 31 == 0;
         using MemoryStream input = new(data[(zlib ? 2 : 0)..].ToArray());
         using DeflateStream inflater = new(input, CompressionMode.Decompress);
+        byte[] buffer = new byte[8192];
+        long length = 0;
         try
         {
-            return inflater.Read(new byte[1]) >= 0;
+            for (int read = inflater.Read(buffer); read > 0; read = inflater.Read(buffer))
+            {
+                length += read;
+            }
+
+            return length;
         }
         catch (InvalidDataException)
         {
-            return false;
+            return -1;
         }
     }
 
