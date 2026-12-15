@@ -1,15 +1,11 @@
 using MoretusPDF.Fluent;
-using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Tests;
 
 /// <summary>A paragraph over many pages is laid out page by page: linear time, every word exactly once, in order.</summary>
+[Collection(SerialTimingTests.Name)]
 public sealed class LayoutLongTextTests
 {
-    private static Task<byte[]> GenerateWithin(TimeSpan budget, Action<IContainer> content) =>
-        Task.Run(() => Placed.Page(content), TestContext.Current.CancellationToken)
-            .WaitAsync(budget, TestContext.Current.CancellationToken);
-
     private static string Words(int count) => string.Join(" ", Enumerable.Range(0, count).Select(i => $"w{i}"));
 
     private static void AssertReadingOrder(byte[] pdf, int count)
@@ -21,13 +17,32 @@ public sealed class LayoutLongTextTests
     /// <summary>
     /// AlignCenter measures the text at the full width, then draws it at the width of the page's widest line:
     /// a different width on every page, which used to lay out the whole remaining paragraph each time.
+    /// Measured in CPU time of this process, best of three, in the serial timing collection: a wall-clock
+    /// deadline also counts the other target framework's test process running at the same time.
     /// </summary>
     [Fact]
-    public async Task A_long_centred_paragraph_renders_in_linear_time()
+    public void A_long_centred_paragraph_renders_in_linear_time()
     {
-        byte[] pdf = await GenerateWithin(TimeSpan.FromSeconds(10), content => content.AlignCenter().Text(Words(80_000)));
+        _ = CentredCpuMilliseconds(500); // JIT, font loading
+        double small = Enumerable.Range(0, 3).Min(_ => CentredCpuMilliseconds(4_000));
+        double large = Enumerable.Range(0, 3).Min(_ => CentredCpuMilliseconds(32_000));
 
-        Assert.True(Placed.PageCount(pdf) > 100);
+        double ratio = large / Math.Max(1, small);
+        Assert.True(ratio < 24, $"4 000 words: {small:F0} ms, 32 000 words: {large:F0} ms of CPU (x{ratio:F1}, linear would be about x8)");
+    }
+
+    private static double CentredCpuMilliseconds(int words)
+    {
+        string text = Words(words);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        TimeSpan start = process.TotalProcessorTime;
+        byte[] pdf = Placed.Page(content => content.AlignCenter().Text(text));
+        process.Refresh();
+        double elapsed = (process.TotalProcessorTime - start).TotalMilliseconds;
+        Assert.True(Placed.PageCount(pdf) > words / 1_000);
+        return elapsed;
     }
 
     [Theory]

@@ -130,27 +130,40 @@ public sealed class LayoutFuzzTests
     /// <summary>
     /// Found by the fuzzer (seed 225): in a column narrower than one glyph, a paragraph measured
     /// wider than the space it was given, and was drawn at that wider width with other line breaks.
+    /// A glyph wider than its box now does not fit at all (as in QuestPDF), so such a column is a
+    /// layout error; a column narrower than every word but wider than every glyph keeps each letter
+    /// once, in order, inside the column.
     /// </summary>
-    [Fact]
-    public void Paragraph_narrower_than_a_glyph_keeps_every_letter_once_in_order()
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(14f)]
+    public void Paragraph_narrower_than_its_words_keeps_every_letter_once_in_order(float width)
     {
         const string Source = "KAAAAX naive KAAABX KAAACX la KAAADX KAAAEX KAAAFX oeuvre KAAAGX";
         string text = string.Join(' ', Enumerable.Repeat(Source, 4));
-        byte[] pdf = Document.Create(container => container.Page(page =>
+        Document document = Document.Create(container => container.Page(page =>
         {
             page.Size(PageSizes.A5);
             page.Margin(30);
             page.DefaultTextStyle(x => x.FontFamily("Roboto").FontSize(14));
             page.Content().Row(row =>
             {
-                row.ConstantItem(0.5f).AlignLeft().AlignMiddle().Text(text);
+                row.ConstantItem(width).AlignLeft().AlignMiddle().Text(text);
                 row.RelativeItem().Text("à droite");
             });
-        })).GeneratePdf();
+        }));
+        if (width < 1)
+        {
+            Assert.Throws<DocumentLayoutException>(() => document.GeneratePdf());
+            return;
+        }
+
+        byte[] pdf = document.GeneratePdf();
         Assets.Save("fuzz-regression-narrow-column.pdf", pdf);
 
-        string letters = string.Concat(Pdf.Letters(pdf).Select(l => l.Value)).Replace("à droite", string.Empty, StringComparison.Ordinal);
-        Assert.Equal(text.Replace(" ", string.Empty, StringComparison.Ordinal), letters.Replace(" ", string.Empty, StringComparison.Ordinal));
+        List<UglyToad.PdfPig.Content.Letter> column = [.. Pdf.Letters(pdf).Where(l => l.StartBaseLine.X < 30 + width)];
+        Assert.All(column, l => Assert.True(l.EndBaseLine.X <= 30 + width + 0.01, $"'{l.Value}' ends at {l.EndBaseLine.X}"));
+        Assert.Equal(text.Replace(" ", string.Empty, StringComparison.Ordinal), string.Concat(column.Select(l => l.Value)).Replace(" ", string.Empty, StringComparison.Ordinal));
     }
 
     /// <summary>
