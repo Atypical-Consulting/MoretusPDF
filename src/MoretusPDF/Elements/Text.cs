@@ -221,10 +221,10 @@ internal sealed class TextElement : Element
     }
 
     /// <summary>Lines are placed by <see cref="Alignment"/> in the width offered, so the measured box moves with them.</summary>
-    public override (float X, float Y) ContentOffset(RenderContext context, Size available)
+    public override Box? ContentBox(RenderContext context, Size available)
     {
         SpacePlan plan = Measure(context, available);
-        return plan.IsWrap ? (0, 0) : ((available.Width - plan.Width) * Alignment, 0);
+        return plan.IsWrap ? null : new Box((available.Width - plan.Width) * Alignment, 0, plan.Width, plan.Height);
     }
 
     private static (int End, float Height) Fit(List<Line> lines, float available)

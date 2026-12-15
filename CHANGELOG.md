@@ -37,7 +37,7 @@ Typography:
 - Justified text, paragraph spacing and first-line indentation.
 - Span styles: underline, strikethrough, background colour, letter spacing, superscript and subscript. `TextStyle` has value equality.
 - Line breaks after hyphens, at soft hyphens (hyphen shown only where the line breaks) and at zero-width spaces; no-break spaces never break; a hyphen-minus never breaks before a digit (UAX #14 LB25).
-- Hyperlinks: `TextDescriptor.Hyperlink` and `IContainer.Hyperlink` write `/Link` annotations with `/URI` actions, page by page. A container link has its content's measured size and is placed where the content is drawn, following rotated, scaled and flipped content.
+- Hyperlinks: `TextDescriptor.Hyperlink` and `IContainer.Hyperlink` write `/Link` annotations with `/URI` actions, page by page. A container link has its content's measured size and is placed where the content is drawn, following translated, rotated, scaled and flipped content whether the transform is inside or outside the link.
 - `CurrentPageNumber().Format(...)` and `TotalPages().Format(...)`.
 
 Images and colours:

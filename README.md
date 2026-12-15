@@ -144,7 +144,7 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 | Existing PDFs | `PdfMerger.Merge`, `PdfMerger.IsReadable` |
 | Compatibility | `Settings` (accepted and ignored), `LicenseType`, `DocumentSettings.Default` |
 
-Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow rotated, scaled and flipped content.
+Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow translated, rotated, scaled and flipped content, whether `Hyperlink` is set inside or outside the transform.
 
 ## Known limits
 

@@ -9,6 +9,21 @@ internal readonly record struct Size(float Width, float Height)
     public static Size Max { get; } = new(14_400, 14_400);
 }
 
+/// <summary>An axis-aligned rectangle in layout coordinates (origin top-left, y down).</summary>
+internal readonly record struct Box(float X, float Y, float Width, float Height)
+{
+    public Box Translated(float x, float y) => this with { X = X + x, Y = Y + y };
+
+    /// <summary>The axis-aligned box around this one mapped by <paramref name="matrix"/>.</summary>
+    public Box Mapped(Affine matrix)
+    {
+        (double X, double Y)[] corners = [matrix.Apply(X, Y), matrix.Apply(X + Width, Y), matrix.Apply(X, Y + Height), matrix.Apply(X + Width, Y + Height)];
+        double left = corners.Min(p => p.X);
+        double top = corners.Min(p => p.Y);
+        return new Box((float)left, (float)top, (float)(corners.Max(p => p.X) - left), (float)(corners.Max(p => p.Y) - top));
+    }
+}
+
 internal enum SpacePlanType
 {
     Wrap,
@@ -56,18 +71,24 @@ internal abstract class Element
 
     public abstract void Draw(RenderContext context, Size available);
 
-    /// <summary>
-    /// Where <see cref="Draw"/> puts the measured box of this element, relative to the space offered: not the
-    /// origin when the element positions its content inside that space (alignment of a box or of text lines).
-    /// </summary>
-    public virtual (float X, float Y) ContentOffset(RenderContext context, Size available) => (0, 0);
-
     public virtual void ApplyTextStyle(TextStyle style)
     {
         foreach (Element child in Children)
         {
             child.ApplyTextStyle(style);
         }
+    }
+
+    /// <summary>
+    /// Where <see cref="Draw"/> puts the content of this element, relative to the space offered: its measured box,
+    /// moved where the element places it in that space (alignment of a box or of text lines) and carried through
+    /// the transforms below it (translated, scaled, flipped, turned, or the axis-aligned box around content
+    /// rotated by an angle). Null when the element does not fit. A container link covers this box.
+    /// </summary>
+    public virtual Box? ContentBox(RenderContext context, Size available)
+    {
+        SpacePlan plan = Measure(context, available);
+        return plan.IsWrap ? null : new Box(0, 0, plan.Width, plan.Height);
     }
 }
 
@@ -93,7 +114,32 @@ internal class ContainerElement : Element, IContainer
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, available);
 
-    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, available);
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, available);
+
+    /// <summary>
+    /// The box of this element when it draws its child at its own origin in <paramref name="childAvailable"/>: the
+    /// child's box, grown by what this element adds to the child's measured size (padding, a minimum size, an extension).
+    /// </summary>
+    protected Box? ChildBox(RenderContext context, Size available, Size childAvailable)
+    {
+        SpacePlan own = Measure(context, available);
+        if (own.IsWrap)
+        {
+            return null;
+        }
+
+        SpacePlan inner = Child.Measure(context, childAvailable);
+        if (inner.IsWrap || Child.ContentBox(context, childAvailable) is not Box box)
+        {
+            return new Box(0, 0, own.Width, own.Height);
+        }
+
+        return box with
+        {
+            Width = Math.Max(0, box.Width + own.Width - inner.Width),
+            Height = Math.Max(0, box.Height + own.Height - inner.Height),
+        };
+    }
 }
 
 internal sealed class PaddingElement : ContainerElement
@@ -126,7 +172,7 @@ internal sealed class PaddingElement : ContainerElement
     }
 
     /// <summary>The measured box includes the padding, so it moves exactly as the content does.</summary>
-    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, Inner(available));
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, Inner(available));
 
     private Size Inner(Size available) => new(Math.Max(0, available.Width - Left - Right), Math.Max(0, available.Height - Top - Bottom));
 }
@@ -189,17 +235,16 @@ internal sealed class AlignmentElement : ContainerElement
         context.Canvas.Translate(-x, -y);
     }
 
-    public override (float X, float Y) ContentOffset(RenderContext context, Size available)
+    public override Box? ContentBox(RenderContext context, Size available)
     {
         SpacePlan plan = Child.Measure(context, available);
         if (plan.IsWrap)
         {
-            return (0, 0);
+            return null;
         }
 
         (float x, float y, Size size) = Place(available, plan);
-        (float childX, float childY) = Child.ContentOffset(context, size);
-        return (x + childX, y + childY);
+        return Child.ContentBox(context, size)?.Translated(x, y);
     }
 
     private (float X, float Y, Size Size) Place(Size available, SpacePlan plan)
@@ -242,7 +287,7 @@ internal sealed class ConstrainedElement : ContainerElement
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, Inner(available));
 
-    public override (float X, float Y) ContentOffset(RenderContext context, Size available) => Child.ContentOffset(context, Inner(available));
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, Inner(available));
 
     private Size Inner(Size available) =>
         new(Math.Min(available.Width, MaxWidth ?? float.MaxValue), Math.Min(available.Height, MaxHeight ?? float.MaxValue));
@@ -262,16 +307,14 @@ internal sealed class HyperlinkElement : ContainerElement
 
     public override void Draw(RenderContext context, Size available)
     {
-        // The link covers what the content occupies on this page, not all the space offered to it.
-        SpacePlan plan = Child.Measure(context, available);
-        if (plan.IsWrap)
+        // The link covers what the content occupies on this page, not all the space offered to it, where the
+        // content is drawn: aligned text or boxes, and translated, scaled, flipped or rotated content.
+        if (Child.ContentBox(context, available) is not Box box)
         {
             return;
         }
 
-        // Where the content places itself (aligned text, an alignment container), the link follows it.
-        (float x, float y) = Child.ContentOffset(context, available);
-        context.Canvas.AddLink(x, y, plan.Width, plan.Height, Url);
+        context.Canvas.AddLink(box.X, box.Y, box.Width, box.Height, Url);
         Child.Draw(context, available);
     }
 }
