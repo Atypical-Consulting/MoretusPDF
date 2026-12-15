@@ -311,6 +311,12 @@ internal sealed class TableGrid
 
             int columnSpan = Math.Clamp(cell.ColumnSpan, 1, columns);
             int rowSpan = Math.Max(1, cell.RowSpan);
+            if (cell.Column > 0 && cell.Column - 1 + Math.Max(1, cell.ColumnSpan) > columns)
+            {
+                // No row can hold it: moving down would retry the same column forever.
+                throw new DocumentComposeException($"The table cell at column {cell.Column} spans {cell.ColumnSpan} column(s) but the table has {columns}.");
+            }
+
             (int row, int column) = cell.Row > 0 ? (cell.Row - 1, 0) : (cursorRow, cursorColumn);
             while (true)
             {
