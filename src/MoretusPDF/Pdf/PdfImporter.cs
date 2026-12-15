@@ -159,7 +159,7 @@ internal sealed class PdfImporter : IDisposable
     public IReadOnlyList<OutlineItem> ImportOutline()
     {
         List<OutlineItem> items = [];
-        if (Resolve(Catalog.GetValueOrDefault("Outlines")) is not DictionaryToken root)
+        if (TryResolve(Catalog.GetValueOrDefault("Outlines")) is not DictionaryToken root)
         {
             return items;
         }
@@ -167,7 +167,7 @@ internal sealed class PdfImporter : IDisposable
         List<(int Id, DictionaryToken Item)> top = [];
         HashSet<IndirectReference> seen = [];
         IToken? next = root.Data.GetValueOrDefault("First");
-        while (next is IndirectReferenceToken reference && seen.Add(reference.Data) && seen.Count <= 100_000 && Resolve(next) is DictionaryToken item)
+        while (next is IndirectReferenceToken reference && seen.Add(reference.Data) && seen.Count <= 100_000 && TryResolve(next) is DictionaryToken item)
         {
             if (!map.ContainsKey(reference.Data))
             {
@@ -191,12 +191,55 @@ internal sealed class PdfImporter : IDisposable
                 }
             }
 
-            int open = Resolve(item.Data.GetValueOrDefault("Count")) is NumericToken { Int: > 0 } count ? count.Int : 0;
+            int open = TryResolve(item.Data.GetValueOrDefault("Count")) is NumericToken { Int: > 0 } count ? count.Int : 0;
             items.Add(new OutlineItem(id, entries.ToString(), 1 + open));
         }
 
         Flush();
         return items;
+    }
+
+    /// <summary>
+    /// Copies the optional content groups of the document and the parts of its default
+    /// configuration that say what is visible: which groups are off (honouring /BaseState),
+    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages"/>.
+    /// </summary>
+    public OptionalContent ImportOptionalContent()
+    {
+        OptionalContent content = new();
+        if (TryResolve(Catalog.GetValueOrDefault("OCProperties")) is not DictionaryToken properties
+            || TryResolve(properties.Data.GetValueOrDefault("OCGs")) is not ArrayToken groups)
+        {
+            return content;
+        }
+
+        DictionaryToken? defaults = TryResolve(properties.Data.GetValueOrDefault("D")) as DictionaryToken;
+        bool baseOff = defaults is not null && TryResolve(defaults.Data.GetValueOrDefault("BaseState")) is NameToken { Data: "OFF" };
+        HashSet<IndirectReference> on = References(defaults, "ON");
+        HashSet<IndirectReference> off = References(defaults, "OFF");
+        foreach (IToken group in groups.Data)
+        {
+            if (group is IndirectReferenceToken reference)
+            {
+                string written = Written(group);
+                content.Groups.Add(written);
+                if (baseOff ? !on.Contains(reference.Data) : off.Contains(reference.Data))
+                {
+                    content.Off.Add(written);
+                }
+            }
+        }
+
+        foreach ((string key, List<string> target) in new[] { ("Order", content.Order), ("AS", content.AutoStates), ("RBGroups", content.RadioGroups), ("Locked", content.Locked) })
+        {
+            if (defaults is not null && TryResolve(defaults.Data.GetValueOrDefault(key)) is ArrayToken items)
+            {
+                target.AddRange(items.Data.Select(Written));
+            }
+        }
+
+        Flush();
+        return content;
     }
 
     /// <summary>
@@ -207,13 +250,13 @@ internal sealed class PdfImporter : IDisposable
     public string ImportNamedDestinations()
     {
         StringBuilder entries = new();
-        if (Catalog.GetValueOrDefault("Dests") is IToken dests && Resolve(dests) is DictionaryToken)
+        if (Catalog.GetValueOrDefault("Dests") is IToken dests && TryResolve(dests) is DictionaryToken)
         {
             entries.Append(" /Dests ");
             Write(dests, entries);
         }
 
-        if (Resolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && names.Data.GetValueOrDefault("Dests") is IToken tree && Resolve(tree) is DictionaryToken)
+        if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && names.Data.GetValueOrDefault("Dests") is IToken tree && TryResolve(tree) is DictionaryToken)
         {
             entries.Append(" /Names << /Dests ");
             Write(tree, entries);
@@ -230,6 +273,18 @@ internal sealed class PdfImporter : IDisposable
         IToken? filter = Resolve(stream.StreamDictionary.Data.GetValueOrDefault("Filter"));
         filter = filter is ArrayToken { Length: > 0 } filters ? Resolve(filters.Data[0]) : filter;
         return filter is NameToken { Data: "FlateDecode" or "Fl" };
+    }
+
+    private HashSet<IndirectReference> References(DictionaryToken? dictionary, string key) =>
+        dictionary is not null && TryResolve(dictionary.Data.GetValueOrDefault(key)) is ArrayToken array
+            ? [.. array.Data.OfType<IndirectReferenceToken>().Select(r => r.Data)]
+            : [];
+
+    private string Written(IToken token)
+    {
+        StringBuilder text = new();
+        Write(token, text);
+        return text.ToString();
     }
 
     private IReadOnlyDictionary<string, IToken> Catalog => document.Structure.Catalog.CatalogDictionary.Data;

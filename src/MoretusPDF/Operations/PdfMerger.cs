@@ -44,12 +44,14 @@ public static class PdfMerger
         List<SkippedDocument> skipped = [];
         List<OutlineItem> outline = [];
         string destinations = string.Empty;
+        OptionalContent layers = new();
 
         int? info = Import(basePdf, "base document", importer =>
         {
             pages.AddRange(importer.ImportPages(pagesId));
             outline.AddRange(importer.ImportOutline());
             destinations = importer.ImportNamedDestinations();
+            layers.Append(importer.ImportOptionalContent());
             return importer.ImportInfo();
         });
 
@@ -59,13 +61,18 @@ public static class PdfMerger
             int firstPage = pages.Count;
             if (group.Separator is byte[] separator)
             {
-                pages.AddRange(Import(separator, $"separator of group {groupIndex}", importer => importer.ImportPages(pagesId)));
+                pages.AddRange(Import(separator, $"separator of group {groupIndex}", importer =>
+                {
+                    IReadOnlyList<int> imported = importer.ImportPages(pagesId);
+                    layers.Append(importer.ImportOptionalContent());
+                    return imported;
+                }));
             }
 
             for (int position = 0; position < group.Documents.Count; position++)
             {
                 int mark = writer.Count;
-                if (TryImport(group.Documents[position], writer, pagesId, out IReadOnlyList<int> imported, out string reason))
+                if (TryImport(group.Documents[position], writer, pagesId, layers, out IReadOnlyList<int> imported, out string reason))
                 {
                     pages.AddRange(imported);
                 }
@@ -85,7 +92,7 @@ public static class PdfMerger
         }
 
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations}{layers.CatalogEntry()} >>");
         return new MergeResult(writer.Finish(catalog, info), skipped);
 
         T Import<T>(byte[] pdf, string role, Func<PdfImporter, T> action)
@@ -128,12 +135,12 @@ public static class PdfMerger
     /// <summary>True when <see cref="Merge"/> would include this PDF; otherwise gives the reason.</summary>
     public static bool IsReadable(byte[] pdf, out string? reason)
     {
-        bool readable = TryImport(pdf, new PdfWriter(), 0, out _, out string why);
+        bool readable = TryImport(pdf, new PdfWriter(), 0, null, out _, out string why);
         reason = readable ? null : why;
         return readable;
     }
 
-    private static bool TryImport(byte[]? pdf, PdfWriter writer, int pagesId, out IReadOnlyList<int> pages, out string reason)
+    private static bool TryImport(byte[]? pdf, PdfWriter writer, int pagesId, OptionalContent? layers, out IReadOnlyList<int> pages, out string reason)
     {
         pages = [];
         reason = string.Empty;
@@ -147,6 +154,8 @@ public static class PdfMerger
         {
             using PdfImporter importer = new(pdf, writer);
             pages = importer.ImportPages(pagesId);
+            OptionalContent found = importer.ImportOptionalContent();
+            layers?.Append(found);
             return true;
         }
         catch (Exception exception) when (IsReadFailure(exception))
