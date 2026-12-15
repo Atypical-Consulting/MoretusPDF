@@ -33,11 +33,16 @@ internal sealed class PdfImporter : IDisposable
 
     public void Dispose() => document.Dispose();
 
-    /// <summary>Size of a page in points (crop box, falling back to media box).</summary>
+    /// <summary>
+    /// Displayed size of a page in points: the crop box (clipped to the media box), turned by the
+    /// page's /Rotate, as a viewer shows it.
+    /// </summary>
     public (float Width, float Height) PageSize(int pageNumber)
     {
-        double[] box = Box(Page(pageNumber).Attributes);
-        return ((float)(box[2] - box[0]), (float)(box[3] - box[1]));
+        Dictionary<string, IToken> attributes = Page(pageNumber).Attributes;
+        double[] box = Box(attributes);
+        (double width, double height) = (box[2] - box[0], box[3] - box[1]);
+        return Rotation(attributes) % 180 == 0 ? ((float)width, (float)height) : ((float)height, (float)width);
     }
 
     /// <summary>
@@ -78,19 +83,32 @@ internal sealed class PdfImporter : IDisposable
         return [.. pages.Select(p => map[p.Reference])];
     }
 
-    /// <summary>Copies one page as a Form XObject, so it can be drawn (vectorially) under other content.</summary>
+    /// <summary>
+    /// Copies one page as a Form XObject, so it can be drawn (vectorially) under other content. The
+    /// form is clipped to the visible box and its /Matrix applies the page's /Rotate, so in form
+    /// space the page appears upright from (0, 0) to <see cref="PageSize"/>, as a viewer shows it.
+    /// </summary>
     public int ImportAsForm(int pageNumber)
     {
         Dictionary<string, IToken> attributes = Page(pageNumber).Attributes;
         double[] box = Box(attributes);
-        StringBuilder dictionary = new($" /Type /XObject /Subtype /Form /BBox [{string.Join(' ', box.Select(Num))}] /Matrix [1 0 0 1 {Num(-box[0])} {Num(-box[1])}]");
+        (double left, double bottom, double right, double top) = (box[0], box[1], box[2], box[3]);
+
+        // Maps the visible box onto [0 0 w h] after turning it clockwise (as /Rotate is displayed).
+        double[] matrix = Rotation(attributes) switch
+        {
+            90 => [0, -1, 1, 0, -bottom, right],
+            180 => [-1, 0, 0, -1, right, top],
+            270 => [0, 1, -1, 0, top, -left],
+            _ => [1, 0, 0, 1, -left, -bottom],
+        };
+        StringBuilder dictionary = new($" /Type /XObject /Subtype /Form /BBox [{string.Join(' ', box.Select(Num))}] /Matrix [{string.Join(' ', matrix.Select(Num))}]");
         if (attributes.TryGetValue("Resources", out IToken? resources))
         {
             dictionary.Append(" /Resources ");
             Write(resources, dictionary);
         }
 
-        // ponytail: page /Rotate is ignored; templates are expected upright (A4 portrait forms).
         int id = writer.AddStream(dictionary.ToString(), Content(attributes));
         Flush();
         return id;
@@ -182,16 +200,44 @@ internal sealed class PdfImporter : IDisposable
         return output.ToArray();
     }
 
+    /// <summary>Visible box [llx lly urx ury]: the crop box clipped to the media box, as viewers show it.</summary>
     private double[] Box(Dictionary<string, IToken> attributes)
     {
-        IToken? box = Resolve(attributes.GetValueOrDefault("CropBox")) ?? Resolve(attributes.GetValueOrDefault("MediaBox"));
-        if (box is ArrayToken { Length: 4 } array && array.Data.Select(Resolve).All(t => t is NumericToken))
+        double[] media = Rectangle(attributes.GetValueOrDefault("MediaBox")) ?? [0, 0, 612, 792];
+        if (Rectangle(attributes.GetValueOrDefault("CropBox")) is not double[] crop)
         {
-            double[] values = [.. array.Data.Select(t => ((NumericToken)Resolve(t)!).Double)];
-            return [Math.Min(values[0], values[2]), Math.Min(values[1], values[3]), Math.Max(values[0], values[2]), Math.Max(values[1], values[3])];
+            return media;
         }
 
-        return [0, 0, 595.28, 841.89];
+        double[] visible = [Math.Max(crop[0], media[0]), Math.Max(crop[1], media[1]), Math.Min(crop[2], media[2]), Math.Min(crop[3], media[3])];
+        return visible[2] > visible[0] && visible[3] > visible[1] ? visible : media;
+    }
+
+    /// <summary>A normalized rectangle (lower-left first), or null when the entry is missing, malformed or empty.</summary>
+    private double[]? Rectangle(IToken? token)
+    {
+        if (Resolve(token) is ArrayToken { Length: 4 } array && array.Data.Select(Resolve).All(t => t is NumericToken))
+        {
+            double[] values = [.. array.Data.Select(t => ((NumericToken)Resolve(t)!).Double)];
+            double[] box = [Math.Min(values[0], values[2]), Math.Min(values[1], values[3]), Math.Max(values[0], values[2]), Math.Max(values[1], values[3])];
+            return box[2] > box[0] && box[3] > box[1] ? box : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The page's /Rotate (inherited too) as 0, 90, 180 or 270 degrees clockwise. Like pdf.js, a
+    /// value that is not a multiple of 90 is ignored.
+    /// </summary>
+    private int Rotation(Dictionary<string, IToken> attributes)
+    {
+        if (Resolve(attributes.GetValueOrDefault("Rotate")) is not NumericToken number || number.Double % 90 != 0 || Math.Abs(number.Double) > 1_000_000)
+        {
+            return 0;
+        }
+
+        return (((int)number.Double % 360) + 360) % 360;
     }
 
     private IToken? Resolve(IToken? token) =>
