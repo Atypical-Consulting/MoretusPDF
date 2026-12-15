@@ -230,7 +230,7 @@ internal sealed class TableGrid
             float cellTop = plan.RowTop(top);
             Size size = new(CellWidth(cell, widths), cellBottoms[i] - cellTop);
             bool full = cell.Cell.Measure(context, size).IsFull;
-            float x = widths.Take(cell.Column).Sum();
+            float x = Sum(widths.AsSpan(0, cell.Column));
             context.Canvas.Translate(x, y + cellTop);
             cell.Cell.Draw(context, size);
             context.Canvas.Translate(-x, -(y + cellTop));
@@ -255,7 +255,20 @@ internal sealed class TableGrid
         return plan.Height;
     }
 
-    private static float CellWidth(PlacedCell cell, float[] widths) => widths.Skip(cell.Column).Take(cell.ColumnSpan).Sum();
+    private static float CellWidth(PlacedCell cell, float[] widths) =>
+        Sum(widths.AsSpan(Math.Min(cell.Column, widths.Length), Math.Clamp(widths.Length - cell.Column, 0, cell.ColumnSpan)));
+
+    /// <summary>Sum in order with a double accumulator, exactly as <see cref="Enumerable.Sum(IEnumerable{float})"/>, without an iterator.</summary>
+    private static float Sum(ReadOnlySpan<float> values)
+    {
+        double sum = 0;
+        foreach (float value in values)
+        {
+            sum += value;
+        }
+
+        return (float)sum;
+    }
 
     /// <summary>The lowest drawn cell of every column is stretched to the bottom of the section.</summary>
     private void ExtendLastCells(GridPlan plan, float[] cellBottoms, int columns, float height)

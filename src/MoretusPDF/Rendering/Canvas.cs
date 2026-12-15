@@ -182,7 +182,7 @@ internal sealed class Canvas
             content.Append('<');
             foreach (ShapedGlyph glyph in glyphs)
             {
-                content.Append(usage.Encode(glyph));
+                usage.Encode(glyph, content);
             }
 
             content.Append("> Tj ").Append(end);
@@ -198,7 +198,7 @@ internal sealed class Canvas
                 content.Append(CultureInfo.InvariantCulture, $"> {Num(-glyphs[i].Kern * toThousandths)} <");
             }
 
-            content.Append(usage.Encode(glyphs[i]));
+            usage.Encode(glyphs[i], content);
         }
 
         content.Append(">] TJ ").Append(end);

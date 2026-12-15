@@ -128,8 +128,8 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
 
     public string Name { get; } = name;
 
-    /// <summary>Encodes one glyph as a 2-byte code and records it for embedding and ToUnicode.</summary>
-    public string Encode(ShapedGlyph glyph)
+    /// <summary>Writes one glyph as a 2-byte hexadecimal code to <paramref name="output"/> and records it for embedding and ToUnicode.</summary>
+    public void Encode(ShapedGlyph glyph, StringBuilder output)
     {
         ushort code = glyph.Id;
         if (glyph.Id != 0 && !glyphs.TryAdd(glyph.Id, glyph.CodePoint) && glyphs[glyph.Id] != glyph.CodePoint)
@@ -137,7 +137,7 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
             code = Alias(glyph);
         }
 
-        return code.ToString("X4", CultureInfo.InvariantCulture);
+        output.Append(CultureInfo.InvariantCulture, $"{code:X4}");
     }
 
     private ushort Alias(ShapedGlyph glyph)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using MoretusPDF.Fonts;
 
@@ -13,6 +14,9 @@ public static class FontManager
 {
     private static readonly Lock Gate = new();
     private static ImmutableArray<(string Family, OpenTypeFont Font)> fonts = [];
+
+    // Font sets already resolved against the current registry; replaced (not cleared) when a font is registered.
+    private static ConcurrentDictionary<(string Families, int Weight, bool Italic), FontSet> resolved = new();
 
     /// <summary>
     /// Registers every face of a font file (.ttf, .otf) or font collection (.ttc, .otc) under the
@@ -39,7 +43,22 @@ public static class FontManager
     /// </summary>
     internal static FontSet Resolve(IReadOnlyList<string>? families, int weight, bool italic)
     {
-        ImmutableArray<(string Family, OpenTypeFont Font)> snapshot = fonts;
+        // Every text span resolves its style: a table of thousands of cells asks for the same few sets.
+        // Read before the registry: Register publishes the new registry before a new cache (release/acquire).
+        ConcurrentDictionary<(string Families, int Weight, bool Italic), FontSet> cache = Volatile.Read(ref resolved);
+        (string, int, bool) key = (families is null ? string.Empty : string.Join('\n', families), weight, italic);
+        if (cache.TryGetValue(key, out FontSet? set))
+        {
+            return set;
+        }
+
+        set = Resolve(fonts, families, weight, italic);
+        _ = cache.TryAdd(key, set);
+        return set;
+    }
+
+    private static FontSet Resolve(ImmutableArray<(string Family, OpenTypeFont Font)> snapshot, IReadOnlyList<string>? families, int weight, bool italic)
+    {
         if (snapshot.IsEmpty)
         {
             throw new InvalidOperationException("No font is registered. Call FontManager.RegisterFont(stream) with a TrueType or OpenType font before generating a document.");
@@ -135,6 +154,8 @@ public static class FontManager
                     fonts = fonts.Add((name, face));
                 }
             }
+
+            Volatile.Write(ref resolved, new());
         }
     }
 }

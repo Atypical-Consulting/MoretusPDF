@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using MoretusPDF.Drawing;
 using MoretusPDF.Drawing.Exceptions;
@@ -73,15 +74,34 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
         };
     }
 
+    // Shaped once per style: every space and soft hyphen of the text reuses them (pieces are immutable).
+    private Piece[]? space;
+    private Piece? hyphen;
+
+    /// <summary>A space shaped in this style.</summary>
+    public Piece[] Space => space ??= Shape(" ");
+
+    /// <summary>A hyphen-minus shaped in this style, shown where a line breaks at a soft hyphen.</summary>
+    public Piece Hyphen => hyphen ??= Shape("-")[0];
+
     /// <summary>
     /// Splits <paramref name="text"/> into pieces of the font that renders each character (fallback
     /// chain), kerning consecutive glyphs of the same piece. Widths are final: drawing reuses them.
     /// </summary>
-    public List<Piece> Shape(string text)
+    public Piece[] Shape(ReadOnlySpan<char> text)
     {
-        List<Piece> pieces = [];
-        List<ShapedGlyph> glyphs = [];
-        ResolvedFont? current = null;
+        if (text.IsEmpty)
+        {
+            return [];
+        }
+
+        // Glyphs and the index where each font run starts, without intermediate collections.
+        const int Stack = 128;
+        Span<ShapedGlyph> glyphs = text.Length <= Stack ? stackalloc ShapedGlyph[text.Length] : new ShapedGlyph[text.Length];
+        Span<int> starts = text.Length <= Stack ? stackalloc int[text.Length + 1] : new int[text.Length + 1];
+        int count = 0;
+        int runs = 0;
+        ResolvedFont current = default;
         foreach (Rune rune in text.EnumerateRunes())
         {
             ResolvedFont font = Fonts.For(rune.Value);
@@ -92,21 +112,23 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
                     $"No registered font has a glyph for U+{rune.Value:X4} '{rune}'. Register a font that has it (FontManager.RegisterFont) or set Settings.CheckIfAllTextGlyphsAreAvailable to false to print an empty box."));
             }
 
-            if (current is { } previous && previous != font)
+            if (runs == 0 || current != font)
             {
-                pieces.Add(Piece(previous, glyphs));
-                glyphs = [];
+                starts[runs++] = count;
+                current = font;
             }
 
-            current = font;
             ushort id = font.Font.GetGlyph(rune.Value);
-            int kern = glyphs.Count > 0 ? font.Font.GetKerning(glyphs[^1].Id, id) : 0;
-            glyphs.Add(new ShapedGlyph(id, rune.Value, kern));
+            int kern = count > starts[runs - 1] ? font.Font.GetKerning(glyphs[count - 1].Id, id) : 0;
+            glyphs[count++] = new ShapedGlyph(id, rune.Value, kern);
         }
 
-        if (current is { } last)
+        starts[runs] = count;
+        Piece[] pieces = new Piece[runs];
+        for (int i = 0; i < runs; i++)
         {
-            pieces.Add(Piece(last, glyphs));
+            ReadOnlySpan<ShapedGlyph> run = glyphs[starts[i]..starts[i + 1]];
+            pieces[i] = Piece(Fonts.For(run[0].CodePoint), run);
         }
 
         return pieces;
@@ -116,7 +138,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
         Rune.IsControl(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Format;
 
     /// <summary>A piece made of glyphs already shaped; its width includes their kerning and letter spacing.</summary>
-    public Piece Piece(ResolvedFont font, IReadOnlyList<ShapedGlyph> glyphs)
+    public Piece Piece(ResolvedFont font, ReadOnlySpan<ShapedGlyph> glyphs)
     {
         int units = 0;
         foreach (ShapedGlyph glyph in glyphs)
@@ -124,7 +146,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
             units += font.Font.GetAdvance(glyph.Id) + glyph.Kern;
         }
 
-        return new Piece(this, font, [.. glyphs], (units * Size / font.Font.UnitsPerEm) + (glyphs.Count * LetterSpacing));
+        return new Piece(this, font, glyphs.ToArray(), (units * Size / font.Font.UnitsPerEm) + (glyphs.Length * LetterSpacing));
     }
 }
 
@@ -202,7 +224,12 @@ internal sealed class TextElement : Element
         }
 
         // A glyph wider than the box would be drawn outside it: it does not fit (as in QuestPDF).
-        float width = lines.Take(end).Max(l => l.Width);
+        float width = 0;
+        for (int i = 0; i < end; i++)
+        {
+            width = Math.Max(width, lines[i].Width);
+        }
+
         if (width > available.Width + Epsilon)
         {
             return SpacePlan.Wrap;
@@ -274,9 +301,12 @@ internal sealed class TextElement : Element
             return hit.Lines;
         }
 
-        List<(string Text, ResolvedStyle Style)> spans = [.. Spans.Select(span => (
-            span.Dynamic?.Invoke(context) ?? span.Text,
-            span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.")))];
+        List<(string Text, ResolvedStyle Style)> spans = new(Spans.Count);
+        foreach (TextSpan span in Spans)
+        {
+            spans.Add((span.Dynamic?.Invoke(context) ?? span.Text, span.Resolved ?? throw new InvalidOperationException("Text styles were not resolved before layout.")));
+        }
+
         Tokenizer tokenizer = new(spans, resume.At, width);
         (List<Line> lines, bool complete) = Break(tokenizer, width, height);
         cache = (width, page, total, resume, height, complete, lines);
@@ -505,11 +535,28 @@ internal sealed class TextElement : Element
         }
 
         float extra = Justify && !paragraphEnd && gaps > 0 ? Math.Max(0, (available - natural) / gaps) : 0;
+
+        // Glyphs left to place on the line: a new run reserves room for all of them, so its list never grows.
+        int left = hyphen?.Glyphs.Length ?? 0;
+        for (int j = first; j < end; j++)
+        {
+            left += fragments[j].GlyphCount;
+            if (j < end - 1)
+            {
+                foreach (Piece glue in fragments[j].Glue)
+                {
+                    left += glue.Glyphs.Length;
+                }
+            }
+        }
+
         List<Run> runs = [];
         float x = 0;
         bool split = false;
         void Add(Piece piece)
         {
+            int count = left;
+            left -= piece.Glyphs.Length;
             if (!split && runs.Count > 0 && ReferenceEquals(runs[^1].Style, piece.Style) && runs[^1].Font == piece.Font)
             {
                 // The piece carries its kerning against the run's last glyph, so concatenating keeps the measured width.
@@ -520,7 +567,9 @@ internal sealed class TextElement : Element
             {
                 // Text shows kerning only between glyphs: kerning carried by the first glyph of a run moves the run.
                 float lead = piece.Glyphs.Length > 0 ? Points(piece, piece.Glyphs[0].Kern) : 0;
-                runs.Add(new Run(piece.Style, piece.Font, x + lead) { Width = piece.Width - lead, Glyphs = [.. piece.Glyphs] });
+                List<ShapedGlyph> glyphs = new(Math.Max(count, piece.Glyphs.Length));
+                glyphs.AddRange(piece.Glyphs);
+                runs.Add(new Run(piece.Style, piece.Font, x + lead) { Width = piece.Width - lead, Glyphs = glyphs });
             }
 
             split = false;
@@ -606,7 +655,7 @@ internal sealed class TextElement : Element
         /// <summary>Where the fragment starts in the text (its first glyph, or the line feed of an empty line).</summary>
         public SourcePosition Start { get; } = start;
 
-        public List<Piece> Pieces { get; } = [];
+        public List<Piece> Pieces { get; } = new(1);
 
         /// <summary>Where each glyph of <see cref="Pieces"/> starts in the text, in order.</summary>
         public List<SourcePosition> GlyphStarts { get; } = [];
@@ -615,7 +664,7 @@ internal sealed class TextElement : Element
 
         public float Width { get; private set; }
 
-        public List<Piece> Glue { get; } = [];
+        public List<Piece> Glue { get; } = new(1);
 
         public float GlueWidth { get; set; }
 
@@ -631,7 +680,7 @@ internal sealed class TextElement : Element
         /// </summary>
         public bool BreakBefore { get; set; }
 
-        public void Append(Piece piece, IEnumerable<SourcePosition> starts)
+        public void Append(Piece piece, ReadOnlySpan<SourcePosition> starts)
         {
             Pieces.Add(piece);
             GlyphStarts.AddRange(starts);
@@ -641,7 +690,7 @@ internal sealed class TextElement : Element
 
         public void Append(Piece piece, SourcePosition start) => Append(piece, [start]);
 
-        public void AppendGlue(IEnumerable<Piece> pieces)
+        public void AppendGlue(Piece[] pieces)
         {
             // A line that ends here breaks at the space (UAX #14 LB7: no break before a space), not at a soft
             // hyphen just before it, so no hyphen is shown.
@@ -668,7 +717,8 @@ internal sealed class TextElement : Element
         /// <summary>Characters shaped at a time once a word is known to be wider than any line.</summary>
         private const int Chunk = 64;
 
-        private readonly StringBuilder pending = new();
+        // The characters of the word being read, not shaped yet, and where each starts in the text.
+        private readonly List<char> pending = [];
         private readonly List<SourcePosition> pendingStarts = [];
         private Fragment? word;
         private ResolvedStyle style = null!;
@@ -760,14 +810,14 @@ internal sealed class TextElement : Element
                     break;
                 case '­':
                     // Invisible and never extracted; a break opportunity that shows a hyphen when taken.
-                    CloseWord(style.Shape("-")[0]);
+                    CloseWord(style.Hyphen);
                     break;
                 case '​':
                     CloseWord(null);
                     break;
                 case '-' or '‐':
                     // A break opportunity after a hyphen inside a word, decided by the character that follows.
-                    if (pending.Length > 0 || word is not null || cutting)
+                    if (pending.Count > 0 || word is not null || cutting)
                     {
                         hyphenEnd = c;
                     }
@@ -783,7 +833,7 @@ internal sealed class TextElement : Element
                         CloseWord(null);
                         if (lineOpen)
                         {
-                            Fragments[^1].AppendGlue(style.Shape(" "));
+                            Fragments[^1].AppendGlue(style.Space);
                         }
                     }
                     else
@@ -797,22 +847,28 @@ internal sealed class TextElement : Element
 
         private void Append(char c, SourcePosition at)
         {
-            pending.Append(c);
+            pending.Add(c);
             pendingStarts.Add(at);
             if (char.IsHighSurrogate(c))
             {
                 return;
             }
 
-            if (cutting && pending.Length >= Chunk)
+            if (cutting && pending.Count >= Chunk)
             {
                 ShapePending();
             }
-            else if (!cutting && pending.Length >= check)
+            else if (!cutting && pending.Count >= check)
             {
                 // Measured at doubling lengths, so a long word is shaped a bounded number of times.
                 check *= 2;
-                if ((word?.Width ?? 0) + style.Shape(pending.ToString()).Sum(p => p.Width) > width + Epsilon)
+                float measured = word?.Width ?? 0;
+                foreach (Piece piece in style.Shape(CollectionsMarshal.AsSpan(pending)))
+                {
+                    measured += piece.Width;
+                }
+
+                if (measured > width + Epsilon)
                 {
                     cutting = true;
                     ShapePending();
@@ -822,37 +878,46 @@ internal sealed class TextElement : Element
 
         private void ShapePending()
         {
-            if (pending.Length == 0)
+            if (pending.Count == 0)
             {
                 return;
             }
 
-            List<Piece> pieces = style.Shape(pending.ToString());
-            List<SourcePosition> starts = [];
-            for (int i = 0; i < pending.Length; i += char.IsSurrogatePair(pending[i], i + 1 < pending.Length ? pending[i + 1] : '\0') ? 2 : 1)
+            ReadOnlySpan<char> chars = CollectionsMarshal.AsSpan(pending);
+            Piece[] pieces = style.Shape(chars);
+
+            // One start per glyph: the low half of a surrogate pair has none.
+            List<SourcePosition> starts = pendingStarts;
+            if (chars.ContainsAnyInRange('\uD800', '\uDFFF'))
             {
-                starts.Add(pendingStarts[i]);
+                starts = [];
+                for (int i = 0; i < chars.Length; i += char.IsSurrogatePair(chars[i], i + 1 < chars.Length ? chars[i + 1] : '\0') ? 2 : 1)
+                {
+                    starts.Add(pendingStarts[i]);
+                }
+            }
+
+            if (cutting)
+            {
+                Cut(pieces, starts);
+            }
+            else
+            {
+                word ??= new Fragment(style, starts[0]);
+                int glyph = 0;
+                foreach (Piece piece in pieces)
+                {
+                    word.Append(piece, CollectionsMarshal.AsSpan(starts).Slice(glyph, piece.Glyphs.Length));
+                    glyph += piece.Glyphs.Length;
+                }
             }
 
             pending.Clear();
             pendingStarts.Clear();
-            if (cutting)
-            {
-                Cut(pieces, starts);
-                return;
-            }
-
-            word ??= new Fragment(style, starts[0]);
-            int glyph = 0;
-            foreach (Piece piece in pieces)
-            {
-                word.Append(piece, starts.GetRange(glyph, piece.Glyphs.Length));
-                glyph += piece.Glyphs.Length;
-            }
         }
 
         /// <summary>Adds the glyphs of a word wider than any line as one fragment each, after the part of the word read before.</summary>
-        private void Cut(List<Piece> pieces, List<SourcePosition> starts)
+        private void Cut(Piece[] pieces, List<SourcePosition> starts)
         {
             if (word is not null)
             {
