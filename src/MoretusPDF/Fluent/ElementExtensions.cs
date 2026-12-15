@@ -154,12 +154,12 @@ public static partial class ElementExtensions
     public static IContainer ScaleToFit(this IContainer element) => element.Set(new ScaleToFitElement());
 
     /// <summary>A horizontal line of the given thickness, as wide as the container.</summary>
-    public static LineDescriptor LineHorizontal(this IContainer element, float size, Unit unit = Unit.Point) =>
-        new(element.Set(new LineElement(horizontal: true, size.ToPoints(unit))));
+    public static LineDescriptor LineHorizontal(this IContainer element, float thickness, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: true, thickness.ToPoints(unit))));
 
     /// <summary>A vertical line of the given thickness, as tall as the container.</summary>
-    public static LineDescriptor LineVertical(this IContainer element, float size, Unit unit = Unit.Point) =>
-        new(element.Set(new LineElement(horizontal: false, size.ToPoints(unit))));
+    public static LineDescriptor LineVertical(this IContainer element, float thickness, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: false, thickness.ToPoints(unit))));
 
     /// <summary>
     /// A PNG or JPEG image, detected from its content. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.
@@ -174,17 +174,17 @@ public static partial class ElementExtensions
     /// The document is composed once per layout pass: a seekable stream is rewound to where it started
     /// after reading, and a non-seekable stream is read once per document, its image reused by later passes.
     /// </summary>
-    public static ImageDescriptor Image(this IContainer element, Stream imageStream)
+    public static ImageDescriptor Image(this IContainer element, Stream fileStream)
     {
-        ArgumentNullException.ThrowIfNull(imageStream);
-        if (!imageStream.CanSeek)
+        ArgumentNullException.ThrowIfNull(fileStream);
+        if (!fileStream.CanSeek)
         {
-            return element.Image(ComposeScope.ReadOnce(imageStream));
+            return element.Image(ComposeScope.ReadOnce(fileStream));
         }
 
-        long start = imageStream.Position;
-        Infrastructure.Image image = Infrastructure.Image.FromStream(imageStream);
-        imageStream.Position = start;
+        long start = fileStream.Position;
+        Infrastructure.Image image = Infrastructure.Image.FromStream(fileStream);
+        fileStream.Position = start;
         return element.Image(image);
     }
 

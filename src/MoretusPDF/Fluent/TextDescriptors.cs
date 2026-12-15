@@ -199,8 +199,8 @@ public static class TextSpanDescriptorExtensions
         where T : TextSpanDescriptor => descriptor.Change(s => s.FontFamily(values));
 
     /// <summary>Text colour.</summary>
-    public static T FontColor<T>(this T descriptor, string value)
-        where T : TextSpanDescriptor => descriptor.Change(s => s.FontColor(value));
+    public static T FontColor<T>(this T descriptor, string color)
+        where T : TextSpanDescriptor => descriptor.Change(s => s.FontColor(color));
 
     /// <summary>Font weight; the closest registered face is chosen with the CSS font matching rules.</summary>
     public static T Weight<T>(this T descriptor, FontWeight weight)
@@ -251,8 +251,8 @@ public static class TextSpanDescriptorExtensions
         where T : TextSpanDescriptor => descriptor.Change(s => s.Italic(value));
 
     /// <summary>Line height as a multiple of the font size.</summary>
-    public static T LineHeight<T>(this T descriptor, float? value)
-        where T : TextSpanDescriptor => descriptor.Change(s => s.LineHeight(value));
+    public static T LineHeight<T>(this T descriptor, float? factor)
+        where T : TextSpanDescriptor => descriptor.Change(s => s.LineHeight(factor));
 
     /// <summary>Underlines the span, with the thickness and position of the font, in the text colour.</summary>
     public static T Underline<T>(this T descriptor, bool value = true)
@@ -319,10 +319,10 @@ public static class TextStyleExtensions
     }
 
     /// <summary>Text colour.</summary>
-    public static TextStyle FontColor(this TextStyle style, string value)
+    public static TextStyle FontColor(this TextStyle style, string color)
     {
-        _ = Rendering.PdfColor.Parse(value);
-        return Checked(style) with { Color = value };
+        _ = Rendering.PdfColor.Parse(color);
+        return Checked(style) with { Color = color };
     }
 
     /// <summary>Font weight; the closest registered face is chosen with the CSS font matching rules.</summary>
@@ -370,7 +370,7 @@ public static class TextStyleExtensions
     public static TextStyle Italic(this TextStyle style, bool value = true) => Checked(style) with { IsItalic = value };
 
     /// <summary>Line height as a multiple of the font size; null restores the font's natural line height.</summary>
-    public static TextStyle LineHeight(this TextStyle style, float? value) => Checked(style) with { LineHeightFactor = value };
+    public static TextStyle LineHeight(this TextStyle style, float? factor) => Checked(style) with { LineHeightFactor = factor };
 
     /// <summary>Underlines the text, with the thickness and position of the font, in the text colour.</summary>
     public static TextStyle Underline(this TextStyle style, bool value = true) => Checked(style) with { HasUnderline = value };

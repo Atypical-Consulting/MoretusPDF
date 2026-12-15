@@ -127,10 +127,10 @@ public sealed class TableColumnsDefinitionDescriptor
     internal TableColumnsDefinitionDescriptor(TableElement table) => this.table = table;
 
     /// <summary>A column taking a share of the width left by constant columns.</summary>
-    public void RelativeColumn(float size = 1) => table.Columns.Add((true, size));
+    public void RelativeColumn(float width = 1) => table.Columns.Add((true, width));
 
     /// <summary>A column of fixed width.</summary>
-    public void ConstantColumn(float size, Unit unit = Unit.Point) => table.Columns.Add((false, size.ToPoints(unit)));
+    public void ConstantColumn(float width, Unit unit = Unit.Point) => table.Columns.Add((false, width.ToPoints(unit)));
 }
 
 /// <summary>Adds header or footer cells.</summary>
