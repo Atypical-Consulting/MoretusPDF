@@ -63,7 +63,19 @@ public sealed class LayoutFuzzTests
         Assert.Equal(first.Describe(), second.Describe());
 
         HashSet<string> kinds = [.. Enumerable.Range(1, 200).SelectMany(seed => new FuzzDocument(seed).Kinds)];
-        string[] expected = ["Column", "Row", "Table", "TableHeader", "ColumnSpan", "Text", "Spans", "PageNumber", "TotalPages", "Padding", "Border", "Background", "Align", "Height", "MaxHeight", "MinHeight", "Width", "Image", "LineHorizontal", "LineVertical", "Layers", "ScaleToFit", "Header", "Footer"];
+        string[] expected =
+        [
+            "Column", "Row", "Table", "TableHeader", "ColumnSpan", "Text", "Spans", "PageNumber", "TotalPages", "Padding", "Border", "Background", "Align", "Height", "MaxHeight", "MinHeight", "Width", "Image", "LineHorizontal", "LineVertical", "Layers", "ScaleToFit", "Header", "Footer",
+
+            // Layout track
+            "PageBreak", "AutoItem", "RowSpan", "TableFooter", "Rotate", "Flip", "Scale", "ShowEntire", "EnsureSpace", "ShowIf", "Extend", "AspectRatio",
+
+            // Typography track
+            "Justify", "ParagraphSpacing", "Indentation", "Underline", "Strikethrough", "SpanBackground", "LetterSpacing", "Superscript", "Subscript", "HyperlinkSpan", "Hyperlink", "PageNumberFormat", "BreakCharacters", "LongWord",
+
+            // Images track
+            "Jpeg", "SharedImage", "TranslucentText", "TranslucentFill",
+        ];
         Assert.Empty(expected.Except(kinds));
     }
 
@@ -263,8 +275,13 @@ internal sealed class FuzzDocument
 {
     private static readonly string[] Palette = [Colors.Black, Colors.Grey.Darken2, Colors.Blue.Darken2, Colors.Red.Medium, Colors.Green.Darken2, "#7B1FA2"];
     private static readonly string[] Filler = ["de", "la", "vol", "passager", "siège", "départ", "été", "œuvre", "naïve", "über", "and", "the"];
+
+    // Break opportunities of the typography track: soft hyphen, hyphens, zero-width space, no-break spaces, LB25.
+    private static readonly string[] Breaking = ["porte\u00ADmanteau", "rendez-vous", "zéro\u200Blargeur", "2020-2021", "(-12345)", "non\u00A0sécable", "trait\u2010d'union"];
     private static readonly byte[] Logo = Assets.Read("Images/logo-rgba.png");
     private static readonly byte[] Palette2 = Assets.Read("Images/palette-2bit.png");
+    private static readonly byte[] Jpeg = Assets.Read("Images/jpeg-rgb-progressive.jpg");
+    private static readonly Image Shared = MoretusPDF.Infrastructure.Image.FromBinaryData(Assets.Read("Images/png-rgba-16-adam7.png"));
 
     private readonly Random random;
     private readonly List<string> tokens = [];
@@ -355,7 +372,7 @@ internal sealed class FuzzDocument
     private Action<IContainer> Decorated(int depth)
     {
         Action<IContainer> child = Node(depth + 1);
-        int which = Int(0, 14);
+        int which = Int(0, 27);
         float a = Range(0, 20);
         float b = Range(10, 260);
         string colour = Pick(Palette);
@@ -375,7 +392,20 @@ internal sealed class FuzzDocument
             10 => Kind("Width", c => c.Width(b)),
             11 => Kind("ScaleToFit", c => c.Height(b).ScaleToFit()),
             12 => Kind("Border", c => c.BorderBottom(a / 10).BorderLeft(a / 10)),
-            _ => Kind("Padding", c => c.PaddingVertical(a).DefaultTextStyle(x => x.FontColor(colour))),
+            13 => Kind("Padding", c => c.PaddingVertical(a).DefaultTextStyle(x => x.FontColor(colour))),
+            14 => Kind("Rotate", c => c.RotateRight()),
+            15 => Kind("Rotate", c => c.RotateLeft()),
+            16 => Kind("Flip", c => c.FlipHorizontal()),
+            17 => Kind("Flip", c => c.FlipVertical()),
+            18 => Kind("Scale", c => c.Scale(0.6f + (a / 25))),
+            19 => Kind("ShowEntire", c => c.ShowEntire()),
+            20 => Kind("EnsureSpace", c => c.EnsureSpace(b)),
+            21 => Kind("ShowIf", c => c.ShowIf(true)),
+            22 => Kind("Extend", c => c.ExtendHorizontal()),
+            23 => Kind("AspectRatio", c => c.AspectRatio(0.5f + (a / 10))),
+            24 => Kind("Hyperlink", c => c.Hyperlink($"https://example.org/fuzz/{nodes}")),
+            25 => Kind("TranslucentFill", c => c.Background("#40" + colour.TrimStart('#'))),
+            _ => Kind("TranslucentFill", c => c.Border(a / 8).BorderColor("#80" + colour.TrimStart('#'))),
         };
         return container => child(modifier(container));
     }
@@ -390,10 +420,34 @@ internal sealed class FuzzDocument
     {
         List<string> own = [];
         string colour = string.Create(CultureInfo.InvariantCulture, $"#{textTokens.Count % 256:X2}{textTokens.Count / 256:X2}40");
+        if (Chance(0.15))
+        {
+            // Partial alpha: the RGB still identifies the element (ExtGState opacity around the text).
+            kinds.Add("TranslucentText");
+            colour = "#B3" + colour.TrimStart('#');
+        }
+
         textTokens.Add(own);
         float? size = Chance(0.5) ? Range(5, 20) : null;
         float? lineHeight = Chance(0.3) ? Range(0.8f, 2f) : null;
-        int align = Int(0, 3);
+        int align = Int(0, 4);
+        float paragraphSpacing = Chance(0.2) ? Range(0, 12) : 0;
+        float indentation = Chance(0.2) ? Range(0, 30) : 0;
+        if (align == 3)
+        {
+            kinds.Add("Justify");
+        }
+
+        if (paragraphSpacing > 0)
+        {
+            kinds.Add("ParagraphSpacing");
+        }
+
+        if (indentation > 0)
+        {
+            kinds.Add("Indentation");
+        }
+
         if (Chance(0.5))
         {
             kinds.Add("Text");
@@ -408,8 +462,10 @@ internal sealed class FuzzDocument
                 {
                     0 => text.AlignLeft(),
                     1 => text.AlignCenter(),
-                    _ => text.AlignRight(),
+                    2 => text.AlignRight(),
+                    _ => text.Justify(),
                 };
+                text.ParagraphSpacing(paragraphSpacing).ParagraphFirstLineIndentation(indentation);
             };
         }
 
@@ -418,8 +474,10 @@ internal sealed class FuzzDocument
         for (int i = Int(1, 6); i > 0; i--)
         {
             string words = Words(own);
-            int style = Int(0, 8);
+            int style = Int(0, 17);
             float spanSize = Range(6, 18);
+            float spacing = Range(-0.05f, 0.25f);
+            string url = $"https://example.org/span/{tokens.Count}?q=é";
             Note($"span {style} '{words}'");
             spans.Add(style switch
             {
@@ -441,6 +499,19 @@ internal sealed class FuzzDocument
                     t.TotalPages();
                     t.Span(" " + words);
                 }),
+                6 => Kind("Underline", t => t.Span(words + " ").Underline()),
+                7 => Kind("Strikethrough", t => t.Span(words + " ").Strikethrough()),
+                8 => Kind("SpanBackground", t => t.Span(words + " ").BackgroundColor(Colors.Yellow.Lighten3)),
+                9 => Kind("LetterSpacing", t => t.Span(words + " ").LetterSpacing(spacing)),
+                10 => Kind("Superscript", t => t.Span(words).Superscript()),
+                11 => Kind("Subscript", t => t.Span(words + " ").Subscript()),
+                12 => Kind("HyperlinkSpan", t => t.Hyperlink(words + " ", url).Underline()),
+                13 => Kind("PageNumberFormat", t =>
+                {
+                    t.Span(words + " ");
+                    t.CurrentPageNumber().Format(n => n is int value && value % 2 == 0 ? $"p.{value}" : null);
+                    t.Span(" ");
+                }),
                 _ => t => t.Span(words + " "),
             });
         }
@@ -455,6 +526,13 @@ internal sealed class FuzzDocument
             {
                 text.AlignRight();
             }
+            else if (align == 3)
+            {
+                text.Justify();
+            }
+
+            text.ParagraphSpacing(paragraphSpacing);
+            text.ParagraphFirstLineIndentation(indentation);
 
             text.DefaultTextStyle(x => (size is float value ? x.FontSize(value) : x).LineHeight(lineHeight).FontColor(colour));
 
@@ -471,14 +549,17 @@ internal sealed class FuzzDocument
     private Action<IContainer> Image()
     {
         kinds.Add("Image");
-        byte[] image = Chance(0.5) ? Logo : Palette2;
+        int source = Int(0, 4);
+        kinds.Add(source switch { 2 => "Jpeg", 3 => "SharedImage", _ => "Image" });
+        byte[] image = source switch { 0 => Logo, 2 => Jpeg, _ => Palette2 };
         int fit = Int(0, 4);
         float box = Range(10, 120);
         Note($"image {fit} {box}");
         return container =>
         {
             // FitWidth fills the width, so its box limits the width; the other modes fill a height.
-            ImageDescriptor descriptor = (fit == 0 ? container.Width(box * 2) : container.Height(box)).Image(image);
+            IContainer sized = fit == 0 ? container.Width(box * 2) : container.Height(box);
+            ImageDescriptor descriptor = source == 3 ? sized.Image(Shared) : sized.Image(image);
             _ = fit switch
             {
                 0 => descriptor.FitWidth(),
@@ -507,6 +588,12 @@ internal sealed class FuzzDocument
         kinds.Add("Column");
         float spacing = Chance(0.5) ? Range(0, 15) : 0;
         List<Action<IContainer>> items = [.. Enumerable.Range(0, Int(1, 7)).Select(_ => Node(depth + 1))];
+        if (items.Count > 1 && Chance(0.15))
+        {
+            kinds.Add("PageBreak");
+            items.Insert(Int(1, items.Count), container => container.PageBreak());
+        }
+
         Note($"column {items.Count} {spacing}");
         return container => container.Column(column =>
         {
@@ -519,14 +606,25 @@ internal sealed class FuzzDocument
     {
         kinds.Add("Row");
         float spacing = Chance(0.5) ? Range(0, 12) : 0;
-        List<(bool Relative, float Size, Action<IContainer> Content)> items = [.. Enumerable.Range(0, Int(1, 5)).Select(_ => Chance(0.7) ? (true, Range(0.5f, 3), Node(depth + 1)) : (false, Range(20, 160), Node(depth + 1)))];
+        // Size 0 marks an AutoItem (as wide as its content).
+        List<(bool Relative, float Size, Action<IContainer> Content)> items = [.. Enumerable.Range(0, Int(1, 5)).Select(_ => Int(0, 10) switch
+        {
+            < 6 => (true, Range(0.5f, 3), Node(depth + 1)),
+            < 8 => (false, Range(20, 160), Node(depth + 1)),
+            _ => (false, 0f, Node(depth + 1)),
+        })];
+        if (items.Exists(i => !i.Relative && i.Size == 0))
+        {
+            kinds.Add("AutoItem");
+        }
+
         Note($"row [{string.Join(", ", items.Select(i => i.Relative ? $"{i.Size}*" : $"{i.Size}pt"))}] spacing {spacing}");
         return container => container.Row(row =>
         {
             row.Spacing(spacing);
             foreach ((bool relative, float size, Action<IContainer> content) in items)
             {
-                content(relative ? row.RelativeItem(size) : row.ConstantItem(size));
+                content(relative ? row.RelativeItem(size) : size == 0 ? row.AutoItem() : row.ConstantItem(size));
             }
         });
     }
@@ -541,16 +639,28 @@ internal sealed class FuzzDocument
             kinds.Add("TableHeader");
         }
 
-        List<(uint Span, Action<IContainer> Content)> cells = [];
+        List<string> footer = Chance(0.25) ? [.. columns.Select(_ => Pick(Filler))] : [];
+        if (footer.Count > 0)
+        {
+            kinds.Add("TableFooter");
+        }
+
+        List<(uint Span, uint Rows, Action<IContainer> Content)> cells = [];
         for (int i = Int(1, 16); i > 0; i--)
         {
             uint span = Chance(0.2) ? (uint)Int(2, 4) : 1;
+            uint rows = Chance(0.15) ? (uint)Int(2, 4) : 1;
             if (span > 1)
             {
                 kinds.Add("ColumnSpan");
             }
 
-            cells.Add((span, Node(depth + 1)));
+            if (rows > 1)
+            {
+                kinds.Add("RowSpan");
+            }
+
+            cells.Add((span, rows, Node(depth + 1)));
         }
 
         Note($"table columns [{string.Join(", ", columns.Select(c => c.Relative ? $"{c.Size}*" : $"{c.Size}pt"))}] header {header.Count} cells [{string.Join(", ", cells.Select(c => c.Span))}]");
@@ -575,9 +685,14 @@ internal sealed class FuzzDocument
                 table.Header(cell => header.ForEach(title => cell.Cell().Background(Colors.Grey.Lighten3).Padding(2).Text(title)));
             }
 
-            foreach ((uint span, Action<IContainer> content) in cells)
+            if (footer.Count > 0)
             {
-                content(table.Cell().ColumnSpan(span).BorderBottom(0.5f).Padding(1));
+                table.Footer(cell => footer.ForEach(title => cell.Cell().BorderTop(0.5f).Padding(2).Text(title)));
+            }
+
+            foreach ((uint span, uint rows, Action<IContainer> content) in cells)
+            {
+                content(table.Cell().ColumnSpan(span).RowSpan(rows).BorderBottom(0.5f).Padding(1));
             }
         });
     }
@@ -611,7 +726,21 @@ internal sealed class FuzzDocument
         List<string> words = [];
         for (int i = Int(1, 12); i > 0; i--)
         {
-            if (Chance(0.6))
+            if (Chance(0.08))
+            {
+                kinds.Add("BreakCharacters");
+                words.Add(Pick(Breaking));
+            }
+            else if (Chance(0.02))
+            {
+                // A word wider than most lines, around a token: cut between glyphs as it is read.
+                kinds.Add("LongWord");
+                string token = "K" + string.Concat(tokens.Count.ToString("D4", CultureInfo.InvariantCulture).Select(d => (char)('A' + (d - '0')))) + "X";
+                tokens.Add(token);
+                own.Add(token);
+                words.Add(new string('m', Int(60, 400)) + token + new string('w', Int(0, 200)));
+            }
+            else if (Chance(0.6))
             {
                 string token = "K" + string.Concat(tokens.Count.ToString("D4", CultureInfo.InvariantCulture).Select(d => (char)('A' + (d - '0')))) + "X";
                 tokens.Add(token);
