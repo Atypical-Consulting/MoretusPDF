@@ -31,7 +31,14 @@ internal sealed class EnsureSpaceElement : ContainerElement
     public override SpacePlan Measure(RenderContext context, Size available)
     {
         SpacePlan plan = Child.Measure(context, available);
-        return plan.Type == SpacePlanType.PartialRender && available.Height < MinHeight ? SpacePlan.Wrap : plan;
+        if (plan.Type != SpacePlanType.PartialRender)
+        {
+            return plan;
+        }
+
+        // Once accepted, a split claims at least MinHeight: the parent then draws it in a box where this
+        // test passes again, instead of a box shrunk to the split content (empty for a page break).
+        return available.Height < MinHeight ? SpacePlan.Wrap : plan with { Height = Math.Max(plan.Height, MinHeight) };
     }
 }
 

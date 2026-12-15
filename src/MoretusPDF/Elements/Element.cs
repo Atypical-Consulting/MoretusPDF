@@ -203,8 +203,9 @@ internal sealed class ConstrainedElement : ContainerElement
             ? plan
             : plan with
             {
-                Width = Math.Min(Math.Max(plan.Width, MinWidth ?? 0), inner.Width),
-                Height = Math.Min(Math.Max(plan.Height, MinHeight ?? 0), inner.Height),
+                // The minimum wins over a smaller maximum: measuring again at the reported size must give the same answer.
+                Width = Math.Max(Math.Min(plan.Width, inner.Width), MinWidth ?? 0),
+                Height = Math.Max(Math.Min(plan.Height, inner.Height), MinHeight ?? 0),
             };
     }
 
