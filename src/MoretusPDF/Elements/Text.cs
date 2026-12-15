@@ -222,16 +222,19 @@ internal sealed class TextElement : Element
         {
             ResolvedStyle style = run.Style;
             canvas.DrawText(run.Font, style.Size, style.Color, x + run.X, y + line.Baseline + style.Shift, run.Glyphs, style.LetterSpacing);
-            float scale = style.Size / run.Font.Font.UnitsPerEm;
+
+            // Decorations follow the primary font, so one span stays straight under fallback characters.
+            ResolvedFont primary = style.Fonts.Primary;
+            float scale = style.Size / primary.Font.UnitsPerEm;
             float baseline = y + line.Baseline + style.Shift;
             if (style.Underline)
             {
-                canvas.FillRectangle(x + run.X, baseline - (run.Font.Font.UnderlinePosition * scale), run.Width, run.Font.Font.UnderlineThickness * scale, style.Color);
+                canvas.FillRectangle(x + run.X, baseline - (primary.Font.UnderlinePosition * scale), run.Width, primary.Font.UnderlineThickness * scale, style.Color);
             }
 
             if (style.Strikethrough)
             {
-                canvas.FillRectangle(x + run.X, baseline - (run.Font.Font.StrikeoutPosition * scale), run.Width, run.Font.Font.StrikeoutSize * scale, style.Color);
+                canvas.FillRectangle(x + run.X, baseline - (primary.Font.StrikeoutPosition * scale), run.Width, primary.Font.StrikeoutSize * scale, style.Color);
             }
         }
 
@@ -312,7 +315,7 @@ internal sealed class TextElement : Element
             while (end < fragments.Count)
             {
                 Fragment fragment = fragments[end];
-                float candidate = end == first ? fragment.Width : through[^1] + fragments[end - 1].GlueWidth + fragment.Width;
+                float candidate = end == first ? fragment.Width : through[^1] + fragments[end - 1].GlueWidth + Join(fragments[end - 1], fragment) + fragment.Width;
                 if (end > first && candidate > available + Epsilon)
                 {
                     break;
@@ -333,10 +336,17 @@ internal sealed class TextElement : Element
             }
 
             // A soft hyphen is drawn where the line breaks: back off to an earlier break when it does not fit.
-            while (end - first > 1 && end < fragments.Count && !fragments[end - 1].HardBreak
-                && fragments[end - 1].Hyphen is Piece hyphen && through[end - 1 - first] + hyphen.Width > available + Epsilon)
+            while (end - first > 1 && end < fragments.Count && through[end - 1 - first] + HyphenWidth(fragments[end - 1]) > available + Epsilon)
             {
                 end--;
+            }
+
+            // A word alone on its line that fits only without its hyphen is cut between glyphs, like a word too long.
+            if (end - first == 1 && end < fragments.Count && through[0] + HyphenWidth(fragments[first]) > available + Epsilon
+                && fragments[first].Pieces.Sum(p => p.Glyphs.Length) > 1)
+            {
+                SplitIntoGlyphs(fragments, first);
+                continue;
             }
 
             float spacing = paragraphStart && lines.Count > 0 ? ParagraphSpacing : 0;
@@ -356,7 +366,7 @@ internal sealed class TextElement : Element
         {
             foreach (ShapedGlyph glyph in piece.Glyphs)
             {
-                // Glyphs cut apart lose their kerning.
+                // Kerning between the parts comes back through Join where they share a line.
                 Fragment part = new(piece.Style);
                 part.Append(piece.Style.Piece(piece.Font, [glyph with { Kern = 0 }]));
                 parts.Add(part);
@@ -372,18 +382,55 @@ internal sealed class TextElement : Element
         fragments.InsertRange(index, parts);
     }
 
+    /// <summary>Kerning, in font units, between two pieces that touch; 0 across styles or fonts.</summary>
+    private static int Kerning(Piece before, Piece after) =>
+        ReferenceEquals(before.Style, after.Style) && before.Font == after.Font && before.Glyphs.Length > 0 && after.Glyphs.Length > 0
+            ? before.Font.Font.GetKerning(before.Glyphs[^1].Id, after.Glyphs[0].Id)
+            : 0;
+
+    private static float Points(Piece after, int kern) => kern * after.Style.Size / after.Font.Font.UnitsPerEm;
+
+    /// <summary>
+    /// Kerning, in points, where <paramref name="next"/> follows <paramref name="fragment"/> on the same
+    /// line with no space between them (after a hyphen, a soft hyphen, a zero-width space or a cut).
+    /// </summary>
+    private static float Join(Fragment fragment, Fragment next) =>
+        fragment.Glue.Count == 0 && !fragment.HardBreak && fragment.Pieces.Count > 0 && next.Pieces.Count > 0
+            ? Points(next.Pieces[0], Kerning(fragment.Pieces[^1], next.Pieces[0]))
+            : 0;
+
+    /// <summary>Width a line ending after <paramref name="fragment"/> gains from its soft hyphen, kerning included.</summary>
+    private static float HyphenWidth(Fragment fragment) =>
+        fragment.HardBreak || fragment.Hyphen is not Piece hyphen
+            ? 0
+            : hyphen.Width + (fragment.Pieces.Count > 0 ? Points(hyphen, Kerning(fragment.Pieces[^1], hyphen)) : 0);
+
+    /// <summary><paramref name="after"/> with the kerning against <paramref name="before"/> applied to its first glyph.</summary>
+    private static Piece Kerned(Piece? before, Piece after)
+    {
+        int kern = before is null ? 0 : Kerning(before, after);
+        if (kern == 0)
+        {
+            return after;
+        }
+
+        ShapedGlyph[] glyphs = [.. after.Glyphs];
+        glyphs[0] = glyphs[0] with { Kern = kern };
+        return after with { Glyphs = glyphs, Width = after.Width + Points(after, kern) };
+    }
+
     private Line BuildLine(List<Fragment> fragments, int first, int end, float available, float indent, float spacing)
     {
         bool paragraphEnd = end == fragments.Count || fragments[end - 1].HardBreak;
         Piece? hyphen = paragraphEnd ? null : fragments[end - 1].Hyphen;
-        float natural = hyphen?.Width ?? 0;
+        float natural = paragraphEnd ? 0 : HyphenWidth(fragments[end - 1]);
         int gaps = 0;
         for (int j = first; j < end; j++)
         {
             natural += fragments[j].Width;
             if (j < end - 1)
             {
-                natural += fragments[j].GlueWidth;
+                natural += fragments[j].GlueWidth + Join(fragments[j], fragments[j + 1]);
                 gaps += fragments[j].GlueWidth > 0 ? 1 : 0;
             }
         }
@@ -396,7 +443,7 @@ internal sealed class TextElement : Element
         {
             if (!split && runs.Count > 0 && ReferenceEquals(runs[^1].Style, piece.Style) && runs[^1].Font == piece.Font)
             {
-                // A piece starts with no kerning, so concatenating keeps the measured width.
+                // The piece carries its kerning against the run's last glyph, so concatenating keeps the measured width.
                 runs[^1].Glyphs.AddRange(piece.Glyphs);
                 runs[^1].Width += piece.Width;
             }
@@ -411,14 +458,23 @@ internal sealed class TextElement : Element
 
         for (int j = first; j < end; j++)
         {
-            fragments[j].Pieces.ForEach(Add);
+            for (int k = 0; k < fragments[j].Pieces.Count; k++)
+            {
+                // A fragment that touches the previous one is kerned against it (break opportunity not taken).
+                Piece piece = fragments[j].Pieces[k];
+                bool touches = k == 0 && j > first && fragments[j - 1].Glue.Count == 0 && fragments[j - 1].Pieces.Count > 0;
+                Add(touches ? Kerned(fragments[j - 1].Pieces[^1], piece) : piece);
+            }
+
             if (j < end - 1)
             {
                 fragments[j].Glue.ForEach(Add);
                 if (extra > 0 && fragments[j].GlueWidth > 0)
                 {
-                    // Justification widens the gap without touching glyph advances: the next word starts a new run.
+                    // Justification widens the gap without touching glyph advances: the next word starts a new run,
+                    // and the run of the gap grows so its underline and background stay continuous.
                     x += extra;
+                    runs[^1].Width += extra;
                     split = true;
                 }
             }
@@ -426,7 +482,7 @@ internal sealed class TextElement : Element
 
         if (hyphen is not null)
         {
-            Add(hyphen);
+            Add(Kerned(fragments[end - 1].Pieces.LastOrDefault(), hyphen));
         }
 
         IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fragments[first].Style];
