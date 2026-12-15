@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Core:
 - PDF writer that is fully managed and deterministic: no clock, no random identifier, and a content-addressed trailer `/ID`.
-- QuestPDF-style fluent layout API: `Document`, `IDocument`, `Page`, `Column`, `Row`, `Table` with a repeated header and `ColumnSpan`, `Text` with styled spans, `CurrentPageNumber` and `TotalPages` (two layout passes), `Image`, `LineHorizontal`/`LineVertical`, `Layers`, `ScaleToFit`, padding, border, background, alignment and size constraints.
+- QuestPDF-style fluent layout API: `Document`, `IDocument`, `Page`, `Column`, `Row`, `Table` with a repeated header and `ColumnSpan`, `Text` with styled spans, `CurrentPageNumber` and `TotalPages` (a second layout pass only when the document prints `TotalPages`), `Image`, `LineHorizontal`/`LineVertical`, `Layers`, `ScaleToFit`, padding, border, background, alignment and size constraints.
 - `PdfPage`: draws a page of an existing PDF as a vector Form XObject, for example under every page to fill in an official form.
 - `PdfMerger.Merge` and `PdfMerger.IsReadable`: append groups of external PDFs, each group introduced by a separator. Unreadable files are skipped and reported, and the metadata of the base document is kept.
 - CI on Linux and Windows, plus a test run inside a read-only Linux container. A NuGet package is published when a tag is pushed.
@@ -68,6 +68,7 @@ Verification:
 - The image format is detected from the content in every `Image` overload. Unsupported formats throw a `NotSupportedException` that names the format.
 - `IDocument.Compose` runs once per generation, as in QuestPDF: the element tree is reset between the layout passes instead of being composed again for each pass. A forward-only row source (a `DbDataReader`, a CSV reader) or a counter kept in the document now renders all its rows, numbered from 1; before, Compose ran two to four times, so such documents silently lost or renumbered content.
 - `Image(Stream)` rewinds a seekable stream after reading, and reads a non-seekable stream once.
+- A document lays out once when nothing in it prints `TotalPages`; before, every document was laid out twice. With the text engine's lower allocations (shaping on stack buffers, shared space and hyphen glyphs, cached font sets, faster number formatting), the 300-page text report of the performance review went from 745 ms / 882 MB to 315 ms / 183 MB (main: 286 ms / 234 MB). The output bytes are unchanged.
 - A glyph wider than its box makes the text return to the next page (and fails with `DocumentLayoutException` if it never fits), as in QuestPDF, instead of overflowing.
 
 ### Fixed
