@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
@@ -455,6 +456,11 @@ internal sealed class PdfImporter : IDisposable
 
                     data = inflated;
                 }
+                else if (inflated is not null && !stream.StreamDictionary.Data.ContainsKey("DecodeParms"))
+                {
+                    // Already decoded: no need to decode it again with PdfPig.
+                    data = inflated;
+                }
                 else
                 {
                     data = stream.Decode(DefaultFilterProvider.Instance).Span;
@@ -558,54 +564,88 @@ internal sealed class PdfImporter : IDisposable
 
     /// <summary>
     /// Copying a FlateDecode stream verbatim must not write corrupt zlib data. An intact stream is
-    /// copied byte for byte; one that inflates but ends early or carries a wrong Adler-32 trailer is
-    /// re-compressed as readers decode it. A page content stream damaged partway was already judged
-    /// by <see cref="Content"/>: it is re-compressed as decoded by <see cref="DecodedDamaged"/>. Any other stream that does not inflate makes the document unreadable (the
-    /// merger skips and reports it).
+    /// copied byte for byte, without re-compression; when its /Length also counts the end-of-line
+    /// before <c>endstream</c> (common in Distiller files), that end-of-line is left out so the
+    /// copied data ends with its Adler-32 trailer. A stream that inflates but ends early or carries
+    /// a wrong Adler-32 trailer is re-compressed as readers decode it. A page content stream damaged
+    /// partway is re-compressed as far as it decodes (<see cref="PdfRepair.Inflate"/>, the decoder
+    /// <see cref="Content"/> judged it with), so a merged page shows what the same page drawn with
+    /// <c>PdfPage</c> shows; when that part paints nothing it is copied empty. Any other stream that
+    /// does not inflate makes the document unreadable (the merger skips and reports it).
     /// </summary>
     private byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
     {
-        byte[] inflated;
+        // Inflate into a pooled buffer, checksumming on the fly: an intact stream needs no copy of
+        // its decoded data.
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        uint adler = 1;
         try
         {
-            using MemoryStream input = new(data.ToArray());
+            using MemoryStream input = new(data.ToArray(), writable: false);
             using ZLibStream zlib = new(input, CompressionMode.Decompress);
-            using MemoryStream output = new();
-            zlib.CopyTo(output);
-            inflated = output.ToArray();
+            int read;
+            while ((read = zlib.Read(buffer)) > 0)
+            {
+                adler = Adler32(adler, buffer.AsSpan(0, read));
+            }
         }
         catch (InvalidDataException exception)
         {
-            return contentStreams.Contains(reference)
-                ? PdfWriter.Deflate(DecodedDamaged(data))
-                : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
+            if (!contentStreams.Contains(reference))
+            {
+                throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
+            }
+
+            byte[] repaired = PdfRepair.Inflate(data, out _);
+            return PdfWriter.Deflate(PdfRepair.Paints(repaired) ? repaired : []);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
-        bool complete = data.Length >= 6 && Adler32(inflated) == BinaryPrimitives.ReadUInt32BigEndian(data[^4..]);
-        return complete ? data.ToArray() : PdfWriter.Deflate(inflated);
+        // The zlib data ends with the Adler-32 trailer, possibly followed by end-of-line bytes
+        // that /Length counts but that are not part of the data.
+        int end = data.Length;
+        while (true)
+        {
+            if (end >= 6 && BinaryPrimitives.ReadUInt32BigEndian(data[(end - 4)..end]) == adler)
+            {
+                return data[..end].ToArray();
+            }
+
+            if (end == 0 || data.Length - end >= 2 || !Blank.Contains(data[end - 1]))
+            {
+                break;
+            }
+
+            end--;
+        }
+
+        return PdfWriter.Deflate(PdfRepair.Inflate(data, out _));
     }
 
     /// <summary>
-    /// Damaged Flate data as PdfPig decodes it (the predictor, kept in the copied /DecodeParms, is
-    /// not applied), so the copy reads exactly as the source did. PdfPig passes data it cannot
-    /// decode at all through raw: that stream is copied empty. (The part a viewer decodes before
-    /// the damage can end inside an operator, which strict parsers reject.)
+    /// Continues an Adler-32 checksum (RFC 1950) over <paramref name="data"/>. The modulo is taken
+    /// once per 5552 bytes, the longest run whose sums cannot overflow 32 bits.
     /// </summary>
-    private static byte[] DecodedDamaged(ReadOnlySpan<byte> data)
+    private static uint Adler32(uint adler, ReadOnlySpan<byte> data)
     {
-        DictionaryToken flate = new(new Dictionary<NameToken, IToken> { [NameToken.Filter] = NameToken.FlateDecode });
-        byte[] decoded = new StreamToken(flate, data.ToArray()).Decode(DefaultFilterProvider.Instance).ToArray();
-        return decoded.AsSpan().SequenceEqual(data) ? [] : decoded;
-    }
-
-    private static uint Adler32(byte[] data)
-    {
-        uint a = 1;
-        uint b = 0;
-        foreach (byte value in data)
+        const uint Modulus = 65521;
+        uint a = adler & 0xFFFF;
+        uint b = adler >> 16;
+        while (!data.IsEmpty)
         {
-            a = (a + value) % 65521;
-            b = (b + a) % 65521;
+            int length = Math.Min(data.Length, 5552);
+            foreach (byte value in data[..length])
+            {
+                a += value;
+                b += a;
+            }
+
+            a %= Modulus;
+            b %= Modulus;
+            data = data[length..];
         }
 
         return (b << 16) | a;

@@ -77,7 +77,10 @@ public sealed class ReviewRegressionTests
     /// <summary>
     /// Main copied every stream of a merged file verbatim. The branch re-compresses an intact Flate
     /// stream whenever its last four bytes are not the Adler-32, which is the case of every stream
-    /// whose /Length counts the end-of-line before endstream (common in Distiller files).
+    /// whose /Length counts the end-of-line before endstream (common in Distiller files). The copy
+    /// may leave that end-of-line out of the data (it is not stream data, ISO 32000-1 7.3.8.1, and
+    /// the output must end its zlib data with the Adler-32): the zlib bytes themselves must be
+    /// unchanged, so both sides are compared without a trailing end-of-line.
     /// </summary>
     [Theory]
     [InlineData("nasa-tm-2002-211805-pdf13.pdf")]
@@ -88,13 +91,13 @@ public sealed class ReviewRegressionTests
         MergeResult result = PdfMerger.Merge(SampleDocuments.Simple("Base").GeneratePdf(), [new MergeGroup(null, [source])]);
         Assert.Empty(result.Skipped);
 
-        HashSet<string> copiedRaw = [.. FlateStreams(result.Pdf).Select(s => Hash(s.Raw))];
+        HashSet<string> copiedRaw = [.. FlateStreams(result.Pdf).Select(s => Hash(WithoutEol(s.Raw)))];
         HashSet<string> copiedDecoded = [.. FlateStreams(result.Pdf).Select(s => Hash(s.Decoded))];
         List<string> rewritten = [];
         foreach ((long number, byte[] raw, byte[] decoded) in FlateStreams(source))
         {
             // Copied (same decoded content in the output) but not with the same bytes.
-            if (decoded.Length > 0 && copiedDecoded.Contains(Hash(decoded)) && !copiedRaw.Contains(Hash(raw)))
+            if (decoded.Length > 0 && copiedDecoded.Contains(Hash(decoded)) && !copiedRaw.Contains(Hash(WithoutEol(raw))))
             {
                 rewritten.Add($"{number} 0 obj ({raw.Length} bytes, ends {Convert.ToHexString(raw[^5..])})");
             }
@@ -189,6 +192,8 @@ public sealed class ReviewRegressionTests
             return [];
         }
     }
+
+    private static byte[] WithoutEol(byte[] data) => data.AsSpan().TrimEnd("\r\n"u8).ToArray();
 
     private static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
 }

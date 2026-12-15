@@ -136,6 +136,13 @@ public sealed class ReviewPerformanceTests
                 continue;
             }
 
+            // The hint stream of a linearized file (/S, no /Type) belongs to the linearization, not
+            // to the document: a merge drops it, as main did.
+            if (stream.StreamDictionary.ContainsKey(NameToken.S) && !stream.StreamDictionary.ContainsKey(NameToken.Type))
+            {
+                continue;
+            }
+
             byte[] data = stream.Data.ToArray();
             byte[] inflated;
             try
