@@ -15,7 +15,10 @@ namespace MoretusPDF.Pdf;
 /// </summary>
 internal sealed class PdfImporter : IDisposable
 {
+    private const int MaxPageTreeNodes = 1_000_000;
+    private const int MaxPageTreeDepth = 256;
     private static readonly string[] Inherited = ["Resources", "MediaBox", "CropBox", "Rotate"];
+    private static readonly ParsingOptions Options = new() { UseLenientParsing = true, SkipMissingFonts = true };
 
     private readonly PdfDocument document;
     private readonly PdfWriter writer;
@@ -28,8 +31,22 @@ internal sealed class PdfImporter : IDisposable
         this.writer = writer;
     }
 
-    public static PdfDocument Open(byte[] pdf) =>
-        PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+    /// <summary>
+    /// Opens a PDF leniently, after the narrow repairs of <see cref="PdfRepair"/>: stream lengths
+    /// running past the end of the file, and (only when PdfPig finds no trailer) a missing trailer.
+    /// </summary>
+    public static PdfDocument Open(byte[] pdf)
+    {
+        byte[] repaired = PdfRepair.StreamLengths(pdf);
+        try
+        {
+            return PdfDocument.Open(repaired, Options);
+        }
+        catch (PdfDocumentFormatException) when (PdfRepair.WithTrailer(repaired) is byte[] withTrailer)
+        {
+            return PdfDocument.Open(withTrailer, Options);
+        }
+    }
 
     public void Dispose() => document.Dispose();
 
@@ -74,6 +91,12 @@ internal sealed class PdfImporter : IDisposable
                     dictionary.Append(' ').Append(Name(key)).Append(' ');
                     Write(value, dictionary);
                 }
+            }
+
+            // Resources is required on a page; viewers treat a missing one as empty.
+            if (!page.Attributes.ContainsKey("Resources"))
+            {
+                dictionary.Append(" /Resources << >>");
             }
 
             writer.Set(map[page.Reference], dictionary.Append(" >>").ToString());
@@ -201,6 +224,14 @@ internal sealed class PdfImporter : IDisposable
         return entries.ToString();
     }
 
+    /// <summary>True when the stream's first filter is FlateDecode (the one PdfPig passes through undecoded on failure).</summary>
+    private bool IsFlateFirst(StreamToken stream)
+    {
+        IToken? filter = Resolve(stream.StreamDictionary.Data.GetValueOrDefault("Filter"));
+        filter = filter is ArrayToken { Length: > 0 } filters ? Resolve(filters.Data[0]) : filter;
+        return filter is NameToken { Data: "FlateDecode" or "Fl" };
+    }
+
     private IReadOnlyDictionary<string, IToken> Catalog => document.Structure.Catalog.CatalogDictionary.Data;
 
     private PageNode Page(int pageNumber)
@@ -215,46 +246,75 @@ internal sealed class PdfImporter : IDisposable
     {
         List<PageNode> pages = [];
         HashSet<IndirectReference> visited = [];
-        IToken root = document.Structure.Catalog.CatalogDictionary.Data["Pages"];
-        Walk(root, [], pages, visited);
+        IToken root = Catalog.GetValueOrDefault("Pages") ?? throw new InvalidDataException("The catalog has no page tree.");
+        Walk(root, [], pages, visited, 0);
         return pages;
     }
 
-    private void Walk(IToken token, Dictionary<string, IToken> inherited, List<PageNode> pages, HashSet<IndirectReference> visited)
+    /// <summary>
+    /// Collects the pages under a page tree node, with inherited attributes. A node already visited
+    /// (a cycle) is skipped, as PDFium does; a kid that is missing or is not a dictionary throws,
+    /// because a page the tree announces would otherwise be silently lost.
+    /// </summary>
+    private void Walk(IToken token, Dictionary<string, IToken> inherited, List<PageNode> pages, HashSet<IndirectReference> visited, int depth)
     {
-        if (token is not IndirectReferenceToken reference || !visited.Add(reference.Data) || visited.Count > 100_000)
+        if (token is not IndirectReferenceToken reference)
+        {
+            throw new InvalidDataException("The page tree holds a kid that is not an indirect reference.");
+        }
+
+        if (!visited.Add(reference.Data))
         {
             return;
         }
 
-        if (Resolve(token) is not DictionaryToken node)
+        if (visited.Count > MaxPageTreeNodes || depth > MaxPageTreeDepth)
         {
-            return;
+            throw new InvalidDataException("The page tree is too large or too deep.");
         }
 
+        if (TryResolve(token) is not DictionaryToken node)
+        {
+            throw new InvalidDataException($"The page tree references a missing or invalid page (object {reference.Data.ObjectNumber} {reference.Data.Generation}).");
+        }
+
+        bool isPage = Resolve(node.Data.GetValueOrDefault("Type")) is NameToken { Data: "Page" };
         Dictionary<string, IToken> attributes = new(inherited);
         foreach ((string key, IToken value) in node.Data)
         {
-            if (key != "Kids" || Resolve(node.Data.GetValueOrDefault("Type")) is NameToken { Data: "Page" })
+            if (key != "Kids" || isPage)
             {
                 attributes[key] = value;
             }
         }
 
-        if (Resolve(node.Data.GetValueOrDefault("Kids")) is ArrayToken kids && Resolve(node.Data.GetValueOrDefault("Type")) is not NameToken { Data: "Page" })
+        if (!isPage && Resolve(node.Data.GetValueOrDefault("Kids")) is ArrayToken kids)
         {
             Dictionary<string, IToken> forChildren = attributes
                 .Where(a => Inherited.Contains(a.Key))
                 .ToDictionary(a => a.Key, a => a.Value);
             foreach (IToken kid in kids.Data)
             {
-                Walk(kid, forChildren, pages, visited);
+                Walk(kid, forChildren, pages, visited, depth + 1);
             }
 
             return;
         }
 
         pages.Add(new PageNode(reference.Data, attributes));
+    }
+
+    /// <summary>The object a reference points at, or null when it is missing or cannot be parsed (as viewers treat it).</summary>
+    private IToken? TryResolve(IToken? token)
+    {
+        try
+        {
+            return Resolve(token);
+        }
+        catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException or OperationCanceledException))
+        {
+            return null;
+        }
     }
 
     /// <summary>Decoded, concatenated content streams of a page. Also proves the content is readable.</summary>
@@ -267,6 +327,11 @@ internal sealed class PdfImporter : IDisposable
         {
             if (Resolve(item) is StreamToken stream)
             {
+                if (IsFlateFirst(stream) && !PdfRepair.Inflates(stream.Data.Span))
+                {
+                    throw new InvalidDataException("A page content stream cannot be decoded (corrupt FlateDecode data).");
+                }
+
                 output.Write(stream.Decode(DefaultFilterProvider.Instance).Span);
                 output.WriteByte((byte)'\n');
             }
@@ -323,7 +388,7 @@ internal sealed class PdfImporter : IDisposable
     {
         while (pending.TryDequeue(out IndirectReference reference))
         {
-            IToken? token = document.Structure.GetObject(reference)?.Data;
+            IToken? token = TryResolve(new IndirectReferenceToken(reference));
             int id = map[reference];
             if (token is StreamToken stream)
             {
