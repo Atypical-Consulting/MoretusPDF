@@ -1,5 +1,4 @@
 using MoretusPDF.Elements;
-using MoretusPDF.Images;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;
 
@@ -150,24 +149,41 @@ public static class ElementExtensions
     public static LineDescriptor LineVertical(this IContainer element, float size, Unit unit = Unit.Point) =>
         new(element.Set(new LineElement(horizontal: false, size.ToPoints(unit))));
 
-    /// <summary>A PNG image. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.</summary>
-    public static ImageDescriptor Image(this IContainer element, byte[] imageData)
-    {
-        ArgumentNullException.ThrowIfNull(imageData);
-        return new ImageDescriptor(element.Set(new ImageElement(ImageData.FromPng(imageData))));
-    }
+    /// <summary>
+    /// A PNG or JPEG image, detected from its content. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.
+    /// To draw the same image several times, load it once with <see cref="Infrastructure.Image.FromBinaryData"/>.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The data is not a PNG or JPEG image, or uses an unsupported variant.</exception>
+    /// <exception cref="InvalidDataException">The image is damaged.</exception>
+    public static ImageDescriptor Image(this IContainer element, byte[] imageData) => element.Image(Infrastructure.Image.FromBinaryData(imageData));
 
-    /// <summary>A PNG image read from a stream.</summary>
+    /// <summary>
+    /// A PNG or JPEG image read from a stream (not disposed). The document is composed once per layout
+    /// pass, so a seekable stream is rewound to where it started after reading; a non-seekable stream
+    /// can only be read once: load it with <see cref="Infrastructure.Image.FromStream"/> outside the document.
+    /// </summary>
     public static ImageDescriptor Image(this IContainer element, Stream imageStream)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
-        using MemoryStream buffer = new();
-        imageStream.CopyTo(buffer);
-        return element.Image(buffer.ToArray());
+        long? start = imageStream.CanSeek ? imageStream.Position : null;
+        Infrastructure.Image image = Infrastructure.Image.FromStream(imageStream);
+        if (start is long position)
+        {
+            imageStream.Position = position;
+        }
+
+        return element.Image(image);
     }
 
-    /// <summary>A PNG image read from a file.</summary>
-    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(File.ReadAllBytes(filePath));
+    /// <summary>A PNG or JPEG image read from a file.</summary>
+    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(Infrastructure.Image.FromFile(filePath));
+
+    /// <summary>A shared image, decoded once: see <see cref="Infrastructure.Image"/>.</summary>
+    public static ImageDescriptor Image(this IContainer element, Infrastructure.Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new ImageDescriptor(element.Set(new ImageElement(image.Data)));
+    }
 
     /// <summary>
     /// A page of an existing PDF, drawn unchanged as vector graphics and scaled to fit, for example

@@ -1,205 +1,219 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using MoretusPDF.Pdf;
 
 namespace MoretusPDF.Images;
 
-/// <summary>A decoded raster image: 8-bit gray or RGB samples, plus an optional 8-bit alpha channel.</summary>
+/// <summary>
+/// An image ready to be written as a PDF image XObject: either decoded samples (PNG, Flate-compressed
+/// when written) or a JPEG file passed through unchanged with /DCTDecode. Immutable once built, so one
+/// instance can be shared by any number of documents and threads.
+/// </summary>
 internal sealed class ImageData
 {
-    private ImageData(int width, int height, int components, byte[] samples, byte[]? alpha)
+    private ImageData(int width, int height, string colorSpace, int bitsPerComponent, byte[] data, bool isJpeg, string? decode, ImageData? softMask)
     {
         Width = width;
         Height = height;
-        Components = components;
-        Samples = samples;
-        Alpha = alpha;
+        ColorSpace = colorSpace;
+        BitsPerComponent = bitsPerComponent;
+        Data = data;
+        IsJpeg = isJpeg;
+        Decode = decode;
+        SoftMask = softMask;
+        ContentHash = ComputeHash();
     }
 
     public int Width { get; }
 
     public int Height { get; }
 
-    public int Components { get; }
+    /// <summary>PDF colour space name: /DeviceGray, /DeviceRGB or /DeviceCMYK.</summary>
+    public string ColorSpace { get; }
 
-    public byte[] Samples { get; }
+    public int BitsPerComponent { get; }
 
-    public byte[]? Alpha { get; }
+    /// <summary>Uncompressed samples (big-endian when 16-bit), or the whole JPEG file.</summary>
+    public byte[] Data { get; }
+
+    public bool IsJpeg { get; }
+
+    /// <summary>Content of the /Decode array, when the samples must be inverted.</summary>
+    public string? Decode { get; }
+
+    /// <summary>Alpha channel, written as the /SMask of the image.</summary>
+    public ImageData? SoftMask { get; }
+
+    /// <summary>SHA-256 of everything written for this image: equal hashes mean one XObject can serve both.</summary>
+    public string ContentHash { get; }
+
+    /// <summary>Decodes PNG or JPEG data, detected by its signature whatever the file name says.</summary>
+    public static ImageData FromBytes(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.AsSpan().StartsWith(PngDecoder.Signature))
+        {
+            return PngDecoder.Decode(data);
+        }
+
+        if (data.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+        {
+            return FromJpeg(data);
+        }
+
+        throw new NotSupportedException($"Unsupported image format{Describe(data)}: only PNG and JPEG images are supported.");
+    }
+
+    internal static ImageData Raster(int width, int height, int components, int bitsPerComponent, byte[] samples, byte[]? alpha)
+    {
+        ImageData? mask = alpha is null ? null : new ImageData(width, height, "/DeviceGray", bitsPerComponent, alpha, isJpeg: false, decode: null, softMask: null);
+        return new ImageData(width, height, components == 1 ? "/DeviceGray" : "/DeviceRGB", bitsPerComponent, samples, isJpeg: false, decode: null, mask);
+    }
+
+    /// <summary>
+    /// Reads the frame header of a JPEG file (baseline or progressive, 8-bit, gray/RGB/CMYK). The file
+    /// itself is embedded unchanged: PDF viewers decode DCT data natively.
+    /// </summary>
+    public static ImageData FromJpeg(byte[] jpeg)
+    {
+        ArgumentNullException.ThrowIfNull(jpeg);
+        int position = 2;
+        bool adobe = false;
+        (int Width, int Height, int Components)? frame = null;
+        while (true)
+        {
+            if (position >= jpeg.Length || jpeg[position] != 0xFF)
+            {
+                throw new InvalidDataException($"Invalid JPEG: marker expected at offset {position}.");
+            }
+
+            while (position < jpeg.Length && jpeg[position] == 0xFF)
+            {
+                position++;
+            }
+
+            if (position >= jpeg.Length)
+            {
+                throw new InvalidDataException("Invalid JPEG: the file is truncated.");
+            }
+
+            byte marker = jpeg[position++];
+            if (marker is 0x01 or (>= 0xD0 and <= 0xD7))
+            {
+                continue;
+            }
+
+            if (marker is 0xD9 or 0xDA)
+            {
+                break;
+            }
+
+            if (position + 2 > jpeg.Length)
+            {
+                throw new InvalidDataException("Invalid JPEG: the file is truncated.");
+            }
+
+            int length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(position));
+            if (length < 2 || position + length > jpeg.Length)
+            {
+                throw new InvalidDataException($"Invalid JPEG: segment 0x{marker:X2} at offset {position} is truncated.");
+            }
+
+            ReadOnlySpan<byte> segment = jpeg.AsSpan(position + 2, length - 2);
+            if (marker == 0xEE && segment.StartsWith("Adobe"u8))
+            {
+                adobe = true;
+            }
+            else if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
+            {
+                frame = ReadFrame(marker, segment);
+            }
+
+            position += length;
+        }
+
+        if (frame is not (int width, int height, int components))
+        {
+            throw new InvalidDataException("Invalid JPEG: no frame header (SOF) before the image data.");
+        }
+
+        string colorSpace = components switch { 1 => "/DeviceGray", 3 => "/DeviceRGB", _ => "/DeviceCMYK" };
+
+        // Adobe (Photoshop) CMYK JPEGs store inverted values; the APP14 marker is how readers know.
+        string? decode = components == 4 && adobe ? "1 0 1 0 1 0 1 0" : null;
+        return new ImageData(width, height, colorSpace, 8, jpeg, isJpeg: true, decode, softMask: null);
+    }
+
+    private static (int Width, int Height, int Components) ReadFrame(byte marker, ReadOnlySpan<byte> segment)
+    {
+        if (marker is not (0xC0 or 0xC1 or 0xC2))
+        {
+            throw new NotSupportedException($"Unsupported JPEG encoding (SOF{marker - 0xC0}): only baseline and progressive Huffman JPEGs can be embedded.");
+        }
+
+        if (segment.Length < 6)
+        {
+            throw new InvalidDataException("Invalid JPEG: frame header is truncated.");
+        }
+
+        int precision = segment[0];
+        int height = BinaryPrimitives.ReadUInt16BigEndian(segment[1..]);
+        int width = BinaryPrimitives.ReadUInt16BigEndian(segment[3..]);
+        int components = segment[5];
+        if (precision != 8)
+        {
+            throw new NotSupportedException($"Unsupported JPEG precision {precision} bits: only 8-bit JPEGs can be embedded.");
+        }
+
+        if (width == 0 || height == 0)
+        {
+            throw new NotSupportedException("Unsupported JPEG: the image height is defined after the scan (DNL marker) or the width is zero.");
+        }
+
+        if (components is not (1 or 3 or 4))
+        {
+            throw new NotSupportedException($"Unsupported JPEG with {components} colour components: expected 1 (gray), 3 (RGB/YCbCr) or 4 (CMYK).");
+        }
+
+        return (width, height, components);
+    }
+
+    private static string Describe(ReadOnlySpan<byte> data)
+    {
+        string format =
+            data.StartsWith("GIF8"u8) ? "GIF" :
+            data.StartsWith("RIFF"u8) && data.Length >= 12 && data[8..12].SequenceEqual("WEBP"u8) ? "WebP" :
+            data.StartsWith("BM"u8) ? "BMP" :
+            data.StartsWith("II*\0"u8) || data.StartsWith("MM\0*"u8) ? "TIFF" :
+            data.Length >= 12 && data[4..8].SequenceEqual("ftyp"u8) ? "AVIF/HEIF" :
+            data.StartsWith("<svg"u8) || data.StartsWith("<?xml"u8) ? "SVG" :
+            data.StartsWith("%PDF"u8) ? "PDF" :
+            string.Empty;
+        return format.Length == 0 ? string.Empty : $" ({format})";
+    }
 
     public int Write(PdfWriter writer)
     {
-        string smask = string.Empty;
-        if (Alpha is not null)
-        {
-            int mask = writer.AddStream($" /Type /XObject /Subtype /Image /Width {Width} /Height {Height} /ColorSpace /DeviceGray /BitsPerComponent 8", Alpha);
-            smask = $" /SMask {mask} 0 R";
-        }
-
-        string colorSpace = Components == 1 ? "/DeviceGray" : "/DeviceRGB";
-        return writer.AddStream($" /Type /XObject /Subtype /Image /Width {Width} /Height {Height} /ColorSpace {colorSpace} /BitsPerComponent 8{smask}", Samples);
+        string smask = SoftMask is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" /SMask {SoftMask.Write(writer)} 0 R");
+        string dictionary = Dictionary() + smask;
+        return IsJpeg
+            ? writer.AddStream(dictionary + " /Filter /DCTDecode", Data, compress: false)
+            : writer.AddStream(dictionary, Data);
     }
 
-    /// <summary>Decodes a PNG file (all colour types and bit depths, non-interlaced).</summary>
-    public static ImageData FromPng(ReadOnlySpan<byte> png)
+    private string Dictionary()
     {
-        ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-        if (png.Length < 33 || !png[..8].SequenceEqual(signature))
-        {
-            throw new NotSupportedException("Only PNG images are supported (the data does not start with a PNG signature).");
-        }
-
-        int width = 0, height = 0, depth = 0, colorType = 0;
-        byte[] palette = [];
-        byte[] transparency = [];
-        using MemoryStream compressed = new();
-        int position = 8;
-        while (position + 8 <= png.Length)
-        {
-            int length = BinaryPrimitives.ReadInt32BigEndian(png[position..]);
-            string type = System.Text.Encoding.ASCII.GetString(png.Slice(position + 4, 4));
-            ReadOnlySpan<byte> chunk = png.Slice(position + 8, length);
-            switch (type)
-            {
-                case "IHDR":
-                    width = BinaryPrimitives.ReadInt32BigEndian(chunk);
-                    height = BinaryPrimitives.ReadInt32BigEndian(chunk[4..]);
-                    depth = chunk[8];
-                    colorType = chunk[9];
-                    if (chunk[12] != 0)
-                    {
-                        // ponytail: Adam7 interlacing not decoded; re-encode the PNG non-interlaced.
-                        throw new NotSupportedException("Interlaced PNG images are not supported.");
-                    }
-
-                    break;
-                case "PLTE":
-                    palette = chunk.ToArray();
-                    break;
-                case "tRNS":
-                    transparency = chunk.ToArray();
-                    break;
-                case "IDAT":
-                    compressed.Write(chunk);
-                    break;
-                default:
-                    break;
-            }
-
-            position += 12 + length;
-        }
-
-        int channels = colorType switch { 0 => 1, 2 => 3, 3 => 1, 4 => 2, 6 => 4, _ => throw new NotSupportedException($"Unknown PNG colour type {colorType}.") };
-        int bitsPerPixel = channels * depth;
-        int stride = ((width * bitsPerPixel) + 7) / 8;
-        int bytesPerPixel = Math.Max(1, bitsPerPixel / 8);
-        byte[] raw = Inflate(compressed.ToArray(), (stride + 1) * height);
-        Unfilter(raw, stride, height, bytesPerPixel);
-
-        bool color = colorType is 2 or 6 || (colorType == 3 && palette.Length > 0);
-        int components = color ? 3 : 1;
-        byte[] samples = new byte[width * height * components];
-        byte[] alpha = new byte[width * height];
-        bool hasAlpha = false;
-        for (int y = 0; y < height; y++)
-        {
-            int row = (y * (stride + 1)) + 1;
-            for (int x = 0; x < width; x++)
-            {
-                int pixel = (y * width) + x;
-                byte a = 255;
-                switch (colorType)
-                {
-                    case 3:
-                        int index = Sample(raw, row, x, depth, 0, 1);
-                        samples[pixel * 3] = palette.ElementAtOrDefault(index * 3);
-                        samples[(pixel * 3) + 1] = palette.ElementAtOrDefault((index * 3) + 1);
-                        samples[(pixel * 3) + 2] = palette.ElementAtOrDefault((index * 3) + 2);
-                        a = index < transparency.Length ? transparency[index] : (byte)255;
-                        break;
-                    case 0 or 4:
-                        int gray = Sample(raw, row, x, depth, 0, channels);
-                        samples[pixel] = Scale(gray, depth);
-                        a = colorType == 4 ? Scale(Sample(raw, row, x, depth, 1, channels), depth) : TransparentGray(transparency, gray) ? (byte)0 : (byte)255;
-                        break;
-                    default:
-                        int r = Sample(raw, row, x, depth, 0, channels);
-                        int g = Sample(raw, row, x, depth, 1, channels);
-                        int b = Sample(raw, row, x, depth, 2, channels);
-                        samples[pixel * 3] = Scale(r, depth);
-                        samples[(pixel * 3) + 1] = Scale(g, depth);
-                        samples[(pixel * 3) + 2] = Scale(b, depth);
-                        a = colorType == 6 ? Scale(Sample(raw, row, x, depth, 3, channels), depth) : TransparentRgb(transparency, r, g, b) ? (byte)0 : (byte)255;
-                        break;
-                }
-
-                alpha[pixel] = a;
-                hasAlpha |= a != 255;
-            }
-        }
-
-        return new ImageData(width, height, components, samples, hasAlpha ? alpha : null);
+        string decode = Decode is null ? string.Empty : $" /Decode [{Decode}]";
+        return string.Create(CultureInfo.InvariantCulture, $" /Type /XObject /Subtype /Image /Width {Width} /Height {Height} /ColorSpace {ColorSpace} /BitsPerComponent {BitsPerComponent}{decode}");
     }
 
-    private static byte[] Inflate(byte[] data, int expected)
+    private string ComputeHash()
     {
-        using ZLibStream zlib = new(new MemoryStream(data), CompressionMode.Decompress);
-        byte[] result = new byte[expected];
-        zlib.ReadAtLeast(result, expected, throwOnEndOfStream: true);
-        return result;
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.ASCII.GetBytes(Dictionary() + (IsJpeg ? " DCT " : " RAW ") + (SoftMask?.ContentHash ?? "-") + " "));
+        hash.AppendData(Data);
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
-
-    private static void Unfilter(byte[] raw, int stride, int height, int bpp)
-    {
-        for (int y = 0; y < height; y++)
-        {
-            int row = y * (stride + 1);
-            int previous = row - (stride + 1);
-            byte filter = raw[row];
-            for (int i = 1; i <= stride; i++)
-            {
-                int left = i > bpp ? raw[row + i - bpp] : 0;
-                int up = y > 0 ? raw[previous + i] : 0;
-                int upLeft = y > 0 && i > bpp ? raw[previous + i - bpp] : 0;
-                raw[row + i] += filter switch
-                {
-                    0 => 0,
-                    1 => (byte)left,
-                    2 => (byte)up,
-                    3 => (byte)((left + up) / 2),
-                    4 => (byte)Paeth(left, up, upLeft),
-                    _ => throw new InvalidDataException($"Invalid PNG filter type {filter}."),
-                };
-            }
-        }
-    }
-
-    private static int Paeth(int a, int b, int c)
-    {
-        int p = a + b - c;
-        int pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
-        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-    }
-
-    private static int Sample(byte[] raw, int row, int x, int depth, int channel, int channels)
-    {
-        int index = (x * channels) + channel;
-        return depth switch
-        {
-            16 => (raw[row + (index * 2)] << 8) | raw[row + (index * 2) + 1],
-            8 => raw[row + index],
-            _ => (raw[row + (index * depth / 8)] >> (8 - depth - (index * depth % 8))) & ((1 << depth) - 1),
-        };
-    }
-
-    private static byte Scale(int value, int depth) => depth switch
-    {
-        16 => (byte)(value >> 8),
-        8 => (byte)value,
-        _ => (byte)(value * 255 / ((1 << depth) - 1)),
-    };
-
-    private static bool TransparentGray(byte[] trns, int gray) => trns.Length >= 2 && ((trns[0] << 8) | trns[1]) == gray;
-
-    private static bool TransparentRgb(byte[] trns, int r, int g, int b) =>
-        trns.Length >= 6 && ((trns[0] << 8) | trns[1]) == r && ((trns[2] << 8) | trns[3]) == g && ((trns[4] << 8) | trns[5]) == b;
 }

@@ -15,7 +15,11 @@ namespace MoretusPDF.Rendering;
 internal sealed class DocumentResources
 {
     private readonly Dictionary<TrueTypeFont, FontUsage> fonts = [];
-    private readonly Dictionary<ImageData, string> images = [];
+    // Keyed by content hash: the same picture loaded twice (or decoded on each layout pass) is written once.
+    private readonly Dictionary<string, (ImageData Image, string Name)> images = [];
+
+    // Keyed by alpha byte, sorted, so the /ExtGState dictionary does not depend on drawing order.
+    private readonly SortedDictionary<byte, string> opacities = [];
     private readonly Dictionary<(byte[] Pdf, int Page), string> forms = [];
 
     public FontUsage Font(TrueTypeFont font)
@@ -31,10 +35,22 @@ internal sealed class DocumentResources
 
     public string Image(ImageData image)
     {
-        if (!images.TryGetValue(image, out string? name))
+        if (!images.TryGetValue(image.ContentHash, out (ImageData Image, string Name) entry))
         {
-            name = $"Im{images.Count + 1}";
-            images.Add(image, name);
+            entry = (image, $"Im{images.Count + 1}");
+            images.Add(image.ContentHash, entry);
+        }
+
+        return entry.Name;
+    }
+
+    /// <summary>Name of the graphics state that sets fill and stroke opacity to alpha/255.</summary>
+    public string Opacity(byte alpha)
+    {
+        if (!opacities.TryGetValue(alpha, out string? name))
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"Ga{alpha:X2}");
+            opacities.Add(alpha, name);
         }
 
         return name;
@@ -61,7 +77,7 @@ internal sealed class DocumentResources
         }
 
         StringBuilder xobjects = new();
-        foreach ((ImageData image, string name) in images)
+        foreach ((ImageData image, string name) in images.Values)
         {
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer)} 0 R");
         }
@@ -72,7 +88,15 @@ internal sealed class DocumentResources
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
         }
 
-        return $"<< /ProcSet [/PDF /Text /ImageB /ImageC] /Font <<{fontEntries} >> /XObject <<{xobjects} >> >>";
+        StringBuilder states = new();
+        foreach ((byte alpha, string name) in opacities)
+        {
+            string opacity = Num(alpha / 255.0);
+            states.Append(CultureInfo.InvariantCulture, $" /{name} << /Type /ExtGState /ca {opacity} /CA {opacity} >>");
+        }
+
+        string extGState = states.Length == 0 ? string.Empty : $" /ExtGState <<{states} >>";
+        return $"<< /ProcSet [/PDF /Text /ImageB /ImageC] /Font <<{fontEntries} >> /XObject <<{xobjects} >>{extGState} >>";
     }
 }
 
