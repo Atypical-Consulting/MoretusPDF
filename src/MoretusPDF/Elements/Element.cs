@@ -3,7 +3,11 @@ using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Elements;
 
-internal readonly record struct Size(float Width, float Height);
+internal readonly record struct Size(float Width, float Height)
+{
+    /// <summary>Space offered to unconstrained content: 200 inches, the largest page PDF readers accept.</summary>
+    public static Size Max { get; } = new(14_400, 14_400);
+}
 
 internal enum SpacePlanType
 {
