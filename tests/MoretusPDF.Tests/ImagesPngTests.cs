@@ -85,10 +85,23 @@ public sealed class ImagesPngTests
             }
         }
 
-        // Same pixels interlaced or not: each pair shares one XObject (and one soft mask).
-        int unique = assets.Length / 2;
-        int masks = assets.Where(a => a.ColorType is 3 or 4 or 6).Count() / 2;
-        Assert.Equal(unique + masks, RawPdf.ImageObjects(pdf));
+        // Identical content is written once: each interlaced/non-interlaced pair shares one XObject, and a
+        // soft mask is shared with any other image XObject of identical content (another mask with the
+        // same alpha, or a plain gray image with the same samples: palette-1's mask is gray-1's pixels).
+        HashSet<string> distinct = new(StringComparer.Ordinal);
+        foreach ((_, int colorType, int depth) in assets)
+        {
+            (byte[] samples, byte[]? alpha, int bits) = PngAssets.Expected(colorType, depth);
+            string mask = alpha is null ? "-" : $"Gray:{bits}:{Convert.ToHexString(alpha)}:-";
+            string space = colorType is 2 or 3 or 6 ? "RGB" : "Gray";
+            distinct.Add($"{space}:{bits}:{Convert.ToHexString(samples)}:{mask}");
+            if (alpha is not null)
+            {
+                distinct.Add(mask);
+            }
+        }
+
+        Assert.Equal(distinct.Count, RawPdf.ImageObjects(pdf));
     }
 
     [Fact]
