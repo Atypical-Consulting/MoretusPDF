@@ -146,7 +146,7 @@ public sealed class TextDescriptor
     public TextPageNumberDescriptor CurrentPageNumber() => PageNumber(context => context.PageNumber);
 
     /// <summary>The total number of pages (computed by a first layout pass).</summary>
-    public TextPageNumberDescriptor TotalPages() => PageNumber(context => context.TotalPages);
+    public TextPageNumberDescriptor TotalPages() => PageNumber(context => context.ReadTotalPages());
 
     internal static float Distance(float value, Unit unit)
     {

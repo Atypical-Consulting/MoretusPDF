@@ -54,6 +54,19 @@ internal sealed class RenderContext(DocumentResources resources)
     public int PageNumber { get; set; }
 
     public int TotalPages { get; set; }
+
+    /// <summary>True once some content read <see cref="TotalPages"/> through <see cref="ReadTotalPages"/> in this pass.</summary>
+    public bool TotalPagesRead { get; private set; }
+
+    /// <summary>
+    /// <see cref="TotalPages"/> for content that prints it. A pass in which nothing reads it does not depend
+    /// on it, so its output is final without a second pass.
+    /// </summary>
+    public int ReadTotalPages()
+    {
+        TotalPagesRead = true;
+        return TotalPages;
+    }
 }
 
 /// <summary>

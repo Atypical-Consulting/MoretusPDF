@@ -61,7 +61,8 @@ internal static class DocumentRenderer
     private const int MaxEmptyPages = 1_000;
 
     /// <summary>
-    /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y".
+    /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y". A
+    /// document that never prints the total page count is final after pass 1.
     /// As in QuestPDF the document is composed once per generation, so a forward-only data source
     /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
     /// between passes, so no layout state leaks from one pass to the next.
@@ -90,8 +91,10 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, resources);
-            if (pages.Count == total || attempt == 3)
+            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, resources, out bool totalRead);
+
+            // Nothing printed the page count: this pass does not depend on it, so it is final.
+            if (pages.Count == total || !totalRead || attempt == 3)
             {
                 return Write(pages, resources, document.GetMetadata());
             }
@@ -100,7 +103,7 @@ internal static class DocumentRenderer
         }
     }
 
-    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, DocumentResources resources)
+    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, DocumentResources resources, out bool totalRead)
     {
         List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = [];
         RenderContext context = new(resources) { TotalPages = total };
@@ -155,6 +158,7 @@ internal static class DocumentRenderer
             }
         }
 
+        totalRead = context.TotalPagesRead;
         return pages;
     }
 
