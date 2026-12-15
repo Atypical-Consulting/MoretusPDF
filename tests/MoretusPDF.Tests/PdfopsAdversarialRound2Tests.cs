@@ -52,8 +52,12 @@ public sealed class PdfopsAdversarialRound2Tests
         Assert.True(PdfMerger.IsReadable(Page(damaged[..104]), out string? truncatedReason), truncatedReason);
 
         byte[] pdf = Page(damaged);
-        Assets.Save("pdfops-adversarial2-flate-tail.pdf", pdf);
         Assert.True(PdfMerger.IsReadable(pdf, out string? reason), reason);
+
+        // The merged copy is valid: the damaged stream is never copied with its corrupt zlib data.
+        MergeResult merged = PdfMerger.Merge(pdf, []);
+        Assets.Save("pdfops-adversarial2-flate-tail.pdf", merged.Pdf);
+        Assert.Empty(merged.Skipped);
 
         static byte[] Page(byte[] flate) => HandPdf.Build(
             "<< /Type /Catalog /Pages 2 0 R >>",

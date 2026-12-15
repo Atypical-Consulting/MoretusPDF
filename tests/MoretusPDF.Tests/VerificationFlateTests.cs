@@ -15,8 +15,7 @@ public sealed class VerificationFlateTests
     public void A_stream_that_does_not_inflate_makes_the_document_skipped_and_reported()
     {
         byte[] zlib = Deflate(Content);
-        zlib[10] ^= 0xFF;
-        zlib[11] ^= 0xFF;
+        zlib[2] |= 0b110; // first deflate block of type 3, which does not exist: nothing decodes
         byte[] pdf = MinimalPdf(zlib);
 
         Assert.False(PdfMerger.IsReadable(pdf, out string? reason));
@@ -26,6 +25,26 @@ public sealed class VerificationFlateTests
         Assets.Save("verification-flate-corrupt-skipped.pdf", result.Pdf);
         SkippedDocument skipped = Assert.Single(result.Skipped);
         Assert.Contains("FlateDecode", skipped.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Adler-32 trailer is damaged but the data inflates in full. Viewers draw what decodes, so
+    /// the page is kept, and the copy is re-compressed (valid zlib), never copied with its wrong checksum.
+    /// </summary>
+    [Fact]
+    public void A_stream_with_a_wrong_checksum_is_kept_and_recompressed_as_viewers_decode_it()
+    {
+        byte[] zlib = Deflate(Content);
+        zlib[^1] ^= 0xFF;
+        byte[] pdf = MinimalPdf(zlib);
+
+        Assert.True(PdfMerger.IsReadable(pdf, out string? reason), reason);
+        MergeResult result = PdfMerger.Merge(SampleDocuments.Simple("Base").GeneratePdf(), [new MergeGroup(null, [pdf])]);
+        Assets.Save("verification-flate-checksum-recompressed.pdf", result.Pdf);
+
+        Assert.Empty(result.Skipped);
+        Assert.True(result.Pdf.AsSpan().IndexOf(zlib) < 0);
+        Assert.Contains("Bonjour Flate", Pdf.PageTexts(result.Pdf)[1], StringComparison.Ordinal);
     }
 
     [Fact]

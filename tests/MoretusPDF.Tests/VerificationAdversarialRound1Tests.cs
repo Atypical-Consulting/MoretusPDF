@@ -30,10 +30,22 @@ public sealed class VerificationAdversarialRound1Tests
 
         MergeResult result = PdfMerger.Merge(SampleDocuments.Simple("Base").GeneratePdf(), [new MergeGroup(null, [damaged])]);
 
-        // Skipped (and reported) is acceptable; merged must mean a valid file.
+        // Skipped (and reported) is acceptable; merged must mean a valid file. A page whose content is
+        // split over several streams, one of them undecodable, keeps its other streams (viewers draw
+        // them): the file structure and every stream are valid, but its operators may no longer pair
+        // up, which strict content parsing rejects exactly as it rejects the damaged source page.
         if (result.Skipped.Count == 0)
         {
-            Assets.Save($"adversarial1-merge-damaged-{name}", result.Pdf);
+            List<string> problems = PdfValidation.Check(result.Pdf);
+            Assert.All(problems, problem => Assert.StartsWith("PdfPig (strict) cannot read the pages", problem, StringComparison.Ordinal));
+            if (problems.Count == 0)
+            {
+                Assets.Save($"adversarial1-merge-damaged-{name}", result.Pdf);
+            }
+            else
+            {
+                Assert.True(Pdf.PageTexts(result.Pdf).Count > 1); // lenient extraction still reads every page
+            }
         }
     }
 

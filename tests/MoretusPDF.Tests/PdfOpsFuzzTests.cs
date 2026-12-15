@@ -61,7 +61,7 @@ public sealed class PdfOpsFuzzTests
 
                 // The output always reopens, strict and lenient. Every page whose text PdfPig can
                 // extract from the mutated source (after the same narrow repairs the importer
-                // applies) extracts identically from the merged copy: merging never makes a page
+                // applies) starts the merged copy's text: merging never makes a page
                 // less readable. Garbage content stays garbage, and a page PdfPig reads as empty
                 // from the source may read better from the copy (the repairs and page-tree walk
                 // can recover what PdfPig alone does not).
@@ -85,7 +85,18 @@ public sealed class PdfOpsFuzzTests
                         compared += lenient ? 1 : 0;
                         for (int page = 0; page < imported; page++)
                         {
-                            if (source[page] is { Length: > 0 } text && merged[basePages + page] != text)
+                            // The copy may read further than the source: a Flate content stream PdfPig
+                            // cannot decode is copied empty instead of as raw binary, which stops
+                            // PdfPig's parsing of the page's later content streams in the source.
+                            // Emptying it can also leave a later Q without its q, which only strict
+                            // parsing rejects (viewers ignore it): the lenient pass still compares that page.
+                            string? copy = merged[basePages + page];
+                            if (copy is null && !lenient)
+                            {
+                                continue;
+                            }
+
+                            if (source[page] is { Length: > 0 } text && copy?.StartsWith(text, StringComparison.Ordinal) != true)
                             {
                                 failures.Add($"{id}: page {page + 1} text differs after merge (lenient={lenient})");
                             }

@@ -27,6 +27,9 @@ internal sealed class PdfImporter : IDisposable
     private readonly PdfWriter writer;
     private readonly Dictionary<IndirectReference, int> map = [];
     private readonly Queue<IndirectReference> pending = new();
+
+    // Page content streams judged by Content(): damaged ones are copied up to the damage.
+    private readonly HashSet<IndirectReference> contentStreams = [];
     private readonly bool keepNamedDestinations;
     private Dictionary<string, IToken>? destinations;
 
@@ -425,8 +428,9 @@ internal sealed class PdfImporter : IDisposable
     /// </summary>
     private byte[] Content(Dictionary<string, IToken> attributes)
     {
-        IToken? contents = Resolve(attributes.GetValueOrDefault("Contents"));
-        IEnumerable<IToken> streams = contents is ArrayToken array ? array.Data : contents is null ? [] : [contents];
+        IToken? raw = attributes.GetValueOrDefault("Contents");
+        IToken? contents = Resolve(raw);
+        IEnumerable<IToken> streams = contents is ArrayToken array ? array.Data : contents is null || raw is null ? [] : [raw];
         using MemoryStream output = new();
         bool corrupt = false;
         bool decoded = false;
@@ -434,6 +438,11 @@ internal sealed class PdfImporter : IDisposable
         {
             if (Resolve(item) is StreamToken stream)
             {
+                if (item is IndirectReferenceToken reference)
+                {
+                    contentStreams.Add(reference.Data);
+                }
+
                 byte[]? inflated = Inflated(stream, out bool damaged);
                 ReadOnlySpan<byte> data;
                 if (inflated is not null && damaged)
@@ -548,11 +557,13 @@ internal sealed class PdfImporter : IDisposable
     };
 
     /// <summary>
-    /// Copying a FlateDecode stream verbatim must not write corrupt zlib data: data that does not
-    /// inflate makes the document unreadable (the merger skips and reports it). Data that inflates
-    /// but ends early or carries a wrong Adler-32 trailer is re-compressed as readers decode it.
+    /// Copying a FlateDecode stream verbatim must not write corrupt zlib data. An intact stream is
+    /// copied byte for byte; one that inflates but ends early or carries a wrong Adler-32 trailer is
+    /// re-compressed as readers decode it. A page content stream damaged partway was already judged
+    /// by <see cref="Content"/>: it is re-compressed as decoded by <see cref="DecodedDamaged"/>. Any other stream that does not inflate makes the document unreadable (the
+    /// merger skips and reports it).
     /// </summary>
-    private static byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
+    private byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
     {
         byte[] inflated;
         try
@@ -565,11 +576,26 @@ internal sealed class PdfImporter : IDisposable
         }
         catch (InvalidDataException exception)
         {
-            throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
+            return contentStreams.Contains(reference)
+                ? PdfWriter.Deflate(DecodedDamaged(data))
+                : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
         }
 
         bool complete = data.Length >= 6 && Adler32(inflated) == BinaryPrimitives.ReadUInt32BigEndian(data[^4..]);
         return complete ? data.ToArray() : PdfWriter.Deflate(inflated);
+    }
+
+    /// <summary>
+    /// Damaged Flate data as PdfPig decodes it (the predictor, kept in the copied /DecodeParms, is
+    /// not applied), so the copy reads exactly as the source did. PdfPig passes data it cannot
+    /// decode at all through raw: that stream is copied empty. (The part a viewer decodes before
+    /// the damage can end inside an operator, which strict parsers reject.)
+    /// </summary>
+    private static byte[] DecodedDamaged(ReadOnlySpan<byte> data)
+    {
+        DictionaryToken flate = new(new Dictionary<NameToken, IToken> { [NameToken.Filter] = NameToken.FlateDecode });
+        byte[] decoded = new StreamToken(flate, data.ToArray()).Decode(DefaultFilterProvider.Instance).ToArray();
+        return decoded.AsSpan().SequenceEqual(data) ? [] : decoded;
     }
 
     private static uint Adler32(byte[] data)
