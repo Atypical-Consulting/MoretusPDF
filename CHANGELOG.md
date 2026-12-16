@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 
 Core:
@@ -78,3 +80,6 @@ Verification:
 - Font family names are case-insensitive for every face: faces registered under another casing of a family name are no longer ignored, so the face chosen no longer depends on the order in which spellings were registered.
 - Damaged PNGs (truncated data, bad dimensions, zlib errors, preset dictionary, out-of-range palette index) throw `InvalidDataException` or `NotSupportedException` instead of index or zlib exceptions. Images over 30 000 px per side are refused before decompression. JPEGs without a scan are rejected.
 - An empty FlateDecode stream is written as a valid zlib stream on .NET 10 too (its `ZLibStream` writes nothing for empty input).
+
+[Unreleased]: https://github.com/Atypical-Consulting/MoretusPDF/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Atypical-Consulting/MoretusPDF/releases/tag/v0.1.0
