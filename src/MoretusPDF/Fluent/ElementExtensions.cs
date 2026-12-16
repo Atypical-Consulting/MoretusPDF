@@ -292,6 +292,18 @@ public static partial class ElementExtensions
         change(created);
         return element.Set(created);
     }
+
+    /// <summary>Composes a reusable <see cref="IComponent"/> into this container.</summary>
+    public static void Component<T>(this IContainer element, T component)
+        where T : IComponent
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        component.Compose(element);
+    }
+
+    /// <summary>Creates a <typeparamref name="T"/> with its parameterless constructor and composes it into this container.</summary>
+    public static void Component<T>(this IContainer element)
+        where T : IComponent, new() => element.Component(new T());
 }
 
 /// <summary>Configures a line.</summary>
