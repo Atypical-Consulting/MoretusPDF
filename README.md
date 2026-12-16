@@ -132,7 +132,7 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 |---|---|
 | Document | `Document.Create`, `IDocument` (`Compose`, `GetMetadata`, `GetSettings`), `WithMetadata`, `WithSettings`, `GeneratePdf()`, `GeneratePdf(Stream)`, `GeneratePdf(string path)`; `DocumentMetadata` (title, author, subject, keywords, creator, producer, dates, `TimeProvider`) |
 | Page | `Size`, `Margin*`, `PageColor`, `DefaultTextStyle`, `Header`, `Content`, `Footer`, `Background`, `Foreground` |
-| Layout | `Column` (`Item`, `Spacing`); `Row` (`RelativeItem`, `ConstantItem`, `AutoItem`, `Spacing`); `Table` (`ColumnsDefinition`, `RelativeColumn`, `ConstantColumn`, `Header`, `Footer`, `Cell`, `ColumnSpan`, `RowSpan`, `Row(n)`/`Column(n)` placement, `ExtendLastCellsToTableBottom`); `Layers` (`Layer`, `PrimaryLayer`) |
+| Layout | `Column` (`Item`, `Spacing`); `Row` (`RelativeItem`, `ConstantItem`, `AutoItem`, `Spacing`); `Table` (`ColumnsDefinition`, `RelativeColumn`, `ConstantColumn`, `Header`, `Footer`, `Cell`, `ColumnSpan`, `RowSpan`, `Row(n)`/`Column(n)` placement, `ExtendLastCellsToTableBottom`); `Layers` (`Layer`, `PrimaryLayer`); `Grid`; `Decoration` (`Before`, `Content`, `After`); `Inlined`; `MultiColumn` (`Content`, `Spacer`, `BalanceHeight`); `IComponent` with `Component(...)` |
 | Pagination | `PageBreak`, `EnsureSpace`, `ShowEntire`, `ShowOnce`, `SkipOnce`, `ShowIf` |
 | Modifiers | `Padding*`, `Border*`, `Border(width, color)`, `BorderColor`, `Background`, `AlignLeft/Center/Right/Top/Middle/Bottom`, `Width`, `Height`, `Min/MaxWidth`, `Min/MaxHeight`, `Extend`, `ExtendHorizontal`, `ExtendVertical`, `Unconstrained`, `AspectRatio`, `ScaleToFit`, `Element`, `DefaultTextStyle`, `Hyperlink(url)` |
 | Transforms | `Rotate(angle)`, `RotateLeft`/`RotateLayoutCounterclockwise`, `RotateRight`/`RotateLayoutClockwise`, `Scale`, `ScaleHorizontal`, `ScaleVertical`, `FlipHorizontal`, `FlipVertical`, `TranslateX`/`OffsetX`, `TranslateY`/`OffsetY` (both the QuestPDF 2024.x and the 2026.x name) |
@@ -169,14 +169,14 @@ Images:
 
 Layout and links:
 - A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).
-- Not available: `MultiColumn`, `Grid`, `Decoration`, `Inlined`, dynamic components, `IComponent`, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
+- Not available: dynamic components, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
 
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
 - Files that need a user password are skipped; MoretusPDF does not decrypt them.
 
 Output:
-- No PDF/A, encryption, attachments, images or SVG output; only PDF.
+- PDF/A-2b only (`DocumentSettings.PDFA_Conformance = PDFA_Conformance.PDFA_2B`, deterministic, validated with veraPDF); no other PDF/A level, PDF/UA, encryption, attachments, images or SVG output; only PDF.
 
 ## Dependencies and licences
 

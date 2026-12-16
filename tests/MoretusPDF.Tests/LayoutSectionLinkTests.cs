@@ -144,3 +144,53 @@ public sealed class LayoutSectionLinkTests
         Assert.DoesNotContain("/Dests", System.Text.Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
     }
 }
+
+public sealed class SectionInteractionTests
+{
+    private static byte[] Build(bool balance, PDFA_Conformance conformance = PDFA_Conformance.None) => Document.Create(container => container.Page(page =>
+    {
+        page.Size(300, 400);
+        page.Margin(20);
+        page.Content().Column(column =>
+        {
+            column.Item().SectionLink("target").Text("Go to target").FontFamily("Roboto");
+            column.Item().MultiColumn(columns =>
+            {
+                columns.Columns(2);
+                if (balance)
+                {
+                    columns.BalanceHeight();
+                }
+
+                columns.Content().Column(content =>
+                {
+                    content.Item().Section("target").Text("Target heading").FontFamily("Roboto");
+                    for (int i = 0; i < 6; i++)
+                    {
+                        content.Item().Text($"Line {i}").FontFamily("Roboto");
+                    }
+                });
+            });
+        });
+    })).WithSettings(new DocumentSettings { PDFA_Conformance = conformance }).GeneratePdf();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_section_in_a_multicolumn_keeps_its_real_destination(bool balance)
+    {
+        // The section's first line sits just under the 20 pt margin and the 14 pt link line: measuring the columns on a scratch canvas must not record a destination.
+        double top = SectionDocs.Links(Build(balance)).Single().Top;
+
+        Assert.InRange(top, 360, 380);
+    }
+
+    [Fact]
+    public void Section_links_are_printable_annotations_in_a_pdfa_document()
+    {
+        byte[] pdf = Build(balance: true, PDFA_Conformance.PDFA_2B);
+
+        Assert.Single(SectionDocs.Links(pdf));
+        Assert.Contains("/F 4 ", System.Text.Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+    }
+}

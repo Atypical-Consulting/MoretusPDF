@@ -53,6 +53,9 @@ internal sealed class DocumentContainer : IDocumentContainer
     }
 }
 
+/// <summary>The PDF/A level being generated.</summary>
+internal sealed record PdfAConformance(int Part, string Level);
+
 internal static class DocumentRenderer
 {
     private const int MaxPages = 100_000;
@@ -69,6 +72,7 @@ internal static class DocumentRenderer
     /// </summary>
     public static byte[] Generate(IDocument document)
     {
+        PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)
@@ -92,14 +96,14 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
+            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
 
             // Nothing printed the page count or a section number: this pass does not depend on them, so it is final.
             bool again = (context.TotalPagesRead && pages.Count != total) || (context.SectionsRead && !context.Sections.SameAs(previous));
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, document.GetMetadata());
+                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance);
             }
 
             total = pages.Count;
@@ -107,9 +111,16 @@ internal static class DocumentRenderer
         }
     }
 
-    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
+    private static PdfAConformance? Conformance(DocumentSettings settings) => settings.PDFA_Conformance switch
     {
-        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = [];
+        PDFA_Conformance.None => null,
+        PDFA_Conformance.PDFA_2B => new PdfAConformance(2, "B"),
+        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b only (PDFA_Conformance.PDFA_2B)."),
+    };
+
+    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
+    {
+        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = [];
         context = new(resources) { TotalPages = total, PreviousSections = previous };
         int emptyPages = 0;
         foreach (PageSet set in sets)
@@ -154,7 +165,7 @@ internal static class DocumentRenderer
                 canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
                 DrawLayer(context, set.Foreground, page);
 
-                pages.Add((set, canvas.ToBytes(), canvas.Links));
+                pages.Add((set, canvas.ToBytes(), canvas.Links, canvas.UsesTransparency));
                 if (plan.IsFull)
                 {
                     break;
@@ -182,7 +193,7 @@ internal static class DocumentRenderer
     }
 
     /// <summary>A link to, or a page number of, a section that was never drawn fails the document, in the final pass only.</summary>
-    private static void CheckSections(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, RenderContext context)
+    private static void CheckSections(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, RenderContext context)
     {
         IEnumerable<string> referenced = pages.SelectMany(page => page.Links).Select(link => link.Section).OfType<string>().Concat(context.SectionNamesRead);
         string? missing = referenced.Order(StringComparer.Ordinal).FirstOrDefault(name => !context.Sections.TryGet(name, out _));
@@ -192,14 +203,19 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata)
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance)
     {
+        if (conformance is not null)
+        {
+            RefuseNonConforming(resources);
+        }
+
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, bool transparent) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
             StringBuilder annotations = new();
@@ -214,12 +230,12 @@ internal static class DocumentRenderer
                 annotations.Append(']');
             }
 
-            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R{annotations} >>"));
+            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R{annotations}{(conformance is not null && transparent ? " /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>" : string.Empty)} >>"));
         }
 
         writer.Set(resourcesId, resources.Write(writer));
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{PdfAEntries(writer, metadata, conformance)} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)));
     }
 
@@ -245,6 +261,38 @@ internal static class DocumentRenderer
         return $" /Names << /Dests << /Names [{names.ToString().TrimStart()}] >> >>";
     }
 
+    /// <summary>Throws for what PDF/A-2b cannot hold, before any byte is returned.</summary>
+    private static void RefuseNonConforming(DocumentResources resources)
+    {
+        if (resources.UsesNotdef)
+        {
+            throw new DocumentDrawingException("PDF/A forbids the .notdef glyph: the document contains a character that no registered font has. Register a font that has it.");
+        }
+
+        if (resources.HasCmykImages)
+        {
+            throw new DocumentDrawingException("PDF/A output cannot contain a CMYK JPEG (DeviceCMYK under an sRGB output intent). Convert the image to RGB.");
+        }
+
+        if (resources.HasImportedPages)
+        {
+            throw new DocumentDrawingException("PDF/A output cannot contain PdfPage(...): imported PDF content is not verified for conformance.");
+        }
+    }
+
+    /// <summary>The catalog entries of a PDF/A file: uncompressed XMP metadata and an sRGB output intent.</summary>
+    private static string PdfAEntries(PdfWriter writer, DocumentMetadata metadata, PdfAConformance? conformance)
+    {
+        if (conformance is null)
+        {
+            return string.Empty;
+        }
+
+        int xmp = writer.AddStream(" /Type /Metadata /Subtype /XML", XmpMetadata.Build(metadata, conformance.Part, conformance.Level), compress: false);
+        int icc = writer.AddStream(" /N 3", ColorProfiles.SRgb);
+        return $" /Metadata {xmp} 0 R /OutputIntents [<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB IEC61966-2.1) /Info (sRGB IEC61966-2.1) /DestOutputProfile {icc} 0 R >>]";
+    }
+
     private static string Info(DocumentMetadata metadata)
     {
         StringBuilder info = new("<<");
@@ -262,8 +310,7 @@ internal static class DocumentRenderer
         Entry("Keywords", metadata.Keywords);
         Entry("Creator", metadata.Creator);
         Entry("Producer", metadata.Producer);
-        DateTimeOffset? created = metadata.CreationDate ?? metadata.TimeProvider?.GetUtcNow();
-        DateTimeOffset? modified = metadata.ModifiedDate ?? created;
+        (DateTimeOffset? created, DateTimeOffset? modified) = XmpMetadata.Dates(metadata);
         if (created is DateTimeOffset creation)
         {
             info.Append(CultureInfo.InvariantCulture, $" /CreationDate {Date(creation)}");

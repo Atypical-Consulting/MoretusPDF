@@ -11,11 +11,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+Layout:
+- `Decoration` (`Before`, `Content`, `After`): a block drawn above and a block drawn below the content on every page the content spans.
+- `Grid` (`Columns`, `Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right`, `Item(columns)`): items spanning a number of columns, packed into rows.
+- `Inlined` (`Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right/Justify/SpaceAround`, `BaselineTop/Middle/Bottom`, `Item`): items wrapped into lines, with page breaks between lines and never inside an item.
+- `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`): one content flowing through several columns of a page. A page break inside the content ends the column.
+- `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
+
 QuestPDF compatibility:
 - `Section(name)`, `SectionLink(name)` (container and `TextDescriptor.SectionLink(text, name)`), and the section page numbers `BeginPageNumberOfSection`, `EndPageNumberOfSection`, `PageNumberWithinSection` and `TotalPagesWithinSection`, so a table of contents with clickable entries can be built. Sections are written as named destinations (a catalog `/Names /Dests` tree) and links as GoTo actions, so they survive `PdfMerger`. A document that only links stays single-pass; one that prints section numbers re-lays out like `TotalPages` does. A link to or number of a section that is never drawn throws `DocumentLayoutException`. Documents without sections are byte-identical.
 - The QuestPDF 2026.x names for members that already existed, accepted next to the 2024.x names (neither is obsolete): `OffsetX`/`OffsetY` (`TranslateX`/`TranslateY`), `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (`RotateRight`/`RotateLeft`), `Settings.UseSystemFonts`, `Settings.ThrowOnMissingTextGlyphs` and `Settings.EnableDetailedLayoutErrors`, `FontManager.RegisterFontFromStream`, and `Border(width, color)`. Defaults do not follow QuestPDF 2026.9.0: `ThrowOnMissingTextGlyphs` stays `false`, and fonts still come only from `FontManager`.
 - `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.
 - `docs/porting-from-questpdf.md` now covers QuestPDF 2024.x and 2026.x (checked against 2026.9.2), with a table of the 2025-2026 renames and the alias policy.
+
+Fixed with sections:
+- A `Section` inside `MultiColumn` recorded its destination while the columns were measured on a scratch canvas, so the link jumped to the wrong spot; the measuring pass no longer records sections.
+
+PDF/A:
+- `DocumentSettings.PDFA_Conformance` (QuestPDF 2026.x name) with `PDFA_Conformance.PDFA_2B` generates PDF/A-2b: uncompressed XMP metadata mirroring `/Info`, an embedded sRGB output intent (ICC sRGB2014) and transparency page groups. The output is deterministic and validated with veraPDF in CI. PDF/A mode throws `DocumentDrawingException` for a character no registered font has, a CMYK JPEG and `PdfPage`; `PDFA_3B` and unknown levels throw `NotSupportedException`. Without it the output is byte-identical to before.
 
 ## [0.1.0] - 2026-12-16
 

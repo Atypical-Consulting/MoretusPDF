@@ -1022,4 +1022,9 @@ internal sealed class TextElement : Element
         resume = default;
         cache = null;
     }
+
+    // The layout cache is keyed on the resume position, so the position is the whole pagination state.
+    public override object? SaveState() => resume;
+
+    public override void RestoreState(object? state) => resume = (Resume)state!;
 }

@@ -69,4 +69,12 @@ internal sealed class ColumnElement : Element
         current = 0;
         base.Reset();
     }
+
+    public override object? SaveState() => (current, SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (current, object? children) = ((int, object?))state!;
+        RestoreChildren(children);
+    }
 }

@@ -315,6 +315,54 @@ public static partial class ElementExtensions
 
     /// <summary>Sets a uniform border of <paramref name="value"/> points in <paramref name="color"/>; same as <c>Border(value).BorderColor(color)</c>.</summary>
     public static IContainer Border(this IContainer element, float value, string color) => element.Border(value).BorderColor(color);
+
+    /// <summary>Composes a reusable <see cref="IComponent"/> into this container.</summary>
+    public static void Component<T>(this IContainer element, T component)
+        where T : IComponent
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        component.Compose(element);
+    }
+
+    /// <summary>Creates a <typeparamref name="T"/> with its parameterless constructor and composes it into this container.</summary>
+    public static void Component<T>(this IContainer element)
+        where T : IComponent, new() => element.Component(new T());
+
+    /// <summary>Items spanning a number of columns of a grid, packed into rows.</summary>
+    public static void Grid(this IContainer element, Action<GridDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        GridDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Build());
+    }
+
+    /// <summary>Content with a block repeated above it (<c>Before</c>) and below it (<c>After</c>) on every page it spans.</summary>
+    public static void Decoration(this IContainer element, Action<DecorationDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        DecorationDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Decoration);
+    }
+
+    /// <summary>Items placed left to right and wrapped into lines, for example tags or cards; pages break between lines.</summary>
+    public static void Inlined(this IContainer element, Action<InlinedDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        InlinedDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Inlined);
+    }
+
+    /// <summary>One content flowing through several columns of the page, then on to the next page.</summary>
+    public static void MultiColumn(this IContainer element, Action<MultiColumnDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        MultiColumnDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.MultiColumn);
+    }
 }
 
 /// <summary>Configures a line.</summary>

@@ -178,8 +178,16 @@ internal sealed class Canvas
     }
 
     /// <summary>Operators that wrap a partially transparent paint in its own graphics state (nothing when opaque).</summary>
-    private (string Open, string Close) Opacity(PdfColor color) =>
-        color.A == 255 ? (string.Empty, string.Empty) : ($"q /{resources.Opacity(color.A)} gs ", " Q");
+    private (string Open, string Close) Opacity(PdfColor color)
+    {
+        if (color.A == 255)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        UsesTransparency = true;
+        return ($"q /{resources.Opacity(color.A)} gs ", " Q");
+    }
 
     /// <summary>
     /// Shows laid-out glyphs. Kerning becomes TJ adjustments, so the drawn advance of every glyph is
@@ -267,6 +275,7 @@ internal sealed class Canvas
     public void DrawImage(ImageData image, float x, float y, float width, float height)
     {
         string name = resources.Image(image);
+        UsesTransparency |= image.SoftMask is not null;
 
         // Maps the unit square of the image (row 0 at the top) onto the box, applying the EXIF
         // orientation in the flipped page space: the JPEG data itself stays untouched.
@@ -303,4 +312,7 @@ internal sealed class Canvas
 
         return offset == bytes.Length ? bytes : bytes[..offset];
     }
+
+    /// <summary>True once the page paints with partial opacity or a soft-masked image: PDF/A pages then declare a transparency group.</summary>
+    public bool UsesTransparency { get; private set; }
 }
