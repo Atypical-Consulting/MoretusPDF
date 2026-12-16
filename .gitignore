@@ -6,3 +6,8 @@ artifacts/
 .idea/
 TestResults/
 tests/**/output/
+
+# Agent tooling (tagout kit): worktrees and decision telemetry stay out of commits
+.claude/worktrees/
+.worktrees/
+.claude/decision-events.jsonl
