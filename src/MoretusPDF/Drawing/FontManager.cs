@@ -158,6 +158,25 @@ public static class FontManager
             Volatile.Write(ref resolved, new());
         }
     }
+
+    /// <summary>Same as <see cref="RegisterFont(Stream)"/>; the name QuestPDF uses since 2026.9.0.</summary>
+    public static void RegisterFontFromStream(Stream stream) => RegisterFont(stream);
+
+    /// <summary>Same as <see cref="RegisterFont(Stream)"/> for a font file on disk; the name QuestPDF uses since 2026.9.0.</summary>
+    public static void RegisterFontFromFile(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(filePath);
+        using FileStream file = File.OpenRead(filePath);
+        RegisterFont(file);
+    }
+
+    /// <summary>Same as <see cref="RegisterFont(Stream)"/> for the bytes of a font file; the name QuestPDF uses since 2026.9.0.</summary>
+    public static void RegisterFontFromBinaryData(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using MemoryStream stream = new(data, writable: false);
+        RegisterFont(stream);
+    }
 }
 
 /// <summary>A face plus the synthetic emboldening/slant needed to honour the requested style.</summary>

@@ -52,4 +52,28 @@ public static class Settings
         get => checkGlyphs;
         set => checkGlyphs = value;
     }
+
+    /// <summary>Same as <see cref="UseEnvironmentFonts"/>; the name QuestPDF uses since 2026.9.0. Ignored, always false.</summary>
+    public static bool UseSystemFonts
+    {
+        get => false;
+        set => _ = value;
+    }
+
+    /// <summary>Same as <see cref="EnableDebugging"/>; the name QuestPDF uses since 2026.9.0. Ignored, always false.</summary>
+    public static bool EnableDetailedLayoutErrors
+    {
+        get => false;
+        set => _ = value;
+    }
+
+    /// <summary>
+    /// Same as <see cref="CheckIfAllTextGlyphsAreAvailable"/> (one shared state); the name QuestPDF uses since 2026.9.0.
+    /// Unlike QuestPDF 2026.9.0 it defaults to false.
+    /// </summary>
+    public static bool ThrowOnMissingTextGlyphs
+    {
+        get => CheckIfAllTextGlyphsAreAvailable;
+        set => CheckIfAllTextGlyphsAreAvailable = value;
+    }
 }

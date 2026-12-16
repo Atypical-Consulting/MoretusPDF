@@ -72,6 +72,12 @@ public static class RotateExtensions
 
         return element.Modify<RotateElement>(r => r.Angle += angle);
     }
+
+    /// <summary>Same as <see cref="RotateLeft(IContainer)"/>; the name QuestPDF uses since 2026.7.3.</summary>
+    public static IContainer RotateLayoutCounterclockwise(this IContainer element) => element.RotateLeft();
+
+    /// <summary>Same as <see cref="RotateRight(IContainer)"/>; the name QuestPDF uses since 2026.7.3.</summary>
+    public static IContainer RotateLayoutClockwise(this IContainer element) => element.RotateRight();
 }
 
 /// <summary>Scaling and mirroring modifiers.</summary>
@@ -129,4 +135,14 @@ public static class TranslateExtensions
     private static float Finite(float value) => float.IsFinite(value)
         ? value
         : throw new ArgumentOutOfRangeException(nameof(value), value, "The offset must be a finite number.");
+}
+
+/// <summary>The names QuestPDF 2026.6.0 gave to <see cref="TranslateExtensions"/>; the layout is unchanged.</summary>
+public static class OffsetExtensions
+{
+    /// <summary>Same as <see cref="TranslateExtensions.TranslateX(IContainer, float, Unit)"/>; the name QuestPDF uses since 2026.6.0.</summary>
+    public static IContainer OffsetX(this IContainer element, float value, Unit unit = Unit.Point) => element.TranslateX(value, unit);
+
+    /// <summary>Same as <see cref="TranslateExtensions.TranslateY(IContainer, float, Unit)"/>; the name QuestPDF uses since 2026.6.0.</summary>
+    public static IContainer OffsetY(this IContainer element, float value, Unit unit = Unit.Point) => element.TranslateY(value, unit);
 }
