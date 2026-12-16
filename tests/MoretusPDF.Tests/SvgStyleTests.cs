@@ -1,4 +1,5 @@
 using MoretusPDF.Fluent;
+using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Tests;
 
@@ -168,5 +169,25 @@ public sealed class SvgStyleTests
             </svg>
             """));
         Visual.AssertMatchesGolden("svg-dashes", pdf, 0);
+    }
+
+    [Fact]
+    public void A_translucent_svg_in_a_PDFA_document_gets_a_transparency_group()
+    {
+        static byte[] Make(string shape) => Document
+            .Create(container => container.Page(page => page.Content().Width(50).Svg(
+                """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">""" + shape + "</svg>")))
+            .WithMetadata(new DocumentMetadata { Title = "SVG", CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_2B })
+            .GeneratePdf();
+
+        byte[] translucent = Make("""<rect width="10" height="10" fill="red" fill-opacity="0.5"/>""");
+        Assets.Save("svg-pdfa-translucent.pdf", translucent);
+        Assert.Contains("/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>", System.Text.Encoding.Latin1.GetString(translucent), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(translucent, "2b"));
+
+        byte[] opaque = Make("""<rect width="10" height="10" fill="red"/>""");
+        Assert.DoesNotContain("/Transparency", System.Text.Encoding.Latin1.GetString(opaque), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(opaque, "2b"));
     }
 }

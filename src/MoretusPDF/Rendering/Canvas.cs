@@ -304,6 +304,7 @@ internal sealed class Canvas
     public void DrawSvg(Svg.SvgDrawing drawing, float x, float y, float width, float height)
     {
         string name = resources.Svg(drawing);
+        UsesTransparency |= drawing.Alphas.Count > 0;
 
         // The scale keeps 9 decimals: a large drawing in a small box has a factor far below 1.
         string scaleX = Svg.SvgContentWriter.Precise((double)width / drawing.Width);
