@@ -71,7 +71,7 @@ jobs:
           path: ${{ runner.temp }}/coverage/*.xml
           if-no-files-found: ignore
 
-      # Generated PDFs, files that failed validation (*.invalid) and visual diffs (visual/*.png).
+      # Generated PDFs, files that failed validation (*.invalid.pdf) and visual diffs (visual/*.png).
       - name: Upload generated PDFs and visual diffs
         if: failure()
         uses: actions/upload-artifact@v4

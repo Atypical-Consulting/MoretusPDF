@@ -77,7 +77,7 @@ public sealed partial class PdfValidationTests
 
         Assert.Throws<InvalidDataException>(() => Assets.Save("validation-broken.pdf", broken));
         Assert.False(File.Exists(path));
-        Assert.True(File.Exists($"{path}.{Environment.ProcessId}.invalid"));
+        Assert.True(File.Exists(Assets.Pending(path)));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed partial class PdfValidationTests
         Assert.SkipWhen(PdfValidation.QpdfPath is null, "qpdf is not on PATH (CI installs it).");
         Match length = StreamLength().Match(Encoding.Latin1.GetString(Valid));
         byte[] broken = Mutate(Valid, length.Value, $"/Length {int.Parse(length.Groups[1].Value, CultureInfo.InvariantCulture) - 1}>>");
-        string path = Path.Combine(Assets.OutputDirectory, $"validation-qpdf.pdf.{Environment.ProcessId}.invalid");
+        string path = Assets.Pending(Path.Combine(Assets.OutputDirectory, "validation-qpdf.pdf"));
         Directory.CreateDirectory(Assets.OutputDirectory);
         File.WriteAllBytes(path, broken);
 

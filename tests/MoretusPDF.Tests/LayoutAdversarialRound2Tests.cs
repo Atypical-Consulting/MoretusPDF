@@ -17,11 +17,8 @@ public sealed class LayoutAdversarialRound2Timing
     /// </summary>
     private static long Milliseconds(Action<IContainer> content) => Enumerable.Range(0, 3).Min(_ =>
     {
-        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
-        TimeSpan start = process.TotalProcessorTime;
-        byte[] pdf = Placed.Page(content);
-        process.Refresh();
-        long elapsed = (long)(process.TotalProcessorTime - start).TotalMilliseconds;
+        byte[] pdf = [];
+        long elapsed = (long)CpuTime.PerRun(() => pdf = Placed.Page(content));
         Assert.True(Placed.PageCount(pdf) > 30);
         return elapsed;
     });

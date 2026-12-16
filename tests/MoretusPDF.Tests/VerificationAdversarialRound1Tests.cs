@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
 using MoretusPDF.Operations;
@@ -73,19 +72,13 @@ public sealed class VerificationAdversarialRound1Tests
     private static double Paragraph(int words)
     {
         string text = string.Join(' ', Enumerable.Range(0, words).Select(i => $"mot{i}"));
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        using Process process = Process.GetCurrentProcess();
-        TimeSpan start = process.TotalProcessorTime;
-        _ = Document.Create(container => container.Page(page =>
+        return CpuTime.PerRun(() => _ = Document.Create(container => container.Page(page =>
         {
             page.Size(PageSizes.A5);
             page.Margin(20);
             page.DefaultTextStyle(x => x.FontFamily("Roboto").FontSize(9));
             page.Content().Text(text);
-        })).GeneratePdf();
-        process.Refresh();
-        return (process.TotalProcessorTime - start).TotalMilliseconds;
+        })).GeneratePdf());
     }
 }
 

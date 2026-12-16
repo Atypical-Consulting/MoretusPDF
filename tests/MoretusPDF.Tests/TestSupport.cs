@@ -46,16 +46,50 @@ internal static class Assets
 
     /// <summary>
     /// Saves a generated PDF and validates it strictly (<see cref="PdfValidation"/>). An invalid file
-    /// is kept as <c>name.pid.invalid</c> for inspection (CI uploads it) and the call throws.
+    /// is kept as <c>name.pid.invalid.pdf</c> for inspection (CI uploads it) and the call throws.
     /// </summary>
     public static void Save(string name, byte[] pdf)
     {
         Directory.CreateDirectory(OutputDirectory);
         string path = System.IO.Path.Combine(OutputDirectory, name);
-        string pending = $"{path}.{Environment.ProcessId}.invalid"; // each target framework runs in its own process
+        string pending = Pending(path);
         File.WriteAllBytes(pending, pdf);
         PdfValidation.Validate(pdf, pending);
         File.Move(pending, path, overwrite: true);
+    }
+
+    /// <summary>
+    /// Where a PDF waits for validation: unique per process (each target framework runs in its own),
+    /// and still ending in .pdf, because Ubuntu's AppArmor profile lets qpdf open only *.pdf files.
+    /// </summary>
+    public static string Pending(string path) => System.IO.Path.ChangeExtension(path, $"{Environment.ProcessId}.invalid.pdf");
+}
+
+/// <summary>
+/// CPU time of this process spent by one run of some work. Process CPU time advances in steps of
+/// about 15.6 ms on Windows, so a run shorter than that reads as 0 ms: the work is repeated until
+/// it has used at least the given minimum (in ms), and the time of one run is returned.
+/// </summary>
+internal static class CpuTime
+{
+    public static double PerRun(Action work, double minimum = 250)
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        TimeSpan start = process.TotalProcessorTime;
+        int runs = 0;
+        double elapsed;
+        do
+        {
+            work();
+            runs++;
+            process.Refresh();
+            elapsed = (process.TotalProcessorTime - start).TotalMilliseconds;
+        }
+        while (elapsed < minimum);
+
+        return elapsed / runs;
     }
 }
 

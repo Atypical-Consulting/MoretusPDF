@@ -94,13 +94,8 @@ public sealed class LayoutAdversarialRound1Tests
     private static double CpuMilliseconds(int words)
     {
         string text = string.Join(" ", Enumerable.Range(0, words).Select(i => $"w{i}"));
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
-        TimeSpan start = process.TotalProcessorTime;
-        byte[] pdf = Placed.Page(content => content.Text(text));
-        process.Refresh();
-        double elapsed = (process.TotalProcessorTime - start).TotalMilliseconds;
+        byte[] pdf = [];
+        double elapsed = CpuTime.PerRun(() => pdf = Placed.Page(content => content.Text(text)));
         Assert.True(Placed.PageCount(pdf) > words / 1_000);
         return elapsed;
     }
