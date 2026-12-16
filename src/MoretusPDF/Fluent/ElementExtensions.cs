@@ -200,6 +200,27 @@ public static partial class ElementExtensions
     }
 
     /// <summary>
+    /// An SVG document drawn as vectors: <paramref name="svg"/> is SVG markup when it starts with
+    /// '&lt;' (after leading whitespace), otherwise the path of an SVG file. Scaling defaults to
+    /// <see cref="SvgImageDescriptor.FitWidth"/>. To draw the same SVG several times, parse it once
+    /// with <see cref="SvgImage.FromText"/> or <see cref="SvgImage.FromFile"/>.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The document is not a usable SVG document.</exception>
+    /// <exception cref="NotSupportedException">The document uses an SVG feature MoretusPDF does not draw; the message names it.</exception>
+    public static SvgImageDescriptor Svg(this IContainer element, string svg)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        return element.Svg(svg.AsSpan().TrimStart().StartsWith('<') ? SvgImage.FromText(svg) : SvgImage.FromFile(svg));
+    }
+
+    /// <summary>A shared SVG drawing, parsed once: see <see cref="SvgImage"/>.</summary>
+    public static SvgImageDescriptor Svg(this IContainer element, SvgImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new SvgImageDescriptor(element.Set(new SvgElement(image.Drawing)));
+    }
+
+    /// <summary>
     /// A page of an existing PDF, drawn unchanged as vector graphics and scaled to fit, for example
     /// <c>page.Background().PdfPage(formTemplate)</c> to print values over an official form.
     /// </summary>

@@ -279,6 +279,13 @@ internal sealed class Canvas
         content.Append(CultureInfo.InvariantCulture, $"q {Num(scale)} 0 0 {Num(-scale)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
     }
 
+    /// <summary>Draws an SVG drawing (a Form XObject written once per document) stretched to the given box.</summary>
+    public void DrawSvg(Svg.SvgDrawing drawing, float x, float y, float width, float height)
+    {
+        string name = resources.Svg(drawing);
+        content.Append(CultureInfo.InvariantCulture, $"q {Num(width / drawing.Width)} 0 0 {Num(-height / drawing.Height)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
+    }
+
     public byte[] ToBytes()
     {
         // The content is ASCII, so one byte per character: encode the chunks straight into the result.

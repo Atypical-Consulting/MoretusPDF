@@ -26,6 +26,9 @@ internal sealed class DocumentResources
     private readonly Dictionary<(string Hash, int Page), (byte[] Pdf, string Name)> forms = [];
     private readonly Dictionary<byte[], string> templateHashes = new(ReferenceEqualityComparer.Instance);
 
+    // SVG drawings by content hash, in first-use order: one Form XObject per distinct drawing.
+    private readonly Dictionary<string, (Svg.SvgDrawing Drawing, string Name)> svgs = new(StringComparer.Ordinal);
+
     public FontUsage Font(OpenTypeFont font)
     {
         if (!fonts.TryGetValue(font, out FontUsage? usage))
@@ -77,6 +80,30 @@ internal sealed class DocumentResources
         return entry.Name;
     }
 
+    /// <summary>Name of the Form XObject of an SVG drawing; identical drawings share one.</summary>
+    public string Svg(Svg.SvgDrawing drawing)
+    {
+        if (!svgs.TryGetValue(drawing.Hash, out (Svg.SvgDrawing Drawing, string Name) entry))
+        {
+            entry = (drawing, string.Create(CultureInfo.InvariantCulture, $"Sv{svgs.Count + 1}"));
+            svgs.Add(drawing.Hash, entry);
+        }
+
+        return entry.Name;
+    }
+
+    private static int WriteSvg(PdfWriter writer, Svg.SvgDrawing drawing)
+    {
+        StringBuilder states = new();
+        foreach (Svg.SvgAlpha alpha in drawing.Alphas)
+        {
+            states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill / 255.0)} /CA {Num(alpha.Stroke / 255.0)} >>");
+        }
+
+        string resources = states.Length == 0 ? " /Resources << >>" : $" /Resources << /ExtGState <<{states} >> >>";
+        return writer.AddStream($" /Type /XObject /Subtype /Form /BBox [0 0 {Num(drawing.Width)} {Num(drawing.Height)}]{resources}", drawing.Content);
+    }
+
     /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
     public string Write(PdfWriter writer)
     {
@@ -97,6 +124,11 @@ internal sealed class DocumentResources
         {
             using PdfImporter importer = new(pdf, writer);
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
+        }
+
+        foreach ((Svg.SvgDrawing drawing, string name) in svgs.Values)
+        {
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {WriteSvg(writer, drawing)} 0 R");
         }
 
         StringBuilder states = new();
