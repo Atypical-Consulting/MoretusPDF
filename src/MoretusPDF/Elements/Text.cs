@@ -187,7 +187,7 @@ internal sealed class TextElement : Element
     // Lines of static text by width and resume point, kept across the layout passes of one generation
     // (Reset clears the cache but not this): a second pass lays out the same text at the same widths.
     // Only layout data, never pagination state. Text with a page number span depends on the page
-    // context and never uses it.
+    // context and never uses it. Both are set by ApplyTextStyle, which runs after the spans are final.
     private Dictionary<(float Width, Resume Resume), (float Height, bool Complete, List<Line> Lines)>? memo;
     private bool hasDynamic;
 

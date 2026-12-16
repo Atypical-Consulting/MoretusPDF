@@ -77,6 +77,7 @@ internal static class PdfFormat
         return length;
     }
 
+    /// <summary>A text string for the document information dictionary (UTF-16BE with BOM when not ASCII).</summary>
     public static string TextString(string value)
     {
         bool ascii = value.All(c => c is >= ' ' and < (char)0x7F);
