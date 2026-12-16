@@ -31,6 +31,10 @@ internal sealed class PdfImporter : IDisposable
 
     // Page content streams judged by Content(): damaged ones are copied up to the damage.
     private readonly HashSet<IndirectReference> contentStreams = [];
+
+    // Set by ImportAsForm: a PdfPage template has no skip-and-report fallback, so any damaged
+    // Flate stream is copied as far as it decodes instead of failing the generation.
+    private bool asForm;
     private readonly bool keepNamedDestinations;
     private Dictionary<string, IToken>? destinations;
 
@@ -155,6 +159,7 @@ internal sealed class PdfImporter : IDisposable
             Write(resources, dictionary);
         }
 
+        asForm = true;
         int id = writer.AddStream(dictionary.ToString(), Content(attributes));
         Flush();
         return id;
@@ -454,7 +459,8 @@ internal sealed class PdfImporter : IDisposable
                         continue;
                     }
 
-                    data = inflated;
+                    // Close the string it stops inside, or it swallows the streams after it.
+                    data = PdfRepair.CloseOpenTokens(inflated);
                 }
                 else if (inflated is not null && !stream.StreamDictionary.Data.ContainsKey("DecodeParms"))
                 {
@@ -531,19 +537,46 @@ internal sealed class PdfImporter : IDisposable
             int id = map[reference];
             if (token is StreamToken stream)
             {
+                // Flate behind other filters ([/ASCII85Decode /FlateDecode]) is judged like plain
+                // Flate, the way Content() judges it; when damaged, it is written back as plain Flate.
+                byte[] data;
+                bool rewritten = false;
+                if (FirstFilter(stream.StreamDictionary) is "FlateDecode" or "Fl")
+                {
+                    data = CheckedFlate(stream.Data.Span, reference);
+                }
+                else if (Inflated(stream, out bool damaged) is { } inflated && damaged)
+                {
+                    data = Repaired(inflated, damaged, reference, cause: null);
+                    rewritten = true;
+                }
+                else
+                {
+                    data = stream.Data.ToArray();
+                }
+
                 StringBuilder dictionary = new("<<");
                 foreach ((string key, IToken value) in stream.StreamDictionary.Data)
                 {
-                    if (key != "Length")
+                    if (key != "Length" && !(rewritten && key is "Filter" or "DecodeParms"))
                     {
                         dictionary.Append(' ').Append(Name(key)).Append(' ');
                         Write(value, dictionary);
                     }
                 }
 
-                byte[] data = FirstFilter(stream.StreamDictionary) == "FlateDecode"
-                    ? CheckedFlate(stream.Data.Span, reference)
-                    : stream.Data.ToArray();
+                if (rewritten)
+                {
+                    // Only the Flate filter remains, with its own parameters (a predictor stays encoded).
+                    dictionary.Append(" /Filter /FlateDecode");
+                    if (Resolve(stream.StreamDictionary.Data.GetValueOrDefault("DecodeParms")) is ArrayToken { Length: > 0 } parameters
+                        && Resolve(parameters.Data[^1]) is DictionaryToken flate)
+                    {
+                        dictionary.Append(" /DecodeParms ");
+                        Write(flate, dictionary);
+                    }
+                }
+
                 dictionary.Append(CultureInfo.InvariantCulture, $" /Length {data.Length} >>");
                 writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), data));
                 continue;
@@ -571,7 +604,7 @@ internal sealed class PdfImporter : IDisposable
     /// partway is re-compressed as far as it decodes, with the string it stops inside closed (<see cref="PdfRepair.Inflate"/>, the decoder
     /// <see cref="Content"/> judged it with), so a merged page shows what the same page drawn with
     /// <c>PdfPage</c> shows; when that part paints nothing it is copied empty. Any other stream that
-    /// does not inflate makes the document unreadable (the merger skips and reports it).
+    /// does not inflate is handled by <see cref="Repaired"/>.
     /// </summary>
     private byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
     {
@@ -591,14 +624,8 @@ internal sealed class PdfImporter : IDisposable
         }
         catch (InvalidDataException exception)
         {
-            if (!contentStreams.Contains(reference))
-            {
-                throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({exception.Message})", exception);
-            }
-
-            byte[] repaired = PdfRepair.Inflate(data, out bool damaged);
-            repaired = damaged ? PdfRepair.CloseOpenTokens(repaired) : repaired;
-            return PdfWriter.Deflate(PdfRepair.Paints(repaired) ? repaired : []);
+            byte[] decoded = PdfRepair.Inflate(data, out bool damaged);
+            return Repaired(decoded, damaged, reference, exception);
         }
         finally
         {
@@ -772,6 +799,25 @@ internal sealed class PdfImporter : IDisposable
     };
 
     private sealed record PageNode(IndirectReference Reference, Dictionary<string, IToken> Attributes);
+
+    /// <summary>
+    /// What to write for Flate data that does not inflate cleanly, decoded as viewers decode it.
+    /// A page content stream keeps what decodes, with the string it stops inside closed, or nothing
+    /// when that part paints nothing. In a <c>PdfPage</c> template any other stream keeps what
+    /// decodes too. Elsewhere the document is unreadable: the merger skips and reports it.
+    /// </summary>
+    private byte[] Repaired(byte[] decoded, bool damaged, IndirectReference reference, Exception? cause)
+    {
+        if (contentStreams.Contains(reference))
+        {
+            byte[] content = damaged ? PdfRepair.CloseOpenTokens(decoded) : decoded;
+            return PdfWriter.Deflate(PdfRepair.Paints(content) ? content : []);
+        }
+
+        return asForm
+            ? PdfWriter.Deflate(decoded)
+            : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({cause?.Message ?? "damaged data"})", cause);
+    }
 }
 
 /// <summary>A copied top-level outline item: its object id, its entries without links, and how many items it shows.</summary>
