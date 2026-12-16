@@ -175,4 +175,49 @@ public sealed class LayoutMultiColumnTests
             Assert.Same(columns.Spacer(), columns.Spacer());
         }));
     }
+
+    [Fact]
+    public void A_table_in_the_content_draws_every_cell_once()
+    {
+        byte[] pdf = Placed.Page(content => content.MultiColumn(columns => columns.Content().Table(table =>
+        {
+            table.ColumnsDefinition(definition =>
+            {
+                definition.RelativeColumn();
+                definition.RelativeColumn();
+            });
+            table.Header(header => header.Cell().ColumnSpan(2).Text("HEAD"));
+            for (int i = 0; i < 120; i++)
+            {
+                table.Cell().Text($"n{i}");
+            }
+        })));
+        Assets.Save("layout-multicolumn-table.pdf", pdf);
+
+        List<PlacedWord> words = Placed.Words(pdf);
+        Assert.Equal(Enumerable.Range(0, 120), NumberWords(pdf).Select(Number).Order());
+        Assert.True(words.Count(w => w.Text == "HEAD") >= Placed.PageCount(pdf));
+    }
+
+    [Fact]
+    public void BalanceHeight_levels_a_long_text_on_its_last_page()
+    {
+        byte[] pdf = Placed.Page(content => content.MultiColumn(columns =>
+        {
+            columns.Spacing(Gap);
+            columns.BalanceHeight();
+            columns.Content().Text(string.Join(" ", Enumerable.Range(0, 700).Select(i => $"n{i}")));
+        }));
+        Assets.Save("layout-multicolumn-balance-text.pdf", pdf);
+
+        List<PlacedWord> words = NumberWords(pdf);
+        int last = Placed.PageCount(pdf);
+        Assert.True(last >= 2);
+        List<PlacedWord> left = [.. words.Where(w => w.Page == last && InLeftColumn(w))];
+        List<PlacedWord> right = [.. words.Where(w => w.Page == last && !InLeftColumn(w))];
+        double line = words.Where(w => w.Page == 1).Select(w => w.Baseline).Distinct().Order().Take(2).Aggregate((a, b) => b - a);
+        Assert.NotEmpty(right);
+        Assert.True(Math.Abs(left.Max(w => w.Baseline) - right.Max(w => w.Baseline)) <= line + Placed.Tolerance);
+        Assert.Equal(Enumerable.Range(0, 700), words.Select(Number));
+    }
 }

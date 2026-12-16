@@ -137,4 +137,22 @@ public sealed class LayoutStateSnapshotTests
             Assert.True(type.GetMethod(nameof(Element.RestoreState), Declared) is not null, $"{type.Name} overrides Reset but not RestoreState.");
         });
     }
+
+    [Theory]
+    [MemberData(nameof(TreeNames))]
+    public void Restoring_a_snapshot_taken_before_the_first_page_draws_it_again(string tree)
+    {
+        ContainerElement root = new();
+        Trees[tree](root);
+        root.ApplyTextStyle(TextStyle.Default);
+        RenderContext context = new(new DocumentResources());
+
+        object? state = root.SaveState();
+        byte[] first = DrawPage(root, context, 1);
+        byte[] second = DrawPage(root, context, 2);
+
+        root.RestoreState(state);
+        Assert.Equal(first, DrawPage(root, context, 1));
+        Assert.Equal(second, DrawPage(root, context, 2));
+    }
 }
