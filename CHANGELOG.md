@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+QuestPDF compatibility:
+- The QuestPDF 2026.x names for members that already existed, accepted next to the 2024.x names (neither is obsolete): `OffsetX`/`OffsetY` (`TranslateX`/`TranslateY`), `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (`RotateRight`/`RotateLeft`), `Settings.UseSystemFonts`, `Settings.ThrowOnMissingTextGlyphs` and `Settings.EnableDetailedLayoutErrors`, `FontManager.RegisterFontFromStream`, and `Border(width, color)`.
+- `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.
+- `docs/porting-from-questpdf.md` now covers QuestPDF 2024.x and 2026.x (checked against 2026.9.2), with a table of the 2025-2026 renames and the alias policy.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

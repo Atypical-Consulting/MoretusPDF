@@ -9,8 +9,8 @@ public static class MoretusDocuments
 {
     public static void RegisterFonts()
     {
-        FontManager.RegisterFont(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fonts", "Roboto-Regular.ttf")));
-        FontManager.RegisterFont(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fonts", "Roboto-Bold.ttf")));
+        FontManager.RegisterFontFromStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fonts", "Roboto-Regular.ttf")));
+        FontManager.RegisterFontFromStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fonts", "Roboto-Bold.ttf")));
     }
 
     public static byte[] Report(IReadOnlyList<string> paragraphs) => Document.Create(container => container.Page(page =>
