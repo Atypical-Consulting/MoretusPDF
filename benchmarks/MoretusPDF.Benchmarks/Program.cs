@@ -1,4 +1,6 @@
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Diagnosers;
 using BenchmarkDotNet.Running;
 
 namespace PdfBenchmarks;
@@ -56,6 +58,15 @@ public static class Program
             return;
         }
 
-        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+        // --profile also records a .nettrace with the GC allocation events of each benchmark, to rank
+        // allocation sites (open it in PerfView, or `dotnet-trace report`). Off by default.
+        IConfig? config = null;
+        if (args.Contains("--profile"))
+        {
+            config = DefaultConfig.Instance.AddDiagnoser(new EventPipeProfiler(EventPipeProfile.GcVerbose));
+            args = [.. args.Where(a => a != "--profile")];
+        }
+
+        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);
     }
 }
