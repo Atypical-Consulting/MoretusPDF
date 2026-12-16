@@ -173,3 +173,194 @@ public sealed class LayersDescriptor
         return layer;
     }
 }
+
+/// <summary>Builds a grid: items spanning a number of columns, packed into rows.</summary>
+public sealed class GridDescriptor
+{
+    private readonly List<(int Columns, ContainerElement Item)> items = [];
+    private int columnCount = 12;
+    private float horizontalSpacing;
+    private float verticalSpacing;
+
+    // Share of a row's unused columns placed before its items: 0 left, 0.5 center, 1 right.
+    private float alignment;
+
+    /// <summary>Number of columns of the grid (12 by default).</summary>
+    public void Columns(int value = 12)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+        columnCount = value;
+    }
+
+    /// <summary>Space between items, horizontally and vertically.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point)
+    {
+        HorizontalSpacing(value, unit);
+        VerticalSpacing(value, unit);
+    }
+
+    /// <summary>Space between the items of a row.</summary>
+    public void HorizontalSpacing(float value, Unit unit = Unit.Point) => horizontalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Space between rows.</summary>
+    public void VerticalSpacing(float value, Unit unit = Unit.Point) => verticalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Rows that do not use every column start at the left (the default).</summary>
+    public void AlignLeft() => alignment = 0;
+
+    /// <summary>Rows that do not use every column are centered.</summary>
+    public void AlignCenter() => alignment = 0.5f;
+
+    /// <summary>Rows that do not use every column end at the right.</summary>
+    public void AlignRight() => alignment = 1;
+
+    /// <summary>Adds an item spanning <paramref name="columns"/> columns; a row closes when the next item does not fit.</summary>
+    public IContainer Item(int columns = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        ContainerElement item = new();
+        items.Add((columns, item));
+        return item;
+    }
+
+    /// <summary>The grid as a column of rows whose relative items are sized by their column span.</summary>
+    internal ColumnElement Build()
+    {
+        ColumnElement column = new() { Spacing = verticalSpacing };
+        int next = 0;
+        while (next < items.Count)
+        {
+            RowElement row = new() { Spacing = horizontalSpacing };
+            int used = 0;
+            int start = next;
+            while (next < items.Count)
+            {
+                int span = Math.Min(items[next].Columns, columnCount);
+                if (next > start && used + span > columnCount)
+                {
+                    break;
+                }
+
+                row.Items.Add(new RowItem(RowItemType.Relative, span, items[next].Item));
+                used += span;
+                next++;
+            }
+
+            float before = (columnCount - used) * alignment;
+            float after = columnCount - used - before;
+            if (before > 0)
+            {
+                row.Items.Insert(0, new RowItem(RowItemType.Relative, before, new ContainerElement()));
+            }
+
+            if (after > 0)
+            {
+                row.Items.Add(new RowItem(RowItemType.Relative, after, new ContainerElement()));
+            }
+
+            column.Items.Add(new ContainerElement { Child = row });
+        }
+
+        return column;
+    }
+}
+
+/// <summary>Argument checks shared by the layout descriptors.</summary>
+internal static class DescriptorChecks
+{
+    /// <summary>A spacing in points: finite and not negative.</summary>
+    public static float Distance(float value, Unit unit) => float.IsFinite(value) && value >= 0
+        ? value.ToPoints(unit)
+        : throw new ArgumentOutOfRangeException(nameof(value), value, "Expected a finite, non-negative distance.");
+}
+
+/// <summary>Builds a decoration: content with a block repeated above it and a block repeated below it on every page.</summary>
+public sealed class DecorationDescriptor
+{
+    internal DecorationElement Decoration { get; } = new();
+
+    /// <summary>The block drawn above the content on every page the content spans.</summary>
+    public IContainer Before() => Decoration.Before;
+
+    /// <summary>The content, which may span several pages.</summary>
+    public IContainer Content() => Decoration.Content;
+
+    /// <summary>The block drawn below the content on every page the content spans.</summary>
+    public IContainer After() => Decoration.After;
+}
+
+/// <summary>Builds inlined content: items placed left to right and wrapped into lines.</summary>
+public sealed class InlinedDescriptor
+{
+    internal InlinedElement Inlined { get; } = new();
+
+    /// <summary>Space between items, horizontally and vertically.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point)
+    {
+        HorizontalSpacing(value, unit);
+        VerticalSpacing(value, unit);
+    }
+
+    /// <summary>Space between the items of a line.</summary>
+    public void HorizontalSpacing(float value, Unit unit = Unit.Point) => Inlined.HorizontalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Space between lines.</summary>
+    public void VerticalSpacing(float value, Unit unit = Unit.Point) => Inlined.VerticalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Lines start at the left (the default).</summary>
+    public void AlignLeft() => Inlined.Alignment = InlinedAlignment.Left;
+
+    /// <summary>Lines are centered.</summary>
+    public void AlignCenter() => Inlined.Alignment = InlinedAlignment.Center;
+
+    /// <summary>Lines end at the right.</summary>
+    public void AlignRight() => Inlined.Alignment = InlinedAlignment.Right;
+
+    /// <summary>The free width of a line goes between its items, none at its ends.</summary>
+    public void AlignJustify() => Inlined.Alignment = InlinedAlignment.Justify;
+
+    /// <summary>The free width of a line goes around its items: a full share between two items, half a share at each end.</summary>
+    public void AlignSpaceAround() => Inlined.Alignment = InlinedAlignment.SpaceAround;
+
+    /// <summary>Items shorter than their line sit at its top (the default).</summary>
+    public void BaselineTop() => Inlined.Baseline = InlinedBaseline.Top;
+
+    /// <summary>Items shorter than their line are centered vertically in it.</summary>
+    public void BaselineMiddle() => Inlined.Baseline = InlinedBaseline.Middle;
+
+    /// <summary>Items shorter than their line sit at its bottom.</summary>
+    public void BaselineBottom() => Inlined.Baseline = InlinedBaseline.Bottom;
+
+    /// <summary>Adds an item; an item is never split over pages.</summary>
+    public IContainer Item()
+    {
+        ContainerElement item = new();
+        Inlined.Items.Add(item);
+        return item;
+    }
+}
+
+/// <summary>Builds a multi-column layout: one content flowing through several columns of the page.</summary>
+public sealed class MultiColumnDescriptor
+{
+    internal MultiColumnElement MultiColumn { get; } = new();
+
+    /// <summary>Number of columns (2 by default).</summary>
+    public void Columns(int value = 2)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+        MultiColumn.Columns = value;
+    }
+
+    /// <summary>Space between columns.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point) => MultiColumn.Spacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>The content: it fills the first column, continues in the next one, then on the next page.</summary>
+    public IContainer Content() => MultiColumn.Content;
+
+    /// <summary>Drawn in every space between two columns, as tall as the tallest column, for example a vertical line.</summary>
+    public IContainer Spacer() => MultiColumn.Spacer;
+
+    /// <summary>When the content ends in these columns, makes them as short as possible so that they end level.</summary>
+    public void BalanceHeight(bool enable = true) => MultiColumn.Balance = enable;
+}

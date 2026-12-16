@@ -13,6 +13,10 @@ internal sealed class PageBreakElement : Element
     public override void Draw(RenderContext context, Size available) => broken = !broken;
 
     public override void Reset() => broken = false;
+
+    public override object? SaveState() => broken;
+
+    public override void RestoreState(object? state) => broken = (bool)state!;
 }
 
 /// <summary>Moves the content to the next page instead of splitting it.</summary>
@@ -61,6 +65,14 @@ internal sealed class EnsureSpaceElement : ContainerElement
         accepted = null;
         base.Reset();
     }
+
+    public override object? SaveState() => (accepted, SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (accepted, object? children) = (((int Page, float Height)?, object?))state!;
+        RestoreChildren(children);
+    }
 }
 
 /// <summary>Draws the content on the first page it appears on only (state never resets within a pass).</summary>
@@ -87,6 +99,14 @@ internal sealed class ShowOnceElement : ContainerElement
         finished = false;
         base.Reset();
     }
+
+    public override object? SaveState() => (finished, SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (finished, object? children) = ((bool, object?))state!;
+        RestoreChildren(children);
+    }
 }
 
 /// <summary>Skips the content on the first page it appears on, then draws it normally.</summary>
@@ -111,6 +131,14 @@ internal sealed class SkipOnceElement : ContainerElement
     {
         skipped = false;
         base.Reset();
+    }
+
+    public override object? SaveState() => (skipped, SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (skipped, object? children) = ((bool, object?))state!;
+        RestoreChildren(children);
     }
 }
 

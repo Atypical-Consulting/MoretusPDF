@@ -94,6 +94,18 @@ internal sealed class TableElement : Element
         Footer.Reset();
         base.Reset();
     }
+
+    public override object? SaveState() => (Header.SaveState(), Body.SaveState(), Footer.SaveState(), SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        ((bool[], int, int) header, (bool[], int, int) body, (bool[], int, int) footer, object? children) =
+            (((bool[], int, int), (bool[], int, int), (bool[], int, int), object?))state!;
+        Header.RestoreState(header);
+        Body.RestoreState(body);
+        Footer.RestoreState(footer);
+        RestoreChildren(children);
+    }
 }
 
 /// <summary>Where one section of a table stops on the current page and which cells it draws.</summary>
@@ -426,5 +438,25 @@ internal sealed class TableGrid
         Array.Clear(done);
         startRow = 0;
         firstPending = 0;
+    }
+
+    /// <summary>A snapshot of the cursors, for <see cref="Element.SaveState"/>.</summary>
+    public (bool[] Done, int StartRow, int FirstPending) SaveState() => (done.ToArray(), startRow, firstPending);
+
+    /// <summary>Puts back the cursors taken by <see cref="SaveState"/>.</summary>
+    public void RestoreState((bool[] Done, int StartRow, int FirstPending) state)
+    {
+        // The placement is computed once, so a snapshot taken before it has no flags: no cell was drawn yet.
+        if (state.Done.Length == done.Length)
+        {
+            state.Done.CopyTo(done, 0);
+        }
+        else
+        {
+            Array.Clear(done);
+        }
+
+        startRow = state.StartRow;
+        firstPending = state.FirstPending;
     }
 }

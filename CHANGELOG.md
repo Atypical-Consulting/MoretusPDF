@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+Layout:
+- `Decoration` (`Before`, `Content`, `After`): a block drawn above and a block drawn below the content on every page the content spans.
+- `Grid` (`Columns`, `Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right`, `Item(columns)`): items spanning a number of columns, packed into rows.
+- `Inlined` (`Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right/Justify/SpaceAround`, `BaselineTop/Middle/Bottom`, `Item`): items wrapped into lines, with page breaks between lines and never inside an item.
+- `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`): one content flowing through several columns of a page. A page break inside the content ends the column.
+- `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
+
 QuestPDF compatibility:
 - The QuestPDF 2026.x names for members that already existed, accepted next to the 2024.x names (neither is obsolete): `OffsetX`/`OffsetY` (`TranslateX`/`TranslateY`), `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (`RotateRight`/`RotateLeft`), `Settings.UseSystemFonts`, `Settings.ThrowOnMissingTextGlyphs` and `Settings.EnableDetailedLayoutErrors`, `FontManager.RegisterFontFromStream`, and `Border(width, color)`. Defaults do not follow QuestPDF 2026.9.0: `ThrowOnMissingTextGlyphs` stays `false`, and fonts still come only from `FontManager`.
 - `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.

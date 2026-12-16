@@ -256,4 +256,78 @@ public sealed class HelpersPortingTests
         using PdfDocument document = PdfDocument.Open(pdf);
         Assert.Equal(PageSizes.A5.Height, document.GetPage(1).Height, 0.001);
     }
+
+    [Fact]
+    public void Ported_composition_with_decoration_grid_inlined_and_multicolumn_renders()
+    {
+        byte[] pdf = Document
+            .Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A5);
+                    page.Margin(1, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(10));
+
+                    page.Content().Column(column =>
+                    {
+                        column.Spacing(10);
+
+                        column.Item().Decoration(decoration =>
+                        {
+                            decoration.Before().Component<PortedSectionTitle>();
+                            decoration.Content().Grid(grid =>
+                            {
+                                grid.Columns(12);
+                                grid.Spacing(5);
+                                grid.AlignCenter();
+
+                                foreach (int span in new[] { 6, 6, 4, 4, 4, 3 })
+                                {
+                                    grid.Item(span).Background(Colors.Grey.Lighten3).Padding(5).Text($"Product {span}");
+                                }
+                            });
+                        });
+
+                        column.Item().Inlined(inlined =>
+                        {
+                            inlined.Spacing(5);
+                            inlined.AlignJustify();
+                            inlined.BaselineMiddle();
+
+                            foreach (string tag in new[] { "pdf", "layout", "fluent", "deterministic", "managed" })
+                            {
+                                inlined.Item().Border(1).Padding(3).Text(tag);
+                            }
+                        });
+
+                        column.Item().MultiColumn(multiColumn =>
+                        {
+                            multiColumn.Columns(2);
+                            multiColumn.Spacing(15);
+                            multiColumn.BalanceHeight();
+                            multiColumn.Spacer().AlignCenter().LineVertical(1).LineColor(Colors.Grey.Medium);
+                            multiColumn.Content().Text(string.Join(" ", Enumerable.Repeat("Newsletter text flowing through two columns.", 20)));
+                        });
+
+                        column.Item().Component(new PortedSectionTitle());
+                    });
+                });
+            })
+            .GeneratePdf();
+        Assets.Save("helpers-ported-composition.pdf", pdf);
+
+        string text = Assert.Single(Pdf.PageTexts(pdf));
+        Assert.Contains("Catalogue", text, StringComparison.Ordinal);
+        Assert.Contains("Product 3", text, StringComparison.Ordinal);
+        Assert.Contains("deterministic", text, StringComparison.Ordinal);
+        Assert.Contains("Newsletter", text, StringComparison.Ordinal);
+    }
+}
+
+/// <summary>A reusable QuestPDF component: a titled section whose title repeats on every page it spans.</summary>
+internal sealed class PortedSectionTitle : IComponent
+{
+    public void Compose(IContainer container) =>
+        container.PaddingBottom(5).BorderBottom(1).Text("Catalogue").Bold().FontSize(14);
 }
