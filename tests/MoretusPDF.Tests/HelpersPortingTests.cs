@@ -332,6 +332,38 @@ public sealed class HelpersPortingTests
         Assert.Contains("deterministic", text, StringComparison.Ordinal);
         Assert.Contains("Newsletter", text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Ported_svg_logo_and_inline_svg_render_as_vectors()
+    {
+        SvgImage logo = SvgImage.FromFile(Assets.Path("svg/all-commands.svg"));
+        byte[] pdf = Document
+            .Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A5);
+                    page.Margin(2, Unit.Centimetre);
+
+                    page.Header()
+                        .Height(60)
+                        .Svg(logo)
+                        .FitArea();
+
+                    page.Content()
+                        .Column(column =>
+                        {
+                            column.Item().Width(120).Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9 12l2 2 4-4\"/></svg>");
+                            column.Item().Text("Vector logo above.");
+                        });
+                });
+            })
+            .GeneratePdf();
+        Assets.Save("helpers-ported-svg.pdf", pdf);
+
+        Assert.Contains("Vector logo above.", Assert.Single(Pdf.PageTexts(pdf)), StringComparison.Ordinal);
+        Assert.Equal(2, RawPdf.Streams(pdf).Count(s => s.Dictionary.Contains("/Subtype /Form", StringComparison.Ordinal)));
+    }
 }
 
 /// <summary>A reusable QuestPDF component: a titled section whose title repeats on every page it spans.</summary>

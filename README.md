@@ -11,6 +11,7 @@ The library is named after Jan Moretus, the printer who took over Christophe Pla
 - **Deterministic.** The same input and the same `TimeProvider` produce identical bytes. The system clock is never read, no random identifier is used, and resource names (fonts, images, opacity states) are assigned in a fixed order.
 - **Real typography.** TrueType and CFF (`.otf`) fonts and font collections (`.ttc`/`.otc`), per-character font fallback, GPOS and `kern` kerning, CSS font-weight matching, justified text, hyperlinks. Fonts are embedded as subsets with a ToUnicode map, so accents and `€` extract correctly, and characters a font draws with one glyph (a space and a no-break space, `-` and U+2011, `µ` and `μ`) each extract as themselves.
 - **Images.** PNG (every colour type and bit depth, interlaced, 16-bit) and JPEG (embedded unchanged), shared and deduplicated by content. `#AARRGGBB` colours are drawn with real transparency.
+- **SVG as vectors.** Logos, icons and charts in SVG are drawn as PDF paths, not rasterised: paths, basic shapes, strokes, transforms, `use` and clip paths. Each drawing is written once per document, however many pages show it.
 - **Existing PDFs.** Merge external PDFs (keeping bookmarks, layers and named destinations), skipping and reporting unreadable ones, or draw a page of another PDF as **vector graphics**, for example under each generated page to fill in an official form.
 - **Verified.** Every PDF the test suite generates goes through PdfPig in strict mode, a byte-level structure check and, in CI, `qpdf --check`. Pages are compared with rendered goldens, and seeded fuzzers generate thousands of random layouts and merges.
 
@@ -140,7 +141,7 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 | Text styles | `FontSize`, `FontFamily(params string[])` (fallback list), `FontColor`, `Weight` and `Thin` … `ExtraBlack`, `Bold`, `Italic`, `LineHeight`, `Underline`, `Strikethrough`, `BackgroundColor`, `LetterSpacing`, `Superscript`, `Subscript`, `NormalPosition`; `TextStyle` has value equality |
 | Line breaking | spaces, after `-` and U+2010 inside a word, soft hyphens (U+00AD, hyphen shown only at a break), zero-width spaces (U+200B); no-break spaces (U+00A0, U+2007, U+202F) never break; a hyphen-minus never breaks before a digit (UAX #14 LB25); a word wider than the line is cut between glyphs |
 | Fonts | `FontManager.RegisterFont(Stream)`/`RegisterFontFromStream`, `RegisterFontFromFile`, `RegisterFontFromBinaryData`, `RegisterFontWithCustomName`; TrueType, CFF `.otf`, `.ttc`/`.otc` collections; GPOS pair and legacy `kern` kerning |
-| Graphics | `Image(byte[] \| Stream \| string path \| Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally` (`UseOriginalImage`, `WithRasterDpi`, `WithCompressionQuality` accepted for compatibility); shared `Image.FromBinaryData/FromFile/FromStream`; `LineHorizontal`, `LineVertical` (`LineColor`); `PdfPage` |
+| Graphics | `Image(byte[] \| Stream \| string path \| Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally` (`UseOriginalImage`, `WithRasterDpi`, `WithCompressionQuality` accepted for compatibility); shared `Image.FromBinaryData/FromFile/FromStream`; `LineHorizontal`, `LineVertical` (`LineColor`); `PdfPage`; `Svg(string markup or path \| SvgImage)` with `FitWidth`, `FitHeight`, `FitArea`, shared `SvgImage.FromFile/FromText` |
 | Colours | `Colors` (full Material palette), `Color` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter takes `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB` |
 | Helpers | `PageSizes` (A, B, C series, envelopes, US and ARCH sizes), `PageSize.Landscape()`/`Portrait()`, `Unit`, `Fonts` (family name constants; the family must still be registered) |
 | Existing PDFs | `PdfMerger.Merge`, `PdfMerger.IsReadable` |
@@ -163,13 +164,18 @@ Text:
 - A single glyph wider than its box (for example in a very narrow column, or after a first-line indentation wider than the column) cannot be placed: the document fails with `DocumentLayoutException`, as QuestPDF does.
 
 Images:
-- PNG and JPEG only; GIF, WebP, BMP, TIFF, AVIF/HEIF and SVG throw `NotSupportedException`, and damaged files throw `InvalidDataException`. Images are at most 30 000 px per side.
+- PNG and JPEG only; GIF, WebP, BMP, TIFF, AVIF/HEIF and SVG throw `NotSupportedException` (draw SVG with `Svg(...)` instead), and damaged files throw `InvalidDataException`. Images are at most 30 000 px per side.
 - PNG gamma, iCCP and sRGB chunks are ignored, and palette PNGs are expanded to RGB. An Adobe APP14 marker placed after the JPEG frame header is not seen.
 - Images are never resampled or re-encoded, so `WithRasterDpi` and `WithCompressionQuality` only validate their argument.
 
+SVG:
+- No `<text>`, gradients, patterns, filters, masks, markers, embedded `<image>`, `<style>` sheets, scripts or animation: each throws `NotSupportedException` naming the feature (`class` attributes are ignored, since they do nothing without a style sheet). Clip paths must use `userSpaceOnUse` units; a clip path with several children clips to their union with the nonzero rule, so a child path wound against the others cuts out the overlap, and an even-odd path among several children throws.
+- `opacity` on a group is applied to each shape inside it, so overlapping shapes in a translucent group show through each other.
+- A DOCTYPE is skipped, never processed. Hostile input (an entity reference, a reference to another file, a `use` cycle, nesting deeper than 256 elements or 512 elements and `use` references, more than 10 000 shapes) throws `InvalidDataException`.
+
 Layout and links:
 - A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).
-- Not available: dynamic components, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
+- Not available: dynamic components, `ClampLines`, `Shrink*`, `StopPaging`, `Canvas`, `Placeholder`.
 
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
