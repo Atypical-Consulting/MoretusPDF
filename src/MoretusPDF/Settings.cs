@@ -53,7 +53,7 @@ public static class Settings
         set => checkGlyphs = value;
     }
 
-    /// <summary>Same as <see cref="UseEnvironmentFonts"/>; the name QuestPDF uses since 2026.9.0. Ignored, always false.</summary>
+    /// <summary>Same as <see cref="UseEnvironmentFonts"/>; the name QuestPDF uses since 2026.9.0. Ignored, always false: register every font through <see cref="Drawing.FontManager"/>.</summary>
     public static bool UseSystemFonts
     {
         get => false;
