@@ -13,7 +13,7 @@ internal sealed record PortedOrderLine(string Name, decimal Price, int Quantity)
 internal sealed record PortedOrder(int Number, DateTime IssueDate, string Customer, IReadOnlyList<PortedOrderLine> Lines);
 
 /// <summary>A typical QuestPDF invoice document class.</summary>
-internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo) : IDocument
+internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo, PDFA_Conformance archive = PDFA_Conformance.None) : IDocument
 {
     public DocumentMetadata GetMetadata() => new()
     {
@@ -22,7 +22,7 @@ internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo) : ID
         CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
     };
 
-    public DocumentSettings GetSettings() => DocumentSettings.Default;
+    public DocumentSettings GetSettings() => new DocumentSettings { PDFA_Conformance = archive };
 
     public void Compose(IDocumentContainer container)
     {
@@ -152,6 +152,15 @@ public sealed class HelpersPortingTests
         new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Unspecified),
         "Jean Dupont",
         [.. Enumerable.Range(1, Lines).Select(i => new PortedOrderLine($"Product {i:000}", i + 0.5m, (i % 3) + 1))]);
+
+    [Fact]
+    public void Ported_invoice_class_can_be_generated_as_PDFA_2B()
+    {
+        byte[] pdf = new PortedInvoiceDocument(Order(), Assets.Read("Images/logo-rgba.png"), PDFA_Conformance.PDFA_2B).GeneratePdf();
+        Assets.Save("helpers-ported-invoice-pdfa.pdf", pdf);
+
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
 
     [Fact]
     public void Ported_invoice_class_renders_with_repeated_header_and_page_numbers()

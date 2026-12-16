@@ -12,6 +12,9 @@ QuestPDF compatibility:
 - `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.
 - `docs/porting-from-questpdf.md` now covers QuestPDF 2024.x and 2026.x (checked against 2026.9.2), with a table of the 2025-2026 renames and the alias policy.
 
+PDF/A:
+- `DocumentSettings.PDFA_Conformance` (QuestPDF 2026.x name) with `PDFA_Conformance.PDFA_2B` generates PDF/A-2b: uncompressed XMP metadata mirroring `/Info`, an embedded sRGB output intent (ICC sRGB2014) and transparency page groups. The output is deterministic and validated with veraPDF in CI. PDF/A mode throws `DocumentDrawingException` for a character no registered font has, a CMYK JPEG and `PdfPage`; `PDFA_3B` and unknown levels throw `NotSupportedException`. Without it the output is byte-identical to before.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added
