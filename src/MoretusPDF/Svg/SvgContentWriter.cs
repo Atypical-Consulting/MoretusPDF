@@ -126,6 +126,13 @@ internal sealed class SvgContentWriter
         }
     }
 
+    /// <summary>Intersects the clipping region with the path (W n, or W* n for the even-odd rule).</summary>
+    public void Clip(IReadOnlyList<SvgSegment> path, bool evenOdd)
+    {
+        Path(path);
+        content.Append(evenOdd ? "W* n\n" : "W n\n");
+    }
+
     /// <summary>Appends the path's segments (m, l, c, h).</summary>
     public void Path(IReadOnlyList<SvgSegment> segments)
     {

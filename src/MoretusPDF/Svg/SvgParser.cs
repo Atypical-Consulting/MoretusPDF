@@ -47,10 +47,11 @@ internal static class SvgParser
     }
 
     /// <summary>
-    /// Maps the viewBox (y down) onto a width x height box (y up), following preserveAspectRatio:
-    /// none stretches; otherwise the scale is uniform (meet fits inside, slice covers) and aligned.
+    /// Maps the viewBox onto a width x height box, following preserveAspectRatio: none stretches;
+    /// otherwise the scale is uniform (meet fits inside, slice covers) and aligned. With
+    /// <paramref name="flipY"/> the box's y axis points up, as in PDF space.
     /// </summary>
-    public static Affine ViewBoxTransform(string? preserveAspectRatio, (double X, double Y, double Width, double Height) viewBox, double width, double height)
+    public static Affine ViewBoxTransform(string? preserveAspectRatio, (double X, double Y, double Width, double Height) viewBox, double width, double height, bool flipY = true)
     {
         string[] words = (preserveAspectRatio ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         string align = words.Length > 0 ? words[0] : "xMidYMid";
@@ -73,7 +74,9 @@ internal static class SvgParser
             offsetY = Align(align[5..8], height - (viewBox.Height * scale));
         }
 
-        return new Affine(scaleX, 0, 0, -scaleY, offsetX - (scaleX * viewBox.X), height - offsetY + (scaleY * viewBox.Y));
+        return flipY
+            ? new Affine(scaleX, 0, 0, -scaleY, offsetX - (scaleX * viewBox.X), height - offsetY + (scaleY * viewBox.Y))
+            : new Affine(scaleX, 0, 0, scaleY, offsetX - (scaleX * viewBox.X), offsetY - (scaleY * viewBox.Y));
 
         static double Align(string position, double free) => position switch
         {

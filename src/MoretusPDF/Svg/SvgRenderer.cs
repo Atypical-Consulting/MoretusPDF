@@ -43,6 +43,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 {
     private readonly double diagonal = Math.Sqrt(((viewportWidth * viewportWidth) + (viewportHeight * viewportHeight)) / 2);
 
+    // The elements being expanded by a use, to reject reference cycles.
+    private readonly HashSet<SvgNode> active = [];
+
     public SvgContentWriter Writer { get; } = new();
 
     public void RenderChildren(SvgNode parent, SvgStyle style)
@@ -60,23 +63,36 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             return;
         }
 
-        SvgStyle style = Compute(node, inherited, out bool displayed);
+        SvgStyle style = Compute(node, inherited, out bool displayed, out string? clipPath);
         if (!displayed)
         {
             return;
         }
 
         Affine? transform = node.Attribute("transform") is string text ? SvgParser.ParseTransform(text) : null;
-        if (transform is Affine matrix)
+        bool scoped = transform is not null || clipPath is not null;
+        if (scoped)
         {
             Writer.Save();
+        }
+
+        if (transform is Affine matrix)
+        {
             Writer.Concatenate(matrix);
+        }
+
+        if (clipPath is not null)
+        {
+            Clip(clipPath);
         }
 
         switch (node.Name)
         {
             case "g" or "a":
                 RenderChildren(node, style);
+                break;
+            case "use":
+                Use(node, style);
                 break;
             case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
                 if (Geometry(node) is { Count: > 0 } path)
@@ -89,10 +105,159 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
                 break;
         }
 
-        if (transform is not null)
+        if (scoped)
         {
             Writer.Restore();
         }
+    }
+
+    /// <summary>Draws the element a use references (a local #id only), moved by x and y; a symbol is fitted to width and height.</summary>
+    private void Use(SvgNode use, SvgStyle style)
+    {
+        SvgNode? target = Reference(use.Attribute("href") ?? use.Attribute("xlink:href"), "<use>");
+        if (target is null)
+        {
+            return;
+        }
+
+        if (!active.Add(target))
+        {
+            throw new InvalidDataException($"SVG <use> elements form a reference cycle through #{target.Attribute("id")}.");
+        }
+
+        double x = Length(use, "x", viewportWidth);
+        double y = Length(use, "y", viewportHeight);
+        Writer.Save();
+        if (x != 0 || y != 0)
+        {
+            Writer.Concatenate(new Affine(1, 0, 0, 1, x, y));
+        }
+
+        if (target.Name == "symbol")
+        {
+            Symbol(target, use, style);
+        }
+        else
+        {
+            Render(target, style);
+        }
+
+        Writer.Restore();
+        active.Remove(target);
+    }
+
+    /// <summary>A symbol's content, fitted by its viewBox into the use's width and height (100% by default) and clipped to that box.</summary>
+    private void Symbol(SvgNode symbol, SvgNode use, SvgStyle inherited)
+    {
+        SvgStyle style = Compute(symbol, inherited, out bool displayed, out _);
+        if (!displayed)
+        {
+            return;
+        }
+
+        if (symbol.Attribute("viewBox") is string viewBox)
+        {
+            double[] box = SvgNumbers.ParseList(viewBox, "viewBox");
+            if (box.Length != 4 || box[2] <= 0 || box[3] <= 0)
+            {
+                throw new InvalidDataException($"SVG viewBox '{viewBox}' must be four numbers with a positive width and height.");
+            }
+
+            double width = use.Attribute("width") is string w ? SvgPaint.ParseLength(w, viewportWidth) : viewportWidth;
+            double height = use.Attribute("height") is string h ? SvgPaint.ParseLength(h, viewportHeight) : viewportHeight;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            Writer.Clip(SvgPathData.Rectangle(0, 0, width, height, 0, 0), evenOdd: false);
+            Writer.Concatenate(SvgParser.ViewBoxTransform(symbol.Attribute("preserveAspectRatio"), (box[0], box[1], box[2], box[3]), width, height, flipY: false));
+        }
+
+        RenderChildren(symbol, style);
+    }
+
+    /// <summary>Intersects the clipping region with a clipPath (user space units only): the union of its shapes.</summary>
+    private void Clip(string reference)
+    {
+        string id = reference.StartsWith("url(", StringComparison.Ordinal) && reference is [.., ')']
+            ? reference[4..^1].Trim().Trim('"', '\'')
+            : throw new InvalidDataException($"SVG clip-path '{reference}' is not a url(#id) reference.");
+        SvgNode clipPath = Reference(id, "clip-path")!;
+        if (clipPath.Name != "clipPath")
+        {
+            throw new InvalidDataException($"SVG clip-path {id} references a <{clipPath.Name}>, not a <clipPath>.");
+        }
+
+        if (clipPath.Attribute("clipPathUnits") is string units && units.Trim() != "userSpaceOnUse")
+        {
+            throw new NotSupportedException($"SVG clipPathUnits=\"{units}\" is not supported; use userSpaceOnUse.");
+        }
+
+        Affine outer = clipPath.Attribute("transform") is string text ? SvgParser.ParseTransform(text) : Affine.Identity;
+        SvgStyle clipStyle = Compute(clipPath, SvgStyle.Initial, out _, out string? nested);
+        if (nested is not null)
+        {
+            throw new NotSupportedException("SVG clip-path on a <clipPath> is not supported.");
+        }
+
+        List<SvgSegment> region = [];
+        bool evenOdd = true;
+        foreach (SvgNode child in clipPath.Children)
+        {
+            if (!child.IsSvg || child.Name is "title" or "desc" or "metadata")
+            {
+                continue;
+            }
+
+            if (child.Name is not ("path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon"))
+            {
+                throw new NotSupportedException($"SVG <{child.Name}> inside a <clipPath> is not supported.");
+            }
+
+            SvgStyle style = Compute(child, clipStyle, out bool displayed, out string? childClip);
+            if (childClip is not null)
+            {
+                throw new NotSupportedException("SVG clip-path inside a <clipPath> is not supported.");
+            }
+
+            if (displayed && style.Visible && Geometry(child) is { Count: > 0 } path)
+            {
+                Affine matrix = child.Attribute("transform") is string own ? SvgParser.ParseTransform(own).Then(outer) : outer;
+                region.AddRange(path.Select(segment => Transformed(segment, matrix)));
+                evenOdd &= style.ClipEvenOdd;
+            }
+        }
+
+        // An empty clipPath clips everything away.
+        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), evenOdd && region.Count > 0);
+    }
+
+    private static SvgSegment Transformed(SvgSegment segment, Affine matrix)
+    {
+        (double x1, double y1) = matrix.Apply(segment.X1, segment.Y1);
+        (double x2, double y2) = matrix.Apply(segment.X2, segment.Y2);
+        (double x, double y) = matrix.Apply(segment.X, segment.Y);
+        return segment with { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, X = x, Y = y };
+    }
+
+    /// <summary>The element a local reference (#id) names; null when there is no reference.</summary>
+    private SvgNode? Reference(string? href, string owner)
+    {
+        if (href is null)
+        {
+            return null;
+        }
+
+        string reference = href.Trim();
+        if (reference is not ['#', .. string id])
+        {
+            throw new InvalidDataException($"SVG {owner} references '{reference}': only local references (#id) are allowed.");
+        }
+
+        return ids.TryGetValue(id, out SvgNode? target)
+            ? target
+            : throw new InvalidDataException($"SVG {owner} references #{id}, which does not exist.");
     }
 
     /// <summary>
@@ -100,11 +265,12 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
     /// over the inherited style. Opacity is not inherited in SVG: here a group's opacity is multiplied
     /// into every shape it contains.
     /// </summary>
-    private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed)
+    private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
     {
         SvgStyle style = parent;
         double opacity = 1;
         displayed = true;
+        clipPath = null;
         foreach ((string name, string raw) in Declarations(node))
         {
             string value = raw.Trim();
@@ -164,6 +330,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
                     break;
                 case "display":
                     displayed = value != "none";
+                    break;
+                case "clip-path":
+                    clipPath = value == "none" ? null : value;
                     break;
                 default:
                     break;
