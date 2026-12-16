@@ -184,6 +184,13 @@ internal sealed class TextElement : Element
     private Resume resume;
     private (float Width, int Page, int Total, Resume Resume, float Height, bool Complete, List<Line> Lines)? cache;
 
+    // Lines of static text by width and resume point, kept across the layout passes of one generation
+    // (Reset clears the cache but not this): a second pass lays out the same text at the same widths.
+    // Only layout data, never pagination state. Text with a page number span depends on the page
+    // context and never uses it. Both are set by ApplyTextStyle, which runs after the spans are final.
+    private Dictionary<(float Width, Resume Resume), (float Height, bool Complete, List<Line> Lines)>? memo;
+    private bool hasDynamic;
+
     public List<TextSpan> Spans { get; } = [];
 
     public TextStyle DefaultStyle { get; set; } = TextStyle.Default;
@@ -203,8 +210,11 @@ internal sealed class TextElement : Element
     public override void ApplyTextStyle(TextStyle style)
     {
         TextStyle paragraph = DefaultStyle.InheritFrom(style);
+        hasDynamic = false;
+        memo = null;
         foreach (TextSpan span in Spans)
         {
+            hasDynamic |= span.Dynamic is not null;
             span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph), span.Url);
         }
     }
@@ -292,13 +302,19 @@ internal sealed class TextElement : Element
     /// </summary>
     private List<Line> Layout(RenderContext context, float width, float height)
     {
-        bool dynamic = Spans.Any(s => s.Dynamic is not null);
+        bool dynamic = hasDynamic;
         int page = dynamic ? context.PageNumber : 0;
         int total = dynamic ? context.TotalPages : 0;
         if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Resume == resume
             && (hit.Complete || height <= hit.Height))
         {
             return hit.Lines;
+        }
+
+        if (!dynamic && memo is not null && memo.TryGetValue((width, resume), out (float Height, bool Complete, List<Line> Lines) kept) && (kept.Complete || height <= kept.Height))
+        {
+            cache = (width, page, total, resume, kept.Height, kept.Complete, kept.Lines);
+            return kept.Lines;
         }
 
         List<(string Text, ResolvedStyle Style)> spans = new(Spans.Count);
@@ -310,6 +326,11 @@ internal sealed class TextElement : Element
         Tokenizer tokenizer = new(spans, resume.At, width);
         (List<Line> lines, bool complete) = Break(tokenizer, width, height);
         cache = (width, page, total, resume, height, complete, lines);
+        if (!dynamic)
+        {
+            (memo ??= [])[(width, resume)] = (height, complete, lines);
+        }
+
         return lines;
     }
 
@@ -488,7 +509,7 @@ internal sealed class TextElement : Element
         }
 
         float kern = 0;
-        Piece? before = fragment.Pieces.LastOrDefault();
+        Piece? before = (fragment.Pieces.Count > 0 ? fragment.Pieces[^1] : null);
         foreach (Piece glue in fragment.Glue)
         {
             kern += Points(glue, Kerning(before, glue));
@@ -584,12 +605,12 @@ internal sealed class TextElement : Element
                 // fragment, or that fragment itself where they touch (break opportunity not taken).
                 Piece piece = fragments[j].Pieces[k];
                 Fragment? previous = k == 0 && j > first ? fragments[j - 1] : null;
-                Add(previous is null ? piece : Kerned(previous.Glue.Count > 0 ? previous.Glue[^1] : previous.Pieces.LastOrDefault(), piece));
+                Add(previous is null ? piece : Kerned(previous.Glue.Count > 0 ? previous.Glue[^1] : (previous.Pieces.Count > 0 ? previous.Pieces[^1] : null), piece));
             }
 
             if (j < end - 1)
             {
-                Piece? before = fragments[j].Pieces.LastOrDefault();
+                Piece? before = (fragments[j].Pieces.Count > 0 ? fragments[j].Pieces[^1] : null);
                 foreach (Piece glue in fragments[j].Glue)
                 {
                     Add(Kerned(before, glue));
@@ -609,11 +630,19 @@ internal sealed class TextElement : Element
 
         if (hyphen is not null)
         {
-            Add(Kerned(fragments[end - 1].Pieces.LastOrDefault(), hyphen));
+            Add(Kerned((fragments[end - 1].Pieces.Count > 0 ? fragments[end - 1].Pieces[^1] : null), hyphen));
         }
 
-        IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fragments[first].Style];
-        ResolvedStyle tallest = styles.MaxBy(s => s.LineHeight)!;
+        // The first style with the largest line height (the tie-break of MaxBy).
+        ResolvedStyle tallest = runs.Count > 0 ? runs[0].Style : fragments[first].Style;
+        for (int i = 1; i < runs.Count; i++)
+        {
+            if (runs[i].Style.LineHeight > tallest.LineHeight)
+            {
+                tallest = runs[i].Style;
+            }
+        }
+
         float height = tallest.LineHeight;
         float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
         return new Line(runs, indent + x, height, baseline, spacing, indent);
