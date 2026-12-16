@@ -1,8 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
-using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 
@@ -43,6 +43,7 @@ public sealed partial class SpikeTests
     public void Fonts_are_embedded_subsets_with_bold_and_italic_faces()
     {
         byte[] pdf = SampleDocuments.Manifest(5).GeneratePdf();
+        Assets.Save("spike-fonts-embedded.pdf", pdf);
         string raw = Encoding.Latin1.GetString(pdf);
         Assert.Matches(SubsetFont("Roboto-Regular"), raw);
         Assert.Matches(SubsetFont("Roboto-Bold"), raw);
@@ -142,6 +143,8 @@ public sealed partial class SpikeTests
         byte[] second = SampleDocuments.Manifest(60, new FixedClock(clock.GetUtcNow())).GeneratePdf();
         byte[] later = SampleDocuments.Manifest(60, new FixedClock(clock.GetUtcNow().AddSeconds(1))).GeneratePdf();
 
+        Assets.Save("spike-clock-first.pdf", first);
+        Assets.Save("spike-clock-later.pdf", later);
         Assert.Equal(first, second);
         Assert.NotEqual(first, later);
 
@@ -153,6 +156,7 @@ public sealed partial class SpikeTests
     public void Without_a_clock_no_date_is_written()
     {
         byte[] pdf = SampleDocuments.Simple("Sans date").GeneratePdf();
+        Assets.Save("spike-no-clock.pdf", pdf);
         Assert.DoesNotContain("CreationDate", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
         Assert.Equal(pdf, SampleDocuments.Simple("Sans date").GeneratePdf());
     }
@@ -177,7 +181,9 @@ public sealed partial class SpikeTests
         string[][] texts = await Task.WhenAll(Enumerable.Range(0, 60).Select(i => Task.Run(() =>
         {
             string word = words[i % words.Length];
-            return new[] { word, string.Join('\n', Pdf.PageTexts(Make(word).GeneratePdf())) };
+            byte[] pdf = Make(word).GeneratePdf();
+            Assets.Save($"spike-concurrent-{i}.pdf", pdf);
+            return new[] { word, string.Join('\n', Pdf.PageTexts(pdf)) };
         }, TestContext.Current.CancellationToken)));
 
         foreach (string[] pair in texts)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Elements;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
@@ -56,28 +57,44 @@ internal static class DocumentRenderer
 {
     private const int MaxPages = 100_000;
 
+    /// <summary>Consecutive pages whose content is unfinished yet empty (page breaks) before the layout is declared stuck.</summary>
+    private const int MaxEmptyPages = 1_000;
+
     /// <summary>
-    /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y".
-    /// The document is composed again for each pass, so no layout state leaks between passes.
+    /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y". A
+    /// document that never prints the total page count is final after pass 1.
+    /// As in QuestPDF the document is composed once per generation, so a forward-only data source
+    /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
+    /// between passes, so no layout state leaks from one pass to the next.
     /// </summary>
     public static byte[] Generate(IDocument document)
     {
+        DocumentContainer container = new();
+        document.Compose(container);
+        foreach (PageSet set in container.Pages)
+        {
+            foreach (ContainerElement slot in set.Slots)
+            {
+                slot.ApplyTextStyle(set.DefaultStyle);
+            }
+        }
+
         int total = 0;
         for (int attempt = 0; ; attempt++)
         {
-            DocumentContainer container = new();
-            document.Compose(container);
-            foreach (PageSet set in container.Pages)
+            if (attempt > 0)
             {
-                foreach (ContainerElement slot in set.Slots)
+                foreach (ContainerElement slot in container.Pages.SelectMany(set => set.Slots))
                 {
-                    slot.ApplyTextStyle(set.DefaultStyle);
+                    slot.Reset();
                 }
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content)> pages = Render(container.Pages, total, resources);
-            if (pages.Count == total || attempt == 3)
+            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, resources, out bool totalRead);
+
+            // Nothing printed the page count: this pass does not depend on it, so it is final.
+            if (pages.Count == total || !totalRead || attempt == 3)
             {
                 return Write(pages, resources, document.GetMetadata());
             }
@@ -86,10 +103,11 @@ internal static class DocumentRenderer
         }
     }
 
-    private static List<(PageSet Set, byte[] Content)> Render(List<PageSet> sets, int total, DocumentResources resources)
+    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, DocumentResources resources, out bool totalRead)
     {
-        List<(PageSet Set, byte[] Content)> pages = [];
+        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = [];
         RenderContext context = new(resources) { TotalPages = total };
+        int emptyPages = 0;
         foreach (PageSet set in sets)
         {
             Size page = new(set.Size.Width, set.Size.Height);
@@ -111,9 +129,16 @@ internal static class DocumentRenderer
                 SpacePlan footer = Fixed(context, set.Footer, area, "footer");
                 Size content = new(area.Width, area.Height - header.Height - footer.Height);
                 SpacePlan plan = set.Content.Measure(context, content);
-                if (plan.IsWrap || content.Height < 0 || (!plan.IsFull && plan.Height <= 0))
+                if (plan.IsWrap || content.Height < 0)
                 {
                     throw new DocumentLayoutException($"Content does not fit on page {context.PageNumber}: an element is larger than the space between header and footer ({PdfFormat.Num(content.Width)} x {PdfFormat.Num(content.Height)} pt).");
+                }
+
+                // A page break legitimately yields an unfinished empty page; an endless run of them means no progress.
+                emptyPages = !plan.IsFull && plan.Height <= Element.Epsilon ? emptyPages + 1 : 0;
+                if (emptyPages > MaxEmptyPages)
+                {
+                    throw new DocumentLayoutException($"The layout does not converge: {MaxEmptyPages} consecutive empty pages ending on page {context.PageNumber}.");
                 }
 
                 canvas.Translate(set.MarginLeft, set.MarginTop);
@@ -125,7 +150,7 @@ internal static class DocumentRenderer
                 canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
                 DrawLayer(context, set.Foreground, page);
 
-                pages.Add((set, canvas.ToBytes()));
+                pages.Add((set, canvas.ToBytes(), canvas.Links));
                 if (plan.IsFull)
                 {
                     break;
@@ -133,6 +158,7 @@ internal static class DocumentRenderer
             }
         }
 
+        totalRead = context.TotalPagesRead;
         return pages;
     }
 
@@ -152,17 +178,29 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content)> pages, DocumentResources resources, DocumentMetadata metadata)
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, DocumentResources resources, DocumentMetadata metadata)
     {
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
-            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R >>"));
+            StringBuilder annotations = new();
+            foreach (LinkAnnotation link in links)
+            {
+                int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action /S /URI /URI {AsciiString(link.Url)} >> >>");
+                annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+            }
+
+            if (annotations.Length > 0)
+            {
+                annotations.Append(']');
+            }
+
+            pageIds.Add(writer.Add($"<< /Type /Page /Parent {pagesId} 0 R /MediaBox [0 0 {Num(set.Size.Width)} {Num(set.Size.Height)}] /Resources {resourcesId} 0 R /Contents {contentId} 0 R{annotations} >>"));
         }
 
         writer.Set(resourcesId, resources.Write(writer));
@@ -188,10 +226,16 @@ internal static class DocumentRenderer
         Entry("Keywords", metadata.Keywords);
         Entry("Creator", metadata.Creator);
         Entry("Producer", metadata.Producer);
-        if (metadata.TimeProvider is TimeProvider clock)
+        DateTimeOffset? created = metadata.CreationDate ?? metadata.TimeProvider?.GetUtcNow();
+        DateTimeOffset? modified = metadata.ModifiedDate ?? created;
+        if (created is DateTimeOffset creation)
         {
-            string date = Date(clock.GetUtcNow());
-            info.Append(CultureInfo.InvariantCulture, $" /CreationDate {date} /ModDate {date}");
+            info.Append(CultureInfo.InvariantCulture, $" /CreationDate {Date(creation)}");
+        }
+
+        if (modified is DateTimeOffset modification)
+        {
+            info.Append(CultureInfo.InvariantCulture, $" /ModDate {Date(modification)}");
         }
 
         return info.Append(" >>").ToString();

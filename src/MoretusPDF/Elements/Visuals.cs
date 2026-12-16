@@ -1,3 +1,4 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Images;
 using MoretusPDF.Pdf;
 using MoretusPDF.Rendering;
@@ -32,7 +33,7 @@ internal sealed class ImageElement(ImageData image) : Element
 
     private Size Target(Size available)
     {
-        float ratio = (float)image.Height / image.Width;
+        float ratio = (float)image.DisplayHeight / image.DisplayWidth;
         return Scaling switch
         {
             ImageScaling.FitWidth => new Size(available.Width, available.Width * ratio),
@@ -73,9 +74,11 @@ internal sealed class LayersElement : Element
     public override IEnumerable<Element> Children => Layers.Select(l => l.Layer);
 
     private Element Primary => Layers.FirstOrDefault(l => l.Primary).Layer
-        ?? throw new Infrastructure.DocumentComposeException("Layers need exactly one PrimaryLayer().");
+        ?? throw new DocumentComposeException("Layers need exactly one PrimaryLayer().");
 
     public override SpacePlan Measure(RenderContext context, Size available) => Primary.Measure(context, available);
+
+    public override Box? ContentBox(RenderContext context, Size available) => Primary.ContentBox(context, available);
 
     public override void Draw(RenderContext context, Size available)
     {
@@ -116,6 +119,12 @@ internal sealed class ScaleToFitElement : ContainerElement
         context.Canvas.Scale(scale);
         Child.Draw(context, Scaled(available, scale));
         context.Canvas.Restore();
+    }
+
+    public override Box? ContentBox(RenderContext context, Size available)
+    {
+        float scale = FindScale(context, available);
+        return scale <= 0 ? null : Child.ContentBox(context, Scaled(available, scale))?.Mapped(new Affine(scale, 0, 0, scale, 0, 0));
     }
 
     private static Size Scaled(Size available, float scale) => new(available.Width / scale, available.Height / scale);

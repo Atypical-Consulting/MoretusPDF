@@ -17,6 +17,9 @@ public interface IDocument
 
     /// <summary>Document information written in the PDF.</summary>
     DocumentMetadata GetMetadata() => new();
+
+    /// <summary>Generation settings. Accepted for QuestPDF source compatibility; see <see cref="DocumentSettings"/>.</summary>
+    DocumentSettings GetSettings() => DocumentSettings.Default;
 }
 
 /// <summary>Receives the page sets of a document.</summary>
@@ -51,6 +54,19 @@ public enum Unit
     Mil,
 }
 
+/// <summary>How <c>AspectRatio</c> sizes its box from the available space.</summary>
+public enum AspectRatioOption
+{
+    /// <summary>Full available width; height from the ratio.</summary>
+    FitWidth,
+
+    /// <summary>Full available height; width from the ratio.</summary>
+    FitHeight,
+
+    /// <summary>The largest box of that ratio inside the available space.</summary>
+    FitArea,
+}
+
 /// <summary>Document information dictionary entries. The creation date comes from the <see cref="TimeProvider"/>.</summary>
 public sealed class DocumentMetadata
 {
@@ -77,6 +93,21 @@ public sealed class DocumentMetadata
     /// The system clock is never read implicitly.
     /// </summary>
     public TimeProvider? TimeProvider { get; set; }
+
+    /// <summary>A new instance with default values, as in QuestPDF (<c>GetMetadata() =&gt; DocumentMetadata.Default</c>).</summary>
+    public static DocumentMetadata Default => new();
+
+    /// <summary>
+    /// Explicit creation date. When set, it wins over <see cref="TimeProvider"/>; when null, the creation date comes
+    /// from <see cref="TimeProvider"/> or is omitted.
+    /// </summary>
+    public DateTimeOffset? CreationDate { get; set; }
+
+    /// <summary>
+    /// Explicit modification date. When set, it wins over <see cref="TimeProvider"/>; when null, it defaults to the
+    /// creation date.
+    /// </summary>
+    public DateTimeOffset? ModifiedDate { get; set; }
 }
 
 /// <summary>A page size in points.</summary>
@@ -87,46 +118,10 @@ public readonly record struct PageSize(float Width, float Height)
 
     /// <summary>The same size rotated to portrait orientation.</summary>
     public PageSize Portrait() => new(Math.Min(Width, Height), Math.Max(Width, Height));
-}
 
-/// <summary>Thrown when content cannot be laid out, for example an element taller than an empty page.</summary>
-public sealed class DocumentLayoutException : Exception
-{
-    /// <summary>Creates the exception.</summary>
-    public DocumentLayoutException()
-    {
-    }
-
-    /// <summary>Creates the exception.</summary>
-    public DocumentLayoutException(string message)
-        : base(message)
-    {
-    }
-
-    /// <summary>Creates the exception.</summary>
-    public DocumentLayoutException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
-}
-
-/// <summary>Thrown when the layout tree is composed incorrectly, for example two children in one container.</summary>
-public sealed class DocumentComposeException : Exception
-{
-    /// <summary>Creates the exception.</summary>
-    public DocumentComposeException()
-    {
-    }
-
-    /// <summary>Creates the exception.</summary>
-    public DocumentComposeException(string message)
-        : base(message)
-    {
-    }
-
-    /// <summary>Creates the exception.</summary>
-    public DocumentComposeException(string message, Exception innerException)
-        : base(message, innerException)
+    /// <summary>Creates a page size from a width and height in the given unit, converted to points.</summary>
+    public PageSize(float width, float height, Unit unit)
+        : this(width.ToPoints(unit), height.ToPoints(unit))
     {
     }
 }
@@ -144,4 +139,29 @@ internal static class UnitExtensions
         Unit.Mil => 0.072f,
         _ => throw new ArgumentOutOfRangeException(nameof(unit)),
     };
+}
+
+/// <summary>
+/// Image compression quality, as in QuestPDF. Accepted for API compatibility: images are never
+/// re-encoded (PNG stays lossless, JPEG is embedded unchanged).
+/// </summary>
+public enum ImageCompressionQuality
+{
+    /// <summary>Best quality.</summary>
+    Best,
+
+    /// <summary>Very high quality.</summary>
+    VeryHigh,
+
+    /// <summary>High quality.</summary>
+    High,
+
+    /// <summary>Medium quality.</summary>
+    Medium,
+
+    /// <summary>Low quality.</summary>
+    Low,
+
+    /// <summary>Very low quality.</summary>
+    VeryLow,
 }

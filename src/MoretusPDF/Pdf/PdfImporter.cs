@@ -1,4 +1,7 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
@@ -15,29 +18,70 @@ namespace MoretusPDF.Pdf;
 /// </summary>
 internal sealed class PdfImporter : IDisposable
 {
+    private const int MaxPageTreeNodes = 1_000_000;
+    private const int MaxPageTreeDepth = 256;
     private static readonly string[] Inherited = ["Resources", "MediaBox", "CropBox", "Rotate"];
+    private static readonly System.Buffers.SearchValues<byte> Blank = System.Buffers.SearchValues.Create(" \t\r\n\f\0"u8);
+    private static readonly ParsingOptions Options = new() { UseLenientParsing = true, SkipMissingFonts = true };
 
     private readonly PdfDocument document;
     private readonly PdfWriter writer;
     private readonly Dictionary<IndirectReference, int> map = [];
     private readonly Queue<IndirectReference> pending = new();
 
-    public PdfImporter(byte[] pdf, PdfWriter writer)
+    // Page content streams judged by Content(): damaged ones are copied up to the damage.
+    private readonly HashSet<IndirectReference> contentStreams = [];
+
+    // Set by ImportAsForm: a PdfPage template has no skip-and-report fallback, so any damaged
+    // Flate stream is copied as far as it decodes instead of failing the generation.
+    private bool asForm;
+    private readonly bool keepNamedDestinations;
+    private Dictionary<string, IToken>? destinations;
+
+    /// <param name="pdf">The PDF to copy from.</param>
+    /// <param name="writer">The writer receiving the copies.</param>
+    /// <param name="keepNamedDestinations">
+    /// True when the output catalog gets this document's named destinations (see
+    /// <see cref="ImportNamedDestinations"/>), so links may keep naming them. Otherwise every
+    /// destination name a link or GoTo action uses is replaced by the explicit destination it names
+    /// in this document (or null when it names none), so it can never resolve into another document.
+    /// </param>
+    public PdfImporter(byte[] pdf, PdfWriter writer, bool keepNamedDestinations = false)
     {
         document = Open(pdf);
         this.writer = writer;
+        this.keepNamedDestinations = keepNamedDestinations;
     }
 
-    public static PdfDocument Open(byte[] pdf) =>
-        PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+    /// <summary>
+    /// Opens a PDF leniently, after the narrow repairs of <see cref="PdfRepair"/>: stream lengths
+    /// running past the end of the file, and (only when PdfPig finds no trailer) a missing trailer.
+    /// </summary>
+    public static PdfDocument Open(byte[] pdf)
+    {
+        byte[] repaired = PdfRepair.StreamLengths(pdf);
+        try
+        {
+            return PdfDocument.Open(repaired, Options);
+        }
+        catch (PdfDocumentFormatException) when (PdfRepair.WithTrailer(repaired) is byte[] withTrailer)
+        {
+            return PdfDocument.Open(withTrailer, Options);
+        }
+    }
 
     public void Dispose() => document.Dispose();
 
-    /// <summary>Size of a page in points (crop box, falling back to media box).</summary>
+    /// <summary>
+    /// Displayed size of a page in points: the crop box (clipped to the media box), turned by the
+    /// page's /Rotate, as a viewer shows it.
+    /// </summary>
     public (float Width, float Height) PageSize(int pageNumber)
     {
-        double[] box = Box(Page(pageNumber).Attributes);
-        return ((float)(box[2] - box[0]), (float)(box[3] - box[1]));
+        Dictionary<string, IToken> attributes = Page(pageNumber).Attributes;
+        double[] box = Box(attributes);
+        (double width, double height) = (box[2] - box[0], box[3] - box[1]);
+        return Rotation(attributes) % 180 == 0 ? ((float)width, (float)height) : ((float)height, (float)width);
     }
 
     /// <summary>
@@ -53,13 +97,18 @@ internal sealed class PdfImporter : IDisposable
         }
 
         // Reserve page ids first so links and annotations pointing at pages resolve to the copies.
+        // A page listed twice in the tree gets a second copy (as qpdf does); links go to the first.
+        List<int> ids = [];
         foreach (PageNode page in pages)
         {
-            map[page.Reference] = writer.Reserve();
+            int id = writer.Reserve();
+            ids.Add(id);
+            map.TryAdd(page.Reference, id);
         }
 
-        foreach (PageNode page in pages)
+        for (int index = 0; index < pages.Count; index++)
         {
+            PageNode page = pages[index];
             _ = Content(page.Attributes);
             StringBuilder dictionary = new($"<< /Type /Page /Parent {parentId} 0 R");
             foreach ((string key, IToken value) in page.Attributes)
@@ -71,26 +120,46 @@ internal sealed class PdfImporter : IDisposable
                 }
             }
 
-            writer.Set(map[page.Reference], dictionary.Append(" >>").ToString());
+            // Resources is required on a page; viewers treat a missing one as empty.
+            if (!page.Attributes.ContainsKey("Resources"))
+            {
+                dictionary.Append(" /Resources << >>");
+            }
+
+            writer.Set(ids[index], dictionary.Append(" >>").ToString());
         }
 
         Flush();
-        return [.. pages.Select(p => map[p.Reference])];
+        return ids;
     }
 
-    /// <summary>Copies one page as a Form XObject, so it can be drawn (vectorially) under other content.</summary>
+    /// <summary>
+    /// Copies one page as a Form XObject, so it can be drawn (vectorially) under other content. The
+    /// form is clipped to the visible box and its /Matrix applies the page's /Rotate, so in form
+    /// space the page appears upright from (0, 0) to <see cref="PageSize"/>, as a viewer shows it.
+    /// </summary>
     public int ImportAsForm(int pageNumber)
     {
         Dictionary<string, IToken> attributes = Page(pageNumber).Attributes;
         double[] box = Box(attributes);
-        StringBuilder dictionary = new($" /Type /XObject /Subtype /Form /BBox [{string.Join(' ', box.Select(Num))}] /Matrix [1 0 0 1 {Num(-box[0])} {Num(-box[1])}]");
+        (double left, double bottom, double right, double top) = (box[0], box[1], box[2], box[3]);
+
+        // Maps the visible box onto [0 0 w h] after turning it clockwise (as /Rotate is displayed).
+        double[] matrix = Rotation(attributes) switch
+        {
+            90 => [0, -1, 1, 0, -bottom, right],
+            180 => [-1, 0, 0, -1, right, top],
+            270 => [0, 1, -1, 0, top, -left],
+            _ => [1, 0, 0, 1, -left, -bottom],
+        };
+        StringBuilder dictionary = new($" /Type /XObject /Subtype /Form /BBox [{string.Join(' ', box.Select(Num))}] /Matrix [{string.Join(' ', matrix.Select(Num))}]");
         if (attributes.TryGetValue("Resources", out IToken? resources))
         {
             dictionary.Append(" /Resources ");
             Write(resources, dictionary);
         }
 
-        // ponytail: page /Rotate is ignored; templates are expected upright (A4 portrait forms).
+        asForm = true;
         int id = writer.AddStream(dictionary.ToString(), Content(attributes));
         Flush();
         return id;
@@ -110,6 +179,167 @@ internal sealed class PdfImporter : IDisposable
         return info is IndirectReferenceToken ? map[((IndirectReferenceToken)info).Data] : writer.Add(text.ToString());
     }
 
+    /// <summary>
+    /// Copies the top-level items of the document outline (bookmarks) with their subtrees. Call it
+    /// after <see cref="ImportPages"/> so destinations point at the copied pages. Each item is
+    /// returned without /Parent, /Prev and /Next, for the caller to chain under its own root.
+    /// </summary>
+    public IReadOnlyList<OutlineItem> ImportOutline()
+    {
+        List<OutlineItem> items = [];
+        if (TryResolve(Catalog.GetValueOrDefault("Outlines")) is not DictionaryToken root)
+        {
+            return items;
+        }
+
+        List<(int Id, DictionaryToken Item)> top = [];
+        HashSet<IndirectReference> seen = [];
+        IToken? next = root.Data.GetValueOrDefault("First");
+        while (next is IndirectReferenceToken reference && seen.Add(reference.Data) && seen.Count <= 100_000 && TryResolve(next) is DictionaryToken item)
+        {
+            if (!map.ContainsKey(reference.Data))
+            {
+                // Reserved before copying, so children whose /Parent is this item point at the copy.
+                map[reference.Data] = writer.Reserve();
+                top.Add((map[reference.Data], item));
+            }
+
+            next = item.Data.GetValueOrDefault("Next");
+        }
+
+        foreach ((int id, DictionaryToken item) in top)
+        {
+            StringBuilder entries = new();
+            foreach ((string key, IToken value) in item.Data)
+            {
+                if (key is not "Parent" and not "Prev" and not "Next")
+                {
+                    entries.Append(' ').Append(Name(key)).Append(' ');
+                    Write(value, entries);
+                }
+            }
+
+            int open = TryResolve(item.Data.GetValueOrDefault("Count")) is NumericToken { Int: > 0 } count ? count.Int : 0;
+            items.Add(new OutlineItem(id, entries.ToString(), 1 + open));
+        }
+
+        Flush();
+        return items;
+    }
+
+    /// <summary>
+    /// Copies the optional content groups of the document and the parts of its default
+    /// configuration that say what is visible: which groups are off (honouring /BaseState),
+    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages"/>.
+    /// </summary>
+    public OptionalContent ImportOptionalContent()
+    {
+        OptionalContent content = new();
+        if (TryResolve(Catalog.GetValueOrDefault("OCProperties")) is not DictionaryToken properties
+            || TryResolve(properties.Data.GetValueOrDefault("OCGs")) is not ArrayToken groups)
+        {
+            return content;
+        }
+
+        DictionaryToken? defaults = TryResolve(properties.Data.GetValueOrDefault("D")) as DictionaryToken;
+        bool baseOff = defaults is not null && TryResolve(defaults.Data.GetValueOrDefault("BaseState")) is NameToken { Data: "OFF" };
+        HashSet<IndirectReference> on = References(defaults, "ON");
+        HashSet<IndirectReference> off = References(defaults, "OFF");
+        foreach (IToken group in groups.Data)
+        {
+            if (group is IndirectReferenceToken reference)
+            {
+                string written = Written(group);
+                content.Groups.Add(written);
+                if (baseOff ? !on.Contains(reference.Data) : off.Contains(reference.Data))
+                {
+                    content.Off.Add(written);
+                }
+            }
+        }
+
+        foreach ((string key, List<string> target) in new[] { ("Order", content.Order), ("AS", content.AutoStates), ("RBGroups", content.RadioGroups), ("Locked", content.Locked) })
+        {
+            if (defaults is not null && TryResolve(defaults.Data.GetValueOrDefault(key)) is ArrayToken items)
+            {
+                target.AddRange(items.Data.Select(Written));
+            }
+        }
+
+        Flush();
+        return content;
+    }
+
+    /// <summary>
+    /// Copies the named destinations that outline items and links may refer to (catalog /Dests and
+    /// the /Dests name tree) and returns the catalog entries for them, or an empty string. Other
+    /// name trees (JavaScript, embedded files) are deliberately left out.
+    /// </summary>
+    public string ImportNamedDestinations()
+    {
+        StringBuilder entries = new();
+        if (Catalog.GetValueOrDefault("Dests") is IToken dests && TryResolve(dests) is DictionaryToken)
+        {
+            entries.Append(" /Dests ");
+            Write(dests, entries);
+        }
+
+        if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && names.Data.GetValueOrDefault("Dests") is IToken tree && TryResolve(tree) is DictionaryToken)
+        {
+            entries.Append(" /Names << /Dests ");
+            Write(tree, entries);
+            entries.Append(" >>");
+        }
+
+        Flush();
+        return entries.ToString();
+    }
+
+    /// <summary>
+    /// The stream's data decoded by our own inflater when its last filter is FlateDecode (the one
+    /// PdfPig passes through undecoded on failure), after the filters before it; null otherwise.
+    /// <paramref name="damaged"/> tells whether the Flate data is corrupt partway (see <see cref="PdfRepair.Inflate"/>).
+    /// </summary>
+    private byte[]? Inflated(StreamToken stream, out bool damaged)
+    {
+        damaged = false;
+        IToken? filter = Resolve(stream.StreamDictionary.Data.GetValueOrDefault("Filter"));
+        IToken[] filters = filter is ArrayToken array ? [.. array.Data.Select(Resolve).OfType<IToken>()] : filter is null ? [] : [filter];
+        if (filters.Length == 0 || filters[^1] is not NameToken { Data: "FlateDecode" or "Fl" })
+        {
+            return null;
+        }
+
+        ReadOnlyMemory<byte> data = stream.Data;
+        if (filters.Length > 1)
+        {
+            // Undo the filters before Flate (ASCII85, ASCIIHex...) with PdfPig, then inflate ourselves.
+            Dictionary<NameToken, IToken> before = new() { [NameToken.Filter] = new ArrayToken(filters[..^1]) };
+            if (Resolve(stream.StreamDictionary.Data.GetValueOrDefault("DecodeParms")) is ArrayToken { Length: > 1 } parameters)
+            {
+                before[NameToken.DecodeParms] = new ArrayToken([.. parameters.Data.Take(filters.Length - 1)]);
+            }
+
+            data = new StreamToken(new DictionaryToken(before), stream.Data.ToArray()).Decode(DefaultFilterProvider.Instance);
+        }
+
+        return PdfRepair.Inflate(data.Span, out damaged);
+    }
+
+    private HashSet<IndirectReference> References(DictionaryToken? dictionary, string key) =>
+        dictionary is not null && TryResolve(dictionary.Data.GetValueOrDefault(key)) is ArrayToken array
+            ? [.. array.Data.OfType<IndirectReferenceToken>().Select(r => r.Data)]
+            : [];
+
+    private string Written(IToken token)
+    {
+        StringBuilder text = new();
+        Write(token, text);
+        return text.ToString();
+    }
+
+    private IReadOnlyDictionary<string, IToken> Catalog => document.Structure.Catalog.CatalogDictionary.Data;
+
     private PageNode Page(int pageNumber)
     {
         List<PageNode> pages = Pages();
@@ -121,77 +351,178 @@ internal sealed class PdfImporter : IDisposable
     private List<PageNode> Pages()
     {
         List<PageNode> pages = [];
-        HashSet<IndirectReference> visited = [];
-        IToken root = document.Structure.Catalog.CatalogDictionary.Data["Pages"];
-        Walk(root, [], pages, visited);
+        IToken root = Catalog.GetValueOrDefault("Pages") ?? throw new InvalidDataException("The catalog has no page tree.");
+        int nodes = 0;
+        Walk(root, [], pages, [], ref nodes, 0);
         return pages;
     }
 
-    private void Walk(IToken token, Dictionary<string, IToken> inherited, List<PageNode> pages, HashSet<IndirectReference> visited)
+    /// <summary>
+    /// Collects the pages under a page tree node, with inherited attributes. A node that is its own
+    /// ancestor (a cycle) is skipped, as PDFium does; a node listed more than once elsewhere is
+    /// walked each time, as PDFium and qpdf show such a page twice. A kid that is missing or is not
+    /// a dictionary throws, because a page the tree announces would otherwise be silently lost.
+    /// </summary>
+    private void Walk(IToken token, Dictionary<string, IToken> inherited, List<PageNode> pages, HashSet<IndirectReference> ancestors, ref int nodes, int depth)
     {
-        if (token is not IndirectReferenceToken reference || !visited.Add(reference.Data) || visited.Count > 100_000)
+        if (token is not IndirectReferenceToken reference)
+        {
+            throw new InvalidDataException("The page tree holds a kid that is not an indirect reference.");
+        }
+
+        if (ancestors.Contains(reference.Data))
         {
             return;
         }
 
-        if (Resolve(token) is not DictionaryToken node)
+        if (++nodes > MaxPageTreeNodes || depth > MaxPageTreeDepth)
         {
-            return;
+            throw new InvalidDataException("The page tree is too large or too deep.");
         }
 
+        if (TryResolve(token) is not DictionaryToken node)
+        {
+            throw new InvalidDataException($"The page tree references a missing or invalid page (object {reference.Data.ObjectNumber} {reference.Data.Generation}).");
+        }
+
+        bool isPage = Resolve(node.Data.GetValueOrDefault("Type")) is NameToken { Data: "Page" };
         Dictionary<string, IToken> attributes = new(inherited);
         foreach ((string key, IToken value) in node.Data)
         {
-            if (key != "Kids" || Resolve(node.Data.GetValueOrDefault("Type")) is NameToken { Data: "Page" })
+            if (key != "Kids" || isPage)
             {
                 attributes[key] = value;
             }
         }
 
-        if (Resolve(node.Data.GetValueOrDefault("Kids")) is ArrayToken kids && Resolve(node.Data.GetValueOrDefault("Type")) is not NameToken { Data: "Page" })
+        if (!isPage && Resolve(node.Data.GetValueOrDefault("Kids")) is ArrayToken kids)
         {
             Dictionary<string, IToken> forChildren = attributes
                 .Where(a => Inherited.Contains(a.Key))
                 .ToDictionary(a => a.Key, a => a.Value);
+            ancestors.Add(reference.Data);
             foreach (IToken kid in kids.Data)
             {
-                Walk(kid, forChildren, pages, visited);
+                Walk(kid, forChildren, pages, ancestors, ref nodes, depth + 1);
             }
 
+            ancestors.Remove(reference.Data);
             return;
         }
 
         pages.Add(new PageNode(reference.Data, attributes));
     }
 
-    /// <summary>Decoded, concatenated content streams of a page. Also proves the content is readable.</summary>
+    /// <summary>The object a reference points at, or null when it is missing or cannot be parsed (as viewers treat it).</summary>
+    private IToken? TryResolve(IToken? token)
+    {
+        try
+        {
+            return Resolve(token);
+        }
+        catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException or OperationCanceledException))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Decoded, concatenated content streams of a page, as viewers draw them: a Flate stream
+    /// damaged partway gives the part that decodes before the damage, and is skipped when that part
+    /// paints nothing. Also proves the content is readable: throws when the page has such a corrupt
+    /// stream and no other stream that decodes to something (garbage can decode to nothing by chance).
+    /// </summary>
     private byte[] Content(Dictionary<string, IToken> attributes)
     {
-        IToken? contents = Resolve(attributes.GetValueOrDefault("Contents"));
-        IEnumerable<IToken> streams = contents is ArrayToken array ? array.Data : contents is null ? [] : [contents];
+        IToken? raw = attributes.GetValueOrDefault("Contents");
+        IToken? contents = Resolve(raw);
+        IEnumerable<IToken> streams = contents is ArrayToken array ? array.Data : contents is null || raw is null ? [] : [raw];
         using MemoryStream output = new();
+        bool corrupt = false;
+        bool decoded = false;
         foreach (IToken item in streams)
         {
             if (Resolve(item) is StreamToken stream)
             {
-                output.Write(stream.Decode(DefaultFilterProvider.Instance).Span);
+                if (item is IndirectReferenceToken reference)
+                {
+                    contentStreams.Add(reference.Data);
+                }
+
+                byte[]? inflated = Inflated(stream, out bool damaged);
+                ReadOnlySpan<byte> data;
+                if (inflated is not null && damaged)
+                {
+                    if (!PdfRepair.Paints(inflated))
+                    {
+                        corrupt = true;
+                        continue;
+                    }
+
+                    // Close the string it stops inside, or it swallows the streams after it.
+                    data = PdfRepair.CloseOpenTokens(inflated);
+                }
+                else if (inflated is not null && !stream.StreamDictionary.Data.ContainsKey("DecodeParms"))
+                {
+                    // Already decoded: no need to decode it again with PdfPig.
+                    data = inflated;
+                }
+                else
+                {
+                    data = stream.Decode(DefaultFilterProvider.Instance).Span;
+                }
+
+                output.Write(data);
                 output.WriteByte((byte)'\n');
+
+                // PdfPig passes Flate data it cannot decode through raw: count what really inflates.
+                decoded |= inflated is not null ? inflated.Length > 0 : data.IndexOfAnyExcept(Blank) >= 0;
             }
         }
 
-        return output.ToArray();
+        return corrupt && !decoded
+            ? throw new InvalidDataException("A page content stream cannot be decoded (corrupt FlateDecode data).")
+            : output.ToArray();
     }
 
+    /// <summary>Visible box [llx lly urx ury]: the crop box clipped to the media box, as viewers show it.</summary>
     private double[] Box(Dictionary<string, IToken> attributes)
     {
-        IToken? box = Resolve(attributes.GetValueOrDefault("CropBox")) ?? Resolve(attributes.GetValueOrDefault("MediaBox"));
-        if (box is ArrayToken { Length: 4 } array && array.Data.Select(Resolve).All(t => t is NumericToken))
+        double[] media = Rectangle(attributes.GetValueOrDefault("MediaBox")) ?? [0, 0, 612, 792];
+        if (Rectangle(attributes.GetValueOrDefault("CropBox")) is not double[] crop)
         {
-            double[] values = [.. array.Data.Select(t => ((NumericToken)Resolve(t)!).Double)];
-            return [Math.Min(values[0], values[2]), Math.Min(values[1], values[3]), Math.Max(values[0], values[2]), Math.Max(values[1], values[3])];
+            return media;
         }
 
-        return [0, 0, 595.28, 841.89];
+        double[] visible = [Math.Max(crop[0], media[0]), Math.Max(crop[1], media[1]), Math.Min(crop[2], media[2]), Math.Min(crop[3], media[3])];
+        return visible[2] > visible[0] && visible[3] > visible[1] ? visible : media;
+    }
+
+    /// <summary>A normalized rectangle (lower-left first), or null when the entry is missing, malformed or empty.</summary>
+    private double[]? Rectangle(IToken? token)
+    {
+        if (Resolve(token) is ArrayToken { Length: 4 } array && array.Data.Select(Resolve).All(t => t is NumericToken))
+        {
+            double[] values = [.. array.Data.Select(t => ((NumericToken)Resolve(t)!).Double)];
+            double[] box = [Math.Min(values[0], values[2]), Math.Min(values[1], values[3]), Math.Max(values[0], values[2]), Math.Max(values[1], values[3])];
+            return box[2] > box[0] && box[3] > box[1] ? box : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The page's /Rotate (inherited too) as 0, 90, 180 or 270 degrees clockwise. Like pdf.js, a
+    /// value that is not a multiple of 90 is ignored.
+    /// </summary>
+    private int Rotation(Dictionary<string, IToken> attributes)
+    {
+        if (Resolve(attributes.GetValueOrDefault("Rotate")) is not NumericToken number || number.Double % 90 != 0 || Math.Abs(number.Double) > 1_000_000)
+        {
+            return 0;
+        }
+
+        return (((int)number.Double % 360) + 360) % 360;
     }
 
     private IToken? Resolve(IToken? token) =>
@@ -202,22 +533,52 @@ internal sealed class PdfImporter : IDisposable
     {
         while (pending.TryDequeue(out IndirectReference reference))
         {
-            IToken? token = document.Structure.GetObject(reference)?.Data;
+            IToken? token = TryResolve(new IndirectReferenceToken(reference));
             int id = map[reference];
             if (token is StreamToken stream)
             {
+                // Flate behind other filters ([/ASCII85Decode /FlateDecode]) is judged like plain
+                // Flate, the way Content() judges it; when damaged, it is written back as plain Flate.
+                byte[] data;
+                bool rewritten = false;
+                if (FirstFilter(stream.StreamDictionary) is "FlateDecode" or "Fl")
+                {
+                    data = CheckedFlate(stream.Data.Span, reference);
+                }
+                else if (Inflated(stream, out bool damaged) is { } inflated && damaged)
+                {
+                    data = Repaired(inflated, damaged, reference, cause: null);
+                    rewritten = true;
+                }
+                else
+                {
+                    data = stream.Data.ToArray();
+                }
+
                 StringBuilder dictionary = new("<<");
                 foreach ((string key, IToken value) in stream.StreamDictionary.Data)
                 {
-                    if (key != "Length")
+                    if (key != "Length" && !(rewritten && key is "Filter" or "DecodeParms"))
                     {
                         dictionary.Append(' ').Append(Name(key)).Append(' ');
                         Write(value, dictionary);
                     }
                 }
 
-                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {stream.Data.Length} >>");
-                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), stream.Data.Span));
+                if (rewritten)
+                {
+                    // Only the Flate filter remains, with its own parameters (a predictor stays encoded).
+                    dictionary.Append(" /Filter /FlateDecode");
+                    if (Resolve(stream.StreamDictionary.Data.GetValueOrDefault("DecodeParms")) is ArrayToken { Length: > 0 } parameters
+                        && Resolve(parameters.Data[^1]) is DictionaryToken flate)
+                    {
+                        dictionary.Append(" /DecodeParms ");
+                        Write(flate, dictionary);
+                    }
+                }
+
+                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {data.Length} >>");
+                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), data));
                 continue;
             }
 
@@ -225,6 +586,97 @@ internal sealed class PdfImporter : IDisposable
             Write(token ?? NullToken.Instance, text);
             writer.Set(id, text.ToString());
         }
+    }
+
+    private string? FirstFilter(DictionaryToken dictionary) => Resolve(dictionary.Data.GetValueOrDefault("Filter")) switch
+    {
+        NameToken name => name.Data,
+        ArrayToken { Length: > 0 } array => (Resolve(array.Data[0]) as NameToken)?.Data,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Copying a FlateDecode stream verbatim must not write corrupt zlib data. An intact stream is
+    /// copied byte for byte, without re-compression; when its /Length also counts the end-of-line
+    /// before <c>endstream</c> (common in Distiller files), that end-of-line is left out so the
+    /// copied data ends with its Adler-32 trailer. A stream that inflates but ends early or carries
+    /// a wrong Adler-32 trailer is re-compressed as readers decode it. A page content stream damaged
+    /// partway is re-compressed as far as it decodes, with the string it stops inside closed (<see cref="PdfRepair.Inflate"/>, the decoder
+    /// <see cref="Content"/> judged it with), so a merged page shows what the same page drawn with
+    /// <c>PdfPage</c> shows; when that part paints nothing it is copied empty. Any other stream that
+    /// does not inflate is handled by <see cref="Repaired"/>.
+    /// </summary>
+    private byte[] CheckedFlate(ReadOnlySpan<byte> data, IndirectReference reference)
+    {
+        // Inflate into a pooled buffer, checksumming on the fly: an intact stream needs no copy of
+        // its decoded data.
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        uint adler = 1;
+        try
+        {
+            using MemoryStream input = new(data.ToArray(), writable: false);
+            using ZLibStream zlib = new(input, CompressionMode.Decompress);
+            int read;
+            while ((read = zlib.Read(buffer)) > 0)
+            {
+                adler = Adler32(adler, buffer.AsSpan(0, read));
+            }
+        }
+        catch (InvalidDataException exception)
+        {
+            byte[] decoded = PdfRepair.Inflate(data, out bool damaged);
+            return Repaired(decoded, damaged, reference, exception);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        // The zlib data ends with the Adler-32 trailer, possibly followed by end-of-line bytes
+        // that /Length counts but that are not part of the data.
+        int end = data.Length;
+        while (true)
+        {
+            if (end >= 6 && BinaryPrimitives.ReadUInt32BigEndian(data[(end - 4)..end]) == adler)
+            {
+                return data[..end].ToArray();
+            }
+
+            if (end == 0 || data.Length - end >= 2 || !Blank.Contains(data[end - 1]))
+            {
+                break;
+            }
+
+            end--;
+        }
+
+        return PdfWriter.Deflate(PdfRepair.Inflate(data, out _));
+    }
+
+    /// <summary>
+    /// Continues an Adler-32 checksum (RFC 1950) over <paramref name="data"/>. The modulo is taken
+    /// once per 5552 bytes, the longest run whose sums cannot overflow 32 bits.
+    /// </summary>
+    private static uint Adler32(uint adler, ReadOnlySpan<byte> data)
+    {
+        const uint Modulus = 65521;
+        uint a = adler & 0xFFFF;
+        uint b = adler >> 16;
+        while (!data.IsEmpty)
+        {
+            int length = Math.Min(data.Length, 5552);
+            foreach (byte value in data[..length])
+            {
+                a += value;
+                b += a;
+            }
+
+            a %= Modulus;
+            b %= Modulus;
+            data = data[length..];
+        }
+
+        return (b << 16) | a;
     }
 
     private void Write(IToken token, StringBuilder output)
@@ -267,11 +719,13 @@ internal sealed class PdfImporter : IDisposable
                 output.Append(']');
                 break;
             case DictionaryToken dictionary:
+                bool goTo = TryResolve(dictionary.Data.GetValueOrDefault("S")) is NameToken { Data: "GoTo" };
                 output.Append("<<");
                 foreach ((string key, IToken value) in dictionary.Data)
                 {
                     output.Append(' ').Append(Name(key)).Append(' ');
-                    Write(value, output);
+                    bool named = !keepNamedDestinations && (key == "Dest" || (goTo && key == "D")) && DestinationName(TryResolve(value)) is not null;
+                    Write(named ? NamedDestination(TryResolve(value)!) : value, output);
                 }
 
                 output.Append(" >>");
@@ -282,5 +736,89 @@ internal sealed class PdfImporter : IDisposable
         }
     }
 
+    /// <summary>The explicit destination a destination name stands for in this document, or null.</summary>
+    private IToken NamedDestination(IToken name)
+    {
+        if (destinations is null)
+        {
+            destinations = [];
+            if (TryResolve(Catalog.GetValueOrDefault("Dests")) is DictionaryToken dests)
+            {
+                foreach ((string key, IToken value) in dests.Data)
+                {
+                    destinations.TryAdd(key, value);
+                }
+            }
+
+            if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names)
+            {
+                CollectDestinations(names.Data.GetValueOrDefault("Dests"), [], 0);
+            }
+        }
+
+        IToken? target = DestinationName(name) is string found ? TryResolve(destinations.GetValueOrDefault(found)) : null;
+        target = target is DictionaryToken wrapped ? TryResolve(wrapped.Data.GetValueOrDefault("D")) : target;
+        return target as ArrayToken ?? (IToken)NullToken.Instance;
+    }
+
+    /// <summary>Adds the entries of a /Dests name tree node and its kids (cycles and depth bounded).</summary>
+    private void CollectDestinations(IToken? token, HashSet<IndirectReference> visited, int depth)
+    {
+        if ((token is IndirectReferenceToken reference && !visited.Add(reference.Data)) || depth > MaxPageTreeDepth || TryResolve(token) is not DictionaryToken node)
+        {
+            return;
+        }
+
+        if (TryResolve(node.Data.GetValueOrDefault("Names")) is ArrayToken pairs)
+        {
+            for (int i = 0; i + 1 < pairs.Length; i += 2)
+            {
+                if (DestinationName(TryResolve(pairs.Data[i])) is string key)
+                {
+                    destinations!.TryAdd(key, pairs.Data[i + 1]);
+                }
+            }
+        }
+
+        if (TryResolve(node.Data.GetValueOrDefault("Kids")) is ArrayToken kids)
+        {
+            foreach (IToken kid in kids.Data)
+            {
+                CollectDestinations(kid, visited, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>A destination name (a name or a byte string), as a lookup key; null for anything else.</summary>
+    private static string? DestinationName(IToken? token) => token switch
+    {
+        NameToken name => name.Data,
+        StringToken text => Encoding.Latin1.GetString(text.GetBytes()),
+        HexToken hex => Encoding.Latin1.GetString([.. hex.Bytes]),
+        _ => null,
+    };
+
     private sealed record PageNode(IndirectReference Reference, Dictionary<string, IToken> Attributes);
+
+    /// <summary>
+    /// What to write for Flate data that does not inflate cleanly, decoded as viewers decode it.
+    /// A page content stream keeps what decodes, with the string it stops inside closed, or nothing
+    /// when that part paints nothing. In a <c>PdfPage</c> template any other stream keeps what
+    /// decodes too. Elsewhere the document is unreadable: the merger skips and reports it.
+    /// </summary>
+    private byte[] Repaired(byte[] decoded, bool damaged, IndirectReference reference, Exception? cause)
+    {
+        if (contentStreams.Contains(reference))
+        {
+            byte[] content = damaged ? PdfRepair.CloseOpenTokens(decoded) : decoded;
+            return PdfWriter.Deflate(PdfRepair.Paints(content) ? content : []);
+        }
+
+        return asForm
+            ? PdfWriter.Deflate(decoded)
+            : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({cause?.Message ?? "damaged data"})", cause);
+    }
 }
+
+/// <summary>A copied top-level outline item: its object id, its entries without links, and how many items it shows.</summary>
+internal sealed record OutlineItem(int Id, string Entries, int Visible);

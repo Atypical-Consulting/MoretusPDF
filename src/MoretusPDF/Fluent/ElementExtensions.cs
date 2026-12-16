@@ -1,12 +1,12 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Elements;
-using MoretusPDF.Images;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Fluent;
 
 /// <summary>Layout modifiers and content elements for <see cref="IContainer"/>.</summary>
-public static class ElementExtensions
+public static partial class ElementExtensions
 {
     /// <summary>Applies a reusable style function, for example <c>.Element(CellStyle)</c>.</summary>
     public static IContainer Element(this IContainer element, Func<IContainer, IContainer> handler)
@@ -86,6 +86,18 @@ public static class ElementExtensions
     public static IContainer Background(this IContainer element, string color) =>
         element.Modify<BackgroundElement>(b => b.Color = PdfColor.Parse(color));
 
+    /// <summary>
+    /// Makes the content a clickable link to an external <paramref name="url"/>: a /Link annotation
+    /// with a /URI action covers the space the content occupies, on every page it spans.
+    /// </summary>
+#pragma warning disable CA1054 // QuestPDF API parity: the URL is a string.
+    public static IContainer Hyperlink(this IContainer element, string url)
+#pragma warning restore CA1054
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+        return element.Modify<HyperlinkElement>(h => h.Url = url);
+    }
+
     /// <summary>Aligns content to the left.</summary>
     public static IContainer AlignLeft(this IContainer element) => element.Modify<AlignmentElement>(a => a.Horizontal = 0);
 
@@ -143,31 +155,49 @@ public static class ElementExtensions
     public static IContainer ScaleToFit(this IContainer element) => element.Set(new ScaleToFitElement());
 
     /// <summary>A horizontal line of the given thickness, as wide as the container.</summary>
-    public static LineDescriptor LineHorizontal(this IContainer element, float size, Unit unit = Unit.Point) =>
-        new(element.Set(new LineElement(horizontal: true, size.ToPoints(unit))));
+    public static LineDescriptor LineHorizontal(this IContainer element, float thickness, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: true, thickness.ToPoints(unit))));
 
     /// <summary>A vertical line of the given thickness, as tall as the container.</summary>
-    public static LineDescriptor LineVertical(this IContainer element, float size, Unit unit = Unit.Point) =>
-        new(element.Set(new LineElement(horizontal: false, size.ToPoints(unit))));
+    public static LineDescriptor LineVertical(this IContainer element, float thickness, Unit unit = Unit.Point) =>
+        new(element.Set(new LineElement(horizontal: false, thickness.ToPoints(unit))));
 
-    /// <summary>A PNG image. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.</summary>
-    public static ImageDescriptor Image(this IContainer element, byte[] imageData)
+    /// <summary>
+    /// A PNG or JPEG image, detected from its content. Scaling defaults to <see cref="ImageDescriptor.FitWidth"/>.
+    /// To draw the same image several times, load it once with <see cref="Infrastructure.Image.FromBinaryData"/>.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The data is not a PNG or JPEG image, or uses an unsupported variant.</exception>
+    /// <exception cref="InvalidDataException">The image is damaged.</exception>
+    public static ImageDescriptor Image(this IContainer element, byte[] imageData) => element.Image(Infrastructure.Image.FromBinaryData(imageData));
+
+    /// <summary>
+    /// A PNG or JPEG image read from a stream (not disposed), from its current position to the end.
+    /// The document is composed once per generation, so any readable stream works, forward-only ones
+    /// included. A seekable stream is rewound to where it started after reading.
+    /// </summary>
+    public static ImageDescriptor Image(this IContainer element, Stream fileStream)
     {
-        ArgumentNullException.ThrowIfNull(imageData);
-        return new ImageDescriptor(element.Set(new ImageElement(ImageData.FromPng(imageData))));
+        ArgumentNullException.ThrowIfNull(fileStream);
+        if (!fileStream.CanSeek)
+        {
+            return element.Image(Infrastructure.Image.FromStream(fileStream));
+        }
+
+        long start = fileStream.Position;
+        Infrastructure.Image image = Infrastructure.Image.FromStream(fileStream);
+        fileStream.Position = start;
+        return element.Image(image);
     }
 
-    /// <summary>A PNG image read from a stream.</summary>
-    public static ImageDescriptor Image(this IContainer element, Stream imageStream)
-    {
-        ArgumentNullException.ThrowIfNull(imageStream);
-        using MemoryStream buffer = new();
-        imageStream.CopyTo(buffer);
-        return element.Image(buffer.ToArray());
-    }
+    /// <summary>A PNG or JPEG image read from a file.</summary>
+    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(Infrastructure.Image.FromFile(filePath));
 
-    /// <summary>A PNG image read from a file.</summary>
-    public static ImageDescriptor Image(this IContainer element, string filePath) => element.Image(File.ReadAllBytes(filePath));
+    /// <summary>A shared image, decoded once: see <see cref="Infrastructure.Image"/>.</summary>
+    public static ImageDescriptor Image(this IContainer element, Infrastructure.Image image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new ImageDescriptor(element.Set(new ImageElement(image.Data)));
+    }
 
     /// <summary>
     /// A page of an existing PDF, drawn unchanged as vector graphics and scaled to fit, for example
@@ -249,7 +279,7 @@ public static class ElementExtensions
     }
 
     /// <summary>Changes the element if it is already a <typeparamref name="T"/>, else wraps the content in a new one.</summary>
-    private static T Modify<T>(this IContainer element, Action<T> change)
+    internal static T Modify<T>(this IContainer element, Action<T> change)
         where T : ContainerElement, new()
     {
         if (element is T existing)
@@ -297,6 +327,39 @@ public sealed class ImageDescriptor
 
     /// <summary>Stretched to the container.</summary>
     public ImageDescriptor FitUnproportionally() => Scale(ImageScaling.FitUnproportionally);
+
+    /// <summary>
+    /// Embeds the original image data. Always the case here: PNG samples are kept losslessly and
+    /// JPEG files are embedded unchanged, so this call only exists for QuestPDF compatibility.
+    /// </summary>
+    /// <param name="value">Ignored: the original data is always used.</param>
+    public ImageDescriptor UseOriginalImage(bool value = true) => this;
+
+    /// <summary>
+    /// Target resolution when QuestPDF resamples images. Images are never resampled here (they are
+    /// embedded at their native resolution), so the value is only validated.
+    /// </summary>
+    /// <param name="dpi">Resolution in dots per inch; must be positive.</param>
+    public ImageDescriptor WithRasterDpi(int dpi)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dpi);
+        return this;
+    }
+
+    /// <summary>
+    /// Compression quality when QuestPDF re-encodes images. Images are never re-encoded here (PNG is
+    /// kept lossless, JPEG unchanged), so the value is only validated.
+    /// </summary>
+    /// <param name="quality">Requested quality.</param>
+    public ImageDescriptor WithCompressionQuality(ImageCompressionQuality quality)
+    {
+        if (!Enum.IsDefined(quality))
+        {
+            throw new ArgumentOutOfRangeException(nameof(quality), quality, "Unknown image compression quality.");
+        }
+
+        return this;
+    }
 
     private ImageDescriptor Scale(ImageScaling scaling)
     {

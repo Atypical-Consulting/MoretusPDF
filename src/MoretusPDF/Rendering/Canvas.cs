@@ -6,7 +6,7 @@ using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Rendering;
 
-/// <summary>An sRGB colour parsed from "#RGB", "#RRGGBB" or "#AARRGGBB".</summary>
+/// <summary>An sRGB colour parsed from "#RGB", "#ARGB", "#RRGGBB" or "#AARRGGBB" (the '#' is optional).</summary>
 internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
 {
     public static PdfColor Black { get; } = new(0, 0, 0, 255);
@@ -16,84 +16,212 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
     public static PdfColor Parse(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        string hex = value.TrimStart('#');
-        if (hex.Length == 3)
+
+        // Surrounding whitespace is trimmed (as QuestPDF does) BEFORE the length check, and the hex digits are
+        // then parsed with AllowHexSpecifier only, so no whitespace can sneak into the short-form expansion.
+        string hex = value.Trim().TrimStart('#');
+        if (hex.Length is 3 or 4)
         {
             hex = string.Concat(hex.Select(c => new string(c, 2)));
         }
 
-        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
+        if (hex.Length is not 6 and not 8 || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint argb))
         {
-            throw new ArgumentException($"Invalid colour '{value}': expected #RGB, #RRGGBB or #AARRGGBB.", nameof(value));
+            throw new ArgumentException($"Invalid colour '{value}': expected #RGB, #ARGB, #RRGGBB or #AARRGGBB.", nameof(value));
         }
 
         byte alpha = hex.Length == 8 ? (byte)(argb >> 24) : (byte)255;
         return new PdfColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, alpha);
     }
 
-    // ponytail: partial alpha is painted opaque; add an ExtGState /ca when a document needs translucency.
+    /// <summary>RGB operands for rg/RG. Partial alpha is applied separately through an ExtGState.</summary>
     public string Operands => $"{Num(R / 255.0)} {Num(G / 255.0)} {Num(B / 255.0)}";
+}
+
+/// <summary>A clickable area of a page, in PDF user space (origin bottom-left), opening an external URL.</summary>
+internal readonly record struct LinkAnnotation(float Left, float Bottom, float Right, float Top, string Url);
+
+/// <summary>A PDF affine matrix [a b c d e f]: a point (x, y) maps to (a x + c y + e, b x + d y + f).</summary>
+internal readonly record struct Affine(double A, double B, double C, double D, double E, double F)
+{
+    public static Affine Identity { get; } = new(1, 0, 0, 1, 0, 0);
+
+    public (double X, double Y) Apply(double x, double y) => ((A * x) + (C * y) + E, (B * x) + (D * y) + F);
+
+    /// <summary>This matrix followed by <paramref name="outer"/> (the PDF <c>cm</c> concatenation M × CTM).</summary>
+    public Affine Then(Affine outer) => new(
+        (A * outer.A) + (B * outer.C),
+        (A * outer.B) + (B * outer.D),
+        (C * outer.A) + (D * outer.C),
+        (C * outer.B) + (D * outer.D),
+        (E * outer.A) + (F * outer.C) + outer.E,
+        (E * outer.B) + (F * outer.D) + outer.F);
 }
 
 /// <summary>
 /// Builds one page content stream. The page is flipped once (origin top-left, y down) so that the
-/// layout engine works in the same coordinates as QuestPDF.
+/// layout engine works in the same coordinates as QuestPDF. The canvas also tracks the current
+/// transformation, so that link areas can be placed in page coordinates.
 /// </summary>
 internal sealed class Canvas
 {
     private readonly StringBuilder content = new();
     private readonly DocumentResources resources;
+    private readonly float pageHeight;
+    private readonly Stack<Affine> saved = new();
+    private Affine transform = Affine.Identity;
 
     public Canvas(DocumentResources resources, float pageHeight)
     {
         this.resources = resources;
+        this.pageHeight = pageHeight;
         content.Append(CultureInfo.InvariantCulture, $"1 0 0 -1 0 {Num(pageHeight)} cm\n");
     }
+
+    /// <summary>Link areas of this page, in drawing order.</summary>
+    public List<LinkAnnotation> Links { get; } = [];
 
     public void Translate(float x, float y)
     {
         if (x != 0 || y != 0)
         {
-            content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 {Num(x)} {Num(y)} cm\n");
+            Concatenate(1, 0, 0, 1, x, y);
         }
     }
 
-    public void Save() => content.Append("q\n");
+    public void Save()
+    {
+        saved.Push(transform);
+        content.Append("q\n");
+    }
 
-    public void Restore() => content.Append("Q\n");
+    public void Restore()
+    {
+        transform = saved.Pop();
+        content.Append("Q\n");
+    }
 
-    public void Scale(float factor) => content.Append(CultureInfo.InvariantCulture, $"{Num(factor)} 0 0 {Num(factor)} 0 0 cm\n");
+    public void Scale(float factor) => Concatenate(factor, 0, 0, factor, 0, 0);
+
+    /// <summary>Concatenates an affine matrix to the current one (PDF <c>cm</c>); wrap it in <see cref="Save"/>/<see cref="Restore"/>.</summary>
+    public void Transform(double a, double b, double c, double d, double e, double f) => Concatenate(a, b, c, d, e, f);
+
+    /// <summary>
+    /// Makes a rectangle (current coordinates) a link to <paramref name="url"/>. Under a rotation the
+    /// link is the page-aligned box around the rotated rectangle (a PDF link /Rect is axis-aligned).
+    /// </summary>
+    public void AddLink(float x, float y, float width, float height, string url)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        (double X, double Y)[] corners = [transform.Apply(x, y), transform.Apply(x + width, y), transform.Apply(x, y + height), transform.Apply(x + width, y + height)];
+        float left = (float)corners.Min(p => p.X);
+        float right = (float)corners.Max(p => p.X);
+        float top = (float)corners.Min(p => p.Y);
+        float bottom = (float)corners.Max(p => p.Y);
+        Links.Add(new LinkAnnotation(left, pageHeight - bottom, right, pageHeight - top, url));
+    }
+
+    /// <summary>
+    /// Writes a <c>cm</c> and tracks it with the values as written (4 decimals), so link areas match
+    /// the drawn content exactly.
+    /// </summary>
+    private void Concatenate(double a, double b, double c, double d, double e, double f)
+    {
+        Affine matrix = new(Math.Round(a, 4), Math.Round(b, 4), Math.Round(c, 4), Math.Round(d, 4), Math.Round(e, 4), Math.Round(f, 4));
+        transform = matrix.Then(transform);
+        content.Append(CultureInfo.InvariantCulture, $"{Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm\n");
+    }
 
     public void FillRectangle(float x, float y, float width, float height, PdfColor color)
     {
         if (!color.IsTransparent && width > 0 && height > 0)
         {
-            content.Append(CultureInfo.InvariantCulture, $"{color.Operands} rg {Num(x)} {Num(y)} {Num(width)} {Num(height)} re f\n");
+            (string open, string close) = Opacity(color);
+            content.Append(CultureInfo.InvariantCulture, $"{open}{color.Operands} rg {Num(x)} {Num(y)} {Num(width)} {Num(height)} re f{close}\n");
         }
     }
 
-    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, string text)
+    /// <summary>Operators that wrap a partially transparent paint in its own graphics state (nothing when opaque).</summary>
+    private (string Open, string Close) Opacity(PdfColor color) =>
+        color.A == 255 ? (string.Empty, string.Empty) : ($"q /{resources.Opacity(color.A)} gs ", " Q");
+
+    /// <summary>
+    /// Shows laid-out glyphs. Kerning becomes TJ adjustments, so the drawn advance of every glyph is
+    /// exactly the one used by the layout. Letter spacing becomes the character spacing (Tc).
+    /// </summary>
+    public void DrawText(ResolvedFont font, float size, PdfColor color, float x, float baseline, IReadOnlyList<ShapedGlyph> glyphs, float letterSpacing = 0)
     {
-        if (color.IsTransparent || text.Length == 0)
+        if (color.IsTransparent || glyphs.Count == 0)
         {
             return;
         }
 
         FontUsage usage = resources.Font(font.Font);
         string skew = font.SyntheticItalic ? "0.2" : "0";
-        content.Append(CultureInfo.InvariantCulture, $"BT /{usage.Name} {Num(size)} Tf {color.Operands} rg ");
+        (string open, string close) = Opacity(color);
+        content.Append(CultureInfo.InvariantCulture, $"{open}BT /{usage.Name} {Num(size)} Tf {color.Operands} rg ");
         if (font.SyntheticBold)
         {
             content.Append(CultureInfo.InvariantCulture, $"{color.Operands} RG {Num(size * 0.03)} w 2 Tr ");
         }
 
-        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm <{usage.Encode(text)}> Tj ET\n");
+        if (letterSpacing != 0)
+        {
+            content.Append(CultureInfo.InvariantCulture, $"{Num(letterSpacing)} Tc ");
+        }
+
+        // Tc belongs to the graphics state, which outlives the text object: reset it before ET.
+        string end = (letterSpacing != 0 ? "0 Tc ET" : "ET") + close + "\n";
+        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm ");
+        if (glyphs.All(g => g.Kern == 0))
+        {
+            content.Append('<');
+            foreach (ShapedGlyph glyph in glyphs)
+            {
+                usage.Encode(glyph, content);
+            }
+
+            content.Append("> Tj ").Append(end);
+            return;
+        }
+
+        content.Append("[<");
+        double toThousandths = 1000.0 / font.Font.UnitsPerEm;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            if (glyphs[i].Kern != 0 && i > 0)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"> {Num(-glyphs[i].Kern * toThousandths)} <");
+            }
+
+            usage.Encode(glyphs[i], content);
+        }
+
+        content.Append(">] TJ ").Append(end);
     }
 
     public void DrawImage(ImageData image, float x, float y, float width, float height)
     {
         string name = resources.Image(image);
-        content.Append(CultureInfo.InvariantCulture, $"q {Num(width)} 0 0 {Num(-height)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
+
+        // Maps the unit square of the image (row 0 at the top) onto the box, applying the EXIF
+        // orientation in the flipped page space: the JPEG data itself stays untouched.
+        (float a, float b, float c, float d, float e, float f) = image.Orientation switch
+        {
+            2 => (-width, 0f, 0f, -height, x + width, y + height),
+            3 => (-width, 0f, 0f, height, x + width, y),
+            4 => (width, 0f, 0f, height, x, y),
+            5 => (0f, height, -width, 0f, x + width, y),
+            6 => (0f, height, width, 0f, x, y),
+            7 => (0f, -height, width, 0f, x, y + height),
+            8 => (0f, -height, -width, 0f, x + width, y + height),
+            _ => (width, 0f, 0f, -height, x, y + height),
+        };
+        content.Append(CultureInfo.InvariantCulture, $"q {Num(a)} {Num(b)} {Num(c)} {Num(d)} {Num(e)} {Num(f)} cm /{name} Do Q\n");
     }
 
     /// <summary>Draws a page of another PDF, unchanged and vectorial, scaled into the given box.</summary>

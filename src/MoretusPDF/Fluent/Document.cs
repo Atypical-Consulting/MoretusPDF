@@ -8,6 +8,7 @@ public sealed class Document : IDocument
 {
     private readonly Action<IDocumentContainer> compose;
     private DocumentMetadata metadata = new();
+    private DocumentSettings settings = new();
 
     private Document(Action<IDocumentContainer> compose) => this.compose = compose;
 
@@ -30,6 +31,16 @@ public sealed class Document : IDocument
 
     /// <inheritdoc/>
     public DocumentMetadata GetMetadata() => metadata;
+
+    /// <summary>Sets the generation settings (accepted for QuestPDF source compatibility, see <see cref="DocumentSettings"/>).</summary>
+    public Document WithSettings(DocumentSettings value)
+    {
+        settings = value ?? throw new ArgumentNullException(nameof(value));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public DocumentSettings GetSettings() => settings;
 }
 
 /// <summary>PDF generation entry points.</summary>
@@ -47,6 +58,13 @@ public static class GenerateExtensions
     {
         ArgumentNullException.ThrowIfNull(stream);
         stream.Write(document.GeneratePdf());
+    }
+
+    /// <summary>Renders the document and writes it to a file (the bytes are built in memory first).</summary>
+    public static void GeneratePdf(this IDocument document, string filePath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(filePath);
+        File.WriteAllBytes(filePath, document.GeneratePdf());
     }
 }
 

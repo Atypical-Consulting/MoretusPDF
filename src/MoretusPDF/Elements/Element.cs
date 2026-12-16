@@ -3,7 +3,26 @@ using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Elements;
 
-internal readonly record struct Size(float Width, float Height);
+internal readonly record struct Size(float Width, float Height)
+{
+    /// <summary>Space offered to unconstrained content: 200 inches, the largest page PDF readers accept.</summary>
+    public static Size Max { get; } = new(14_400, 14_400);
+}
+
+/// <summary>An axis-aligned rectangle in layout coordinates (origin top-left, y down).</summary>
+internal readonly record struct Box(float X, float Y, float Width, float Height)
+{
+    public Box Translated(float x, float y) => this with { X = X + x, Y = Y + y };
+
+    /// <summary>The axis-aligned box around this one mapped by <paramref name="matrix"/>.</summary>
+    public Box Mapped(Affine matrix)
+    {
+        (double X, double Y)[] corners = [matrix.Apply(X, Y), matrix.Apply(X + Width, Y), matrix.Apply(X, Y + Height), matrix.Apply(X + Width, Y + Height)];
+        double left = corners.Min(p => p.X);
+        double top = corners.Min(p => p.Y);
+        return new Box((float)left, (float)top, (float)(corners.Max(p => p.X) - left), (float)(corners.Max(p => p.Y) - top));
+    }
+}
 
 internal enum SpacePlanType
 {
@@ -35,6 +54,19 @@ internal sealed class RenderContext(DocumentResources resources)
     public int PageNumber { get; set; }
 
     public int TotalPages { get; set; }
+
+    /// <summary>True once some content read <see cref="TotalPages"/> through <see cref="ReadTotalPages"/> in this pass.</summary>
+    public bool TotalPagesRead { get; private set; }
+
+    /// <summary>
+    /// <see cref="TotalPages"/> for content that prints it. A pass in which nothing reads it does not depend
+    /// on it, so its output is final without a second pass.
+    /// </summary>
+    public int ReadTotalPages()
+    {
+        TotalPagesRead = true;
+        return TotalPages;
+    }
 }
 
 /// <summary>
@@ -57,6 +89,30 @@ internal abstract class Element
         foreach (Element child in Children)
         {
             child.ApplyTextStyle(style);
+        }
+    }
+
+    /// <summary>
+    /// Where <see cref="Draw"/> puts the content of this element, relative to the space offered: its measured box,
+    /// moved where the element places it in that space (alignment of a box or of text lines) and carried through
+    /// the transforms below it (translated, scaled, flipped, turned, or the axis-aligned box around content
+    /// rotated by an angle). Null when the element does not fit. A container link covers this box.
+    /// </summary>
+    public virtual Box? ContentBox(RenderContext context, Size available)
+    {
+        SpacePlan plan = Measure(context, available);
+        return plan.IsWrap ? null : new Box(0, 0, plan.Width, plan.Height);
+    }
+
+    /// <summary>
+    /// Clears the pagination state of this element and of its children, so that a new layout pass can run over
+    /// the same tree: the document is composed once per generation, as in QuestPDF.
+    /// </summary>
+    public virtual void Reset()
+    {
+        foreach (Element child in Children)
+        {
+            child.Reset();
         }
     }
 }
@@ -82,6 +138,33 @@ internal class ContainerElement : Element, IContainer
     public override SpacePlan Measure(RenderContext context, Size available) => Child.Measure(context, available);
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, available);
+
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, available);
+
+    /// <summary>
+    /// The box of this element when it draws its child at its own origin in <paramref name="childAvailable"/>: the
+    /// child's box, grown by what this element adds to the child's measured size (padding, a minimum size, an extension).
+    /// </summary>
+    protected Box? ChildBox(RenderContext context, Size available, Size childAvailable)
+    {
+        SpacePlan own = Measure(context, available);
+        if (own.IsWrap)
+        {
+            return null;
+        }
+
+        SpacePlan inner = Child.Measure(context, childAvailable);
+        if (inner.IsWrap || Child.ContentBox(context, childAvailable) is not Box box)
+        {
+            return new Box(0, 0, own.Width, own.Height);
+        }
+
+        return box with
+        {
+            Width = Math.Max(0, box.Width + own.Width - inner.Width),
+            Height = Math.Max(0, box.Height + own.Height - inner.Height),
+        };
+    }
 }
 
 internal sealed class PaddingElement : ContainerElement
@@ -109,9 +192,14 @@ internal sealed class PaddingElement : ContainerElement
     public override void Draw(RenderContext context, Size available)
     {
         context.Canvas.Translate(Left, Top);
-        Child.Draw(context, new Size(Math.Max(0, available.Width - Left - Right), Math.Max(0, available.Height - Top - Bottom)));
+        Child.Draw(context, Inner(available));
         context.Canvas.Translate(-Left, -Top);
     }
+
+    /// <summary>The measured box includes the padding, so it moves exactly as the content does.</summary>
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, Inner(available));
+
+    private Size Inner(Size available) => new(Math.Max(0, available.Width - Left - Right), Math.Max(0, available.Height - Top - Bottom));
 }
 
 internal sealed class BorderElement : ContainerElement
@@ -166,13 +254,29 @@ internal sealed class AlignmentElement : ContainerElement
             return;
         }
 
+        (float x, float y, Size size) = Place(available, plan);
+        context.Canvas.Translate(x, y);
+        Child.Draw(context, size);
+        context.Canvas.Translate(-x, -y);
+    }
+
+    public override Box? ContentBox(RenderContext context, Size available)
+    {
+        SpacePlan plan = Child.Measure(context, available);
+        if (plan.IsWrap)
+        {
+            return null;
+        }
+
+        (float x, float y, Size size) = Place(available, plan);
+        return Child.ContentBox(context, size)?.Translated(x, y);
+    }
+
+    private (float X, float Y, Size Size) Place(Size available, SpacePlan plan)
+    {
         float width = Horizontal is null ? available.Width : plan.Width;
         float height = Vertical is null ? available.Height : plan.Height;
-        float x = (available.Width - width) * (Horizontal ?? 0);
-        float y = (available.Height - height) * (Vertical ?? 0);
-        context.Canvas.Translate(x, y);
-        Child.Draw(context, new Size(width, height));
-        context.Canvas.Translate(-x, -y);
+        return ((available.Width - width) * (Horizontal ?? 0), (available.Height - height) * (Vertical ?? 0), new Size(width, height));
     }
 }
 
@@ -193,18 +297,22 @@ internal sealed class ConstrainedElement : ContainerElement
             return SpacePlan.Wrap;
         }
 
+        // The minimum wins over the maximum (as in QuestPDF), so the plan never goes below it: a parent
+        // that draws this element at its planned size must not see it wrap and silently drop its content.
         Size inner = Inner(available);
         SpacePlan plan = Child.Measure(context, inner);
         return plan.IsWrap
             ? plan
             : plan with
             {
-                Width = Math.Min(Math.Max(plan.Width, MinWidth ?? 0), inner.Width),
-                Height = Math.Min(Math.Max(plan.Height, MinHeight ?? 0), inner.Height),
+                Width = Math.Max(Math.Min(plan.Width, inner.Width), MinWidth ?? 0),
+                Height = Math.Max(Math.Min(plan.Height, inner.Height), MinHeight ?? 0),
             };
     }
 
     public override void Draw(RenderContext context, Size available) => Child.Draw(context, Inner(available));
+
+    public override Box? ContentBox(RenderContext context, Size available) => ChildBox(context, available, Inner(available));
 
     private Size Inner(Size available) =>
         new(Math.Min(available.Width, MaxWidth ?? float.MaxValue), Math.Min(available.Height, MaxHeight ?? float.MaxValue));
@@ -215,4 +323,23 @@ internal sealed class DefaultTextStyleElement : ContainerElement
     public TextStyle Style { get; set; } = TextStyle.Default;
 
     public override void ApplyTextStyle(TextStyle style) => Child.ApplyTextStyle(Style.InheritFrom(style));
+}
+
+/// <summary>Makes the area of its content, on every page it is drawn on, a link to an external URL.</summary>
+internal sealed class HyperlinkElement : ContainerElement
+{
+    public string Url { get; set; } = string.Empty;
+
+    public override void Draw(RenderContext context, Size available)
+    {
+        // The link covers what the content occupies on this page, not all the space offered to it, where the
+        // content is drawn: aligned text or boxes, and translated, scaled, flipped or rotated content.
+        if (Child.ContentBox(context, available) is not Box box)
+        {
+            return;
+        }
+
+        context.Canvas.AddLink(box.X, box.Y, box.Width, box.Height, Url);
+        Child.Draw(context, available);
+    }
 }

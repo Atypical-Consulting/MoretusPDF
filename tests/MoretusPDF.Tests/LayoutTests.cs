@@ -1,4 +1,5 @@
 using System.Text;
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
 using MoretusPDF.Infrastructure;
@@ -39,6 +40,7 @@ public sealed class LayoutTests
                 row.RelativeItem().PaddingLeft(10).Text(paragraph).FontSize(10).LineHeight(1.4f);
             });
         })).GeneratePdf();
+        Assets.Save("layout-long-text.pdf", pdf);
 
         IReadOnlyList<string> pages = Pdf.PageTexts(pdf);
         Assert.True(pages.Count >= 2);
@@ -71,6 +73,7 @@ public sealed class LayoutTests
                 }
             });
         })).GeneratePdf();
+        Assets.Save("layout-table-header-repeat.pdf", pdf);
 
         IReadOnlyList<string> pages = Pdf.PageTexts(pdf);
         Assert.True(pages.Count >= 2);
@@ -85,6 +88,7 @@ public sealed class LayoutTests
             page.Size(PageSizes.A5);
             page.Content().Width(80).Height(20).ScaleToFit().Text("Un texte beaucoup trop long pour la boîte").FontSize(20);
         })).GeneratePdf();
+        Assets.Save("layout-scale-to-fit.pdf", pdf);
 
         IReadOnlyList<UglyToad.PdfPig.Content.Letter> letters = Pdf.Letters(pdf);
         Assert.Equal("Un texte beaucoup trop long pour la boîte".Replace(" ", string.Empty, StringComparison.Ordinal), string.Concat(letters.Where(l => l.Value != " ").Select(l => l.Value)));
@@ -120,6 +124,7 @@ public sealed class LayoutTests
 
             damaged.Add(flipped);
             MergeResult result = PdfMerger.Merge(basePdf, [new MergeGroup(null, damaged)]);
+            Assets.Save($"layout-damaged-merge-{name}", result.Pdf);
 
             using PdfDocument merged = PdfDocument.Open(result.Pdf);
             int expectedPages = 1;

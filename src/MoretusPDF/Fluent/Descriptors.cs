@@ -1,3 +1,4 @@
+using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Elements;
 using MoretusPDF.Infrastructure;
 
@@ -29,15 +30,18 @@ public sealed class RowDescriptor
     public void Spacing(float value, Unit unit = Unit.Point) => Row.Spacing = value.ToPoints(unit);
 
     /// <summary>An item taking a share of the width left by constant items.</summary>
-    public IContainer RelativeItem(float size = 1) => Add(relative: true, size);
+    public IContainer RelativeItem(float size = 1) => Add(RowItemType.Relative, size);
 
     /// <summary>An item of fixed width.</summary>
-    public IContainer ConstantItem(float size, Unit unit = Unit.Point) => Add(relative: false, size.ToPoints(unit));
+    public IContainer ConstantItem(float size, Unit unit = Unit.Point) => Add(RowItemType.Constant, size.ToPoints(unit));
 
-    private ContainerElement Add(bool relative, float size)
+    /// <summary>An item as wide as its content (for example a text's longest line), measured without constraint.</summary>
+    public IContainer AutoItem() => Add(RowItemType.Auto, 0);
+
+    private ContainerElement Add(RowItemType type, float size)
     {
         ContainerElement item = new();
-        Row.Items.Add(new RowItem(relative, size, item));
+        Row.Items.Add(new RowItem(type, size, item));
         return item;
     }
 }
@@ -49,7 +53,31 @@ public static class TableCellExtensions
     public static ITableCellContainer ColumnSpan(this ITableCellContainer cell, uint value)
     {
         ArgumentNullException.ThrowIfNull(cell);
-        ((TableCellElement)cell).ColumnSpan = (int)Math.Max(1, value);
+        ((TableCellElement)cell).ColumnSpan = (int)Math.Clamp(value, 1, int.MaxValue);
+        return cell;
+    }
+
+    /// <summary>Makes the cell span several rows; it is as tall as those rows together.</summary>
+    public static ITableCellContainer RowSpan(this ITableCellContainer cell, uint value)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        ((TableCellElement)cell).RowSpan = (int)Math.Clamp(value, 1, int.MaxValue);
+        return cell;
+    }
+
+    /// <summary>Places the cell in this row (1-based). Without <see cref="Column"/>, it takes the first free column of the row.</summary>
+    public static ITableCellContainer Row(this ITableCellContainer cell, uint value)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        ((TableCellElement)cell).Row = (int)Math.Min(value, int.MaxValue);
+        return cell;
+    }
+
+    /// <summary>Places the cell in this column (1-based). Without <see cref="Row"/>, it takes the first free row from the current position.</summary>
+    public static ITableCellContainer Column(this ITableCellContainer cell, uint value)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        ((TableCellElement)cell).Column = (int)Math.Min(value, int.MaxValue);
         return cell;
     }
 }
@@ -70,14 +98,24 @@ public sealed class TableDescriptor
     public void Header(Action<TableCellDescriptor> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        handler(new TableCellDescriptor(Table.HeaderCells));
+        handler(new TableCellDescriptor(Table.Header.Cells));
     }
+
+    /// <summary>Footer cells, repeated under the table's content on every page the table spans.</summary>
+    public void Footer(Action<TableCellDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        handler(new TableCellDescriptor(Table.Footer.Cells));
+    }
+
+    /// <summary>Stretches the last cell of every column down to the bottom of the space given to the table.</summary>
+    public void ExtendLastCellsToTableBottom() => Table.ExtendLastCellsToTableBottom = true;
 
     /// <summary>Adds the next cell, left to right then top to bottom.</summary>
     public ITableCellContainer Cell()
     {
         TableCellElement cell = new();
-        Table.Cells.Add(cell);
+        Table.Body.Cells.Add(cell);
         return cell;
     }
 }
@@ -90,20 +128,20 @@ public sealed class TableColumnsDefinitionDescriptor
     internal TableColumnsDefinitionDescriptor(TableElement table) => this.table = table;
 
     /// <summary>A column taking a share of the width left by constant columns.</summary>
-    public void RelativeColumn(float size = 1) => table.Columns.Add((true, size));
+    public void RelativeColumn(float width = 1) => table.Columns.Add((true, width));
 
     /// <summary>A column of fixed width.</summary>
-    public void ConstantColumn(float size, Unit unit = Unit.Point) => table.Columns.Add((false, size.ToPoints(unit)));
+    public void ConstantColumn(float width, Unit unit = Unit.Point) => table.Columns.Add((false, width.ToPoints(unit)));
 }
 
-/// <summary>Adds header cells.</summary>
+/// <summary>Adds header or footer cells.</summary>
 public sealed class TableCellDescriptor
 {
     private readonly List<TableCellElement> cells;
 
     internal TableCellDescriptor(List<TableCellElement> cells) => this.cells = cells;
 
-    /// <summary>Adds the next header cell.</summary>
+    /// <summary>Adds the next cell.</summary>
     public ITableCellContainer Cell()
     {
         TableCellElement cell = new();
