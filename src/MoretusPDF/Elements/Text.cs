@@ -184,6 +184,13 @@ internal sealed class TextElement : Element
     private Resume resume;
     private (float Width, int Page, int Total, Resume Resume, float Height, bool Complete, List<Line> Lines)? cache;
 
+    // Lines of static text by width and resume point, kept across the layout passes of one generation
+    // (Reset clears the cache but not this): a second pass lays out the same text at the same widths.
+    // Only layout data, never pagination state. Text with a page number span depends on the page
+    // context and never uses it.
+    private Dictionary<(float Width, Resume Resume), (float Height, bool Complete, List<Line> Lines)>? memo;
+    private bool hasDynamic;
+
     public List<TextSpan> Spans { get; } = [];
 
     public TextStyle DefaultStyle { get; set; } = TextStyle.Default;
@@ -203,8 +210,11 @@ internal sealed class TextElement : Element
     public override void ApplyTextStyle(TextStyle style)
     {
         TextStyle paragraph = DefaultStyle.InheritFrom(style);
+        hasDynamic = false;
+        memo = null;
         foreach (TextSpan span in Spans)
         {
+            hasDynamic |= span.Dynamic is not null;
             span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph), span.Url);
         }
     }
@@ -292,13 +302,19 @@ internal sealed class TextElement : Element
     /// </summary>
     private List<Line> Layout(RenderContext context, float width, float height)
     {
-        bool dynamic = Spans.Any(s => s.Dynamic is not null);
+        bool dynamic = hasDynamic;
         int page = dynamic ? context.PageNumber : 0;
         int total = dynamic ? context.TotalPages : 0;
         if (cache is { } hit && Math.Abs(hit.Width - width) < Epsilon && hit.Page == page && hit.Total == total && hit.Resume == resume
             && (hit.Complete || height <= hit.Height))
         {
             return hit.Lines;
+        }
+
+        if (!dynamic && memo is not null && memo.TryGetValue((width, resume), out (float Height, bool Complete, List<Line> Lines) kept) && (kept.Complete || height <= kept.Height))
+        {
+            cache = (width, page, total, resume, kept.Height, kept.Complete, kept.Lines);
+            return kept.Lines;
         }
 
         List<(string Text, ResolvedStyle Style)> spans = new(Spans.Count);
@@ -310,6 +326,11 @@ internal sealed class TextElement : Element
         Tokenizer tokenizer = new(spans, resume.At, width);
         (List<Line> lines, bool complete) = Break(tokenizer, width, height);
         cache = (width, page, total, resume, height, complete, lines);
+        if (!dynamic)
+        {
+            (memo ??= [])[(width, resume)] = (height, complete, lines);
+        }
+
         return lines;
     }
 
