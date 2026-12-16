@@ -9,6 +9,16 @@ public interface IContainer;
 public interface ITableCellContainer : IContainer;
 #pragma warning restore CA1040
 
+/// <summary>
+/// A reusable piece of layout: <see cref="Compose"/> fills the container it is given, so a component can be placed
+/// anywhere a container is accepted, through <c>container.Component(...)</c>.
+/// </summary>
+public interface IComponent
+{
+    /// <summary>Composes the component into <paramref name="container"/>.</summary>
+    void Compose(IContainer container);
+}
+
 /// <summary>A document type: composes its pages and supplies its metadata.</summary>
 public interface IDocument
 {

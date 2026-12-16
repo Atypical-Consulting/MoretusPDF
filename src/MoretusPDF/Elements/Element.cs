@@ -115,6 +115,53 @@ internal abstract class Element
             child.Reset();
         }
     }
+
+    /// <summary>
+    /// A snapshot of the pagination state of this element and of its children, for <see cref="RestoreState"/>: a
+    /// multi-column layout advances its content column after column and then rolls it back. Null when nothing in
+    /// the subtree keeps state. Every element that overrides <see cref="Reset"/> overrides this pair too.
+    /// </summary>
+    public virtual object? SaveState() => SaveChildren();
+
+    /// <summary>Puts back the pagination state taken by <see cref="SaveState"/>; a snapshot can be restored several times.</summary>
+    public virtual void RestoreState(object? state) => RestoreChildren(state);
+
+    /// <summary>The states of the children, or null when none of them keeps state.</summary>
+    protected object? SaveChildren()
+    {
+        object?[]? states = null;
+        int index = 0;
+        foreach (Element child in Children)
+        {
+            if (child.SaveState() is { } state)
+            {
+                states ??= new object?[Children.Count()];
+                states[index] = state;
+            }
+
+            index++;
+        }
+
+        return states;
+    }
+
+    /// <summary>Restores the children from <see cref="SaveChildren"/>.</summary>
+    protected void RestoreChildren(object? state)
+    {
+        if (state is not object?[] states)
+        {
+            return;
+        }
+
+        int index = 0;
+        foreach (Element child in Children)
+        {
+            if (states[index++] is { } childState)
+            {
+                child.RestoreState(childState);
+            }
+        }
+    }
 }
 
 internal sealed class EmptyElement : Element

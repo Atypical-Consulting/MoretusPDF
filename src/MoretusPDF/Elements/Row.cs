@@ -125,4 +125,13 @@ internal sealed class RowElement : Element
         done = [];
         base.Reset();
     }
+
+    public override object? SaveState() => (done.ToArray(), SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (bool[] saved, object? children) = ((bool[], object?))state!;
+        done = saved.ToArray();
+        RestoreChildren(children);
+    }
 }
