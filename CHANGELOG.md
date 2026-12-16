@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+Layout:
+- `Decoration` (`Before`, `Content`, `After`): a block drawn above and a block drawn below the content on every page the content spans.
+- `Grid` (`Columns`, `Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right`, `Item(columns)`): items spanning a number of columns, packed into rows.
+- `Inlined` (`Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right/Justify/SpaceAround`, `BaselineTop/Middle/Bottom`, `Item`): items wrapped into lines, with page breaks between lines and never inside an item.
+- `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`): one content flowing through several columns of a page. A page break inside the content ends the column.
+- `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added
