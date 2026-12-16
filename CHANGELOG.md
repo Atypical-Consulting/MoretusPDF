@@ -18,6 +18,10 @@ Layout:
 - `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`): one content flowing through several columns of a page. A page break inside the content ends the column.
 - `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
 
+Graphics:
+- `Svg(string)` (SVG markup or the path of an SVG file), `Svg(SvgImage)` with `FitWidth`, `FitHeight` and `FitArea`, and `SvgImage.FromFile`/`SvgImage.FromText` for drawings parsed once and shared. SVG is drawn as PDF vectors in a Form XObject written once per document: paths (every command, arcs included), basic shapes, strokes with dashes, caps and joins, fill rules, transforms, opacity, `currentColor`, inline `style`, `defs`, `use`, `symbol` and `clipPath`. Unsupported features (`<text>`, gradients, filters, masks, `<style>` sheets and more) throw `NotSupportedException` naming the feature, and hostile input throws `InvalidDataException`. No new dependency: the parser uses the built-in XML reader with DTDs prohibited.
+- `Image(...)` given an SVG file now says to use `Svg(...)` in its `NotSupportedException` message.
+
 QuestPDF compatibility:
 - The QuestPDF 2026.x names for members that already existed, accepted next to the 2024.x names (neither is obsolete): `OffsetX`/`OffsetY` (`TranslateX`/`TranslateY`), `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (`RotateRight`/`RotateLeft`), `Settings.UseSystemFonts`, `Settings.ThrowOnMissingTextGlyphs` and `Settings.EnableDetailedLayoutErrors`, `FontManager.RegisterFontFromStream`, and `Border(width, color)`. Defaults do not follow QuestPDF 2026.9.0: `ThrowOnMissingTextGlyphs` stays `false`, and fonts still come only from `FontManager`.
 - `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.
