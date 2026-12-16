@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Benchmark code, not library code: the library's full analyzer set is not enforced here. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="QuestPDF" />
+    <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
+    <None Include="../../tests/MoretusPDF.Tests/Assets/Fonts/Roboto-Regular.ttf" CopyToOutputDirectory="PreserveNewest" LinkBase="Fonts" />
+    <None Include="../../tests/MoretusPDF.Tests/Assets/Fonts/Roboto-Bold.ttf" CopyToOutputDirectory="PreserveNewest" LinkBase="Fonts" />
+  </ItemGroup>
+</Project>

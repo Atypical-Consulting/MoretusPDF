@@ -148,6 +148,10 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 
 Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow translated, rotated, scaled and flipped content, whether `Hyperlink` is set inside or outside the transform.
 
+## Performance
+
+On an Apple M1 Max with .NET 10, MoretusPDF generates the same report and invoice documents as QuestPDF 2026.9.2 in comparable time: faster on the larger documents, slower on a 5-page report. Being fully managed, it allocates more managed memory; QuestPDF's native memory is not counted. The benchmark, its method and its limits are in [benchmarks/MoretusPDF.Benchmarks](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/benchmarks/MoretusPDF.Benchmarks).
+
 ## Known limits
 
 Text:
@@ -188,6 +192,13 @@ Test-only packages (not shipped):
 | [PDFtoImage](https://github.com/sungaila/PDFtoImage) | MIT (bundles PDFium, BSD-3-Clause/Apache-2.0, and SkiaSharp, MIT) | Rendering pages for the visual regression goldens |
 | [coverlet.MTP](https://github.com/coverlet-coverage/coverlet) | MIT | Code coverage in CI |
 | PdfPig | Apache-2.0 | Reading every generated PDF back in the tests |
+
+Benchmark-only packages (`benchmarks/`, not shipped):
+
+| Package | Licence | Used for |
+|---|---|---|
+| [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet) | MIT | Measuring generation time and allocations |
+| [QuestPDF](https://github.com/QuestPDF/QuestPDF) | QuestPDF licence (Community tier used here) | The comparison point; no QuestPDF code is used by the library |
 
 Test assets (`tests/MoretusPDF.Tests/Assets`, each folder has a README with provenance):
 

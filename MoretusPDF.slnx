@@ -5,4 +5,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/MoretusPDF.Tests/MoretusPDF.Tests.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/MoretusPDF.Benchmarks/MoretusPDF.Benchmarks.csproj" />
+  </Folder>
 </Solution>
