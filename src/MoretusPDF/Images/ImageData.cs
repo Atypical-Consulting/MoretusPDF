@@ -76,7 +76,9 @@ internal sealed class ImageData
             return FromJpeg(data);
         }
 
-        throw new NotSupportedException($"Unsupported image format{Describe(data)}: only PNG and JPEG images are supported.");
+        string format = Describe(data);
+        string hint = format == " (SVG)" ? " Draw SVG as vectors with Svg(...) instead." : string.Empty;
+        throw new NotSupportedException($"Unsupported image format{format}: only PNG and JPEG images are supported.{hint}");
     }
 
     internal static ImageData Raster(int width, int height, int components, int bitsPerComponent, byte[] samples, byte[]? alpha)

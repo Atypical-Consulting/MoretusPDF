@@ -42,7 +42,7 @@ internal static class SvgParser
         float formHeight = (float)(height.Value * SvgPaint.PointsPerPixel);
         SvgRenderer renderer = new(ids, vw, vh);
         renderer.Writer.Concatenate(ViewBoxTransform(root.Attribute("preserveAspectRatio"), (vx, vy, vw, vh), formWidth, formHeight));
-        renderer.RenderChildren(root, SvgStyle.Initial);
+        renderer.RenderRoot(root);
         return renderer.Writer.ToDrawing(formWidth, formHeight);
     }
 
@@ -271,6 +271,19 @@ internal static class SvgParser
             while (reader.MoveToNextAttribute());
 
             reader.MoveToElement();
+        }
+
+        // Style sheets, scripts and animation change what is drawn wherever they appear.
+        if (isSvg && node.Name is "style" or "script" or "animate" or "animateMotion" or "animateTransform" or "animateColor" or "set")
+        {
+            throw new NotSupportedException(node.Name == "style"
+                ? "SVG <style> sheets are not supported; use presentation attributes or style=\"...\"."
+                : $"SVG <{node.Name}> is not supported.");
+        }
+
+        if (isSvg && node.Attribute("class") is string classes)
+        {
+            throw new NotSupportedException($"SVG class attributes are not supported (class=\"{classes}\"): CSS selectors are not applied; use presentation attributes or style=\"...\".");
         }
 
         return node;

@@ -43,8 +43,16 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 {
     private readonly double diagonal = Math.Sqrt(((viewportWidth * viewportWidth) + (viewportHeight * viewportHeight)) / 2);
 
+    /// <summary>Most shapes one drawing may paint, use expansions included.</summary>
+    public const int MaxShapes = 10_000;
+
+    /// <summary>Most elements one drawing may visit, use expansions included (bounds uses of empty groups).</summary>
+    public const int MaxVisits = 100_000;
+
     // The elements being expanded by a use, to reject reference cycles.
     private readonly HashSet<SvgNode> active = [];
+    private int visits;
+    private int shapes;
 
     public SvgContentWriter Writer { get; } = new();
 
@@ -56,11 +64,38 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         }
     }
 
+    /// <summary>Draws the root svg element's content with the root's own presentation attributes applied.</summary>
+    public void RenderRoot(SvgNode root)
+    {
+        SvgStyle style = Compute(root, SvgStyle.Initial, out bool displayed, out string? clipPath);
+        if (clipPath is not null)
+        {
+            throw new NotSupportedException("SVG clip-path on the root <svg> is not supported.");
+        }
+
+        if (displayed)
+        {
+            RenderChildren(root, style);
+        }
+    }
+
     private void Render(SvgNode node, SvgStyle inherited)
     {
-        if (!node.IsSvg || node.Name is "title" or "desc" or "metadata" or "defs")
+        if (++visits > MaxVisits)
+        {
+            throw new InvalidDataException($"SVG expands to more than {MaxVisits} elements.");
+        }
+
+        // Foreign (editor) elements, descriptions and definitions are not drawn where they stand.
+        if (!node.IsSvg || node.Name is "title" or "desc" or "metadata" or "defs" or "clipPath" or "symbol"
+            or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" or "view" or "cursor")
         {
             return;
+        }
+
+        if (node.Name is not ("g" or "a" or "use" or "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon"))
+        {
+            throw new NotSupportedException($"SVG <{node.Name}> is not supported.");
         }
 
         SvgStyle style = Compute(node, inherited, out bool displayed, out string? clipPath);
@@ -334,6 +369,13 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
                 case "clip-path":
                     clipPath = value == "none" ? null : value;
                     break;
+                case "filter" or "mask" or "marker" or "marker-start" or "marker-mid" or "marker-end":
+                    if (value != "none")
+                    {
+                        throw new NotSupportedException($"SVG {name} is not supported ({name}=\"{value}\").");
+                    }
+
+                    break;
                 default:
                     break;
             }
@@ -461,6 +503,11 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             : null;
         if (fillAlpha > 0 || outline is not null)
         {
+            if (++shapes > MaxShapes)
+            {
+                throw new InvalidDataException($"SVG draws more than {MaxShapes} shapes.");
+            }
+
             Writer.Draw(path, fillAlpha > 0 ? fill : null, fillAlpha, style.FillEvenOdd, outline, strokeAlpha);
         }
     }

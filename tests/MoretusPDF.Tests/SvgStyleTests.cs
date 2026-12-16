@@ -74,6 +74,17 @@ public sealed class SvgStyleTests
     }
 
     [Fact]
+    public void The_root_svg_presentation_attributes_are_inherited()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(100).Svg(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="currentColor" color="#00ff00"><rect width="10" height="10"/><circle cx="50" cy="50" r="5" fill="blue"/></svg>"""));
+        PlacedRect rect = Assert.Single(Placed.Rects(pdf));
+        Assert.Equal("#0000FF", rect.Color);
+        string form = System.Text.Encoding.ASCII.GetString(Assert.Single(RawPdf.Streams(pdf), s => s.Dictionary.Contains("/Subtype /Form", StringComparison.Ordinal)).Data);
+        Assert.Contains("0 1 0 RG", form, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_visible_child_of_a_hidden_group_is_drawn()
     {
         PlacedRect rect = Single("""<g visibility="hidden"><rect width="10" height="10"/><rect x="20" width="5" height="5" visibility="visible"/></g>""");

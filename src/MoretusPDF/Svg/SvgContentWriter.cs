@@ -17,6 +17,10 @@ internal sealed class SvgContentWriter
     private readonly StringBuilder content = new();
     private readonly Dictionary<(double Fill, double Stroke), SvgAlpha> alphas = [];
     private readonly Stack<Affine> saved = new();
+    private long segmentCount;
+
+    /// <summary>Most path segments one drawing may write, use expansions included.</summary>
+    public const int MaxSegments = 1_000_000;
 
     /// <summary>The current transformation matrix, from user space to the form's space.</summary>
     public Affine Transform { get; private set; } = Affine.Identity;
@@ -136,6 +140,12 @@ internal sealed class SvgContentWriter
     /// <summary>Appends the path's segments (m, l, c, h).</summary>
     public void Path(IReadOnlyList<SvgSegment> segments)
     {
+        segmentCount += segments.Count;
+        if (segmentCount > MaxSegments)
+        {
+            throw new InvalidDataException($"SVG paths have more than {MaxSegments} segments.");
+        }
+
         foreach (SvgSegment segment in segments)
         {
             switch (segment.Kind)
