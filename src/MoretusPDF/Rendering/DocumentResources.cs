@@ -97,7 +97,7 @@ internal sealed class DocumentResources
         StringBuilder states = new();
         foreach (Svg.SvgAlpha alpha in drawing.Alphas)
         {
-            states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill / 255.0)} /CA {Num(alpha.Stroke / 255.0)} >>");
+            states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill)} /CA {Num(alpha.Stroke)} >>");
         }
 
         string resources = states.Length == 0 ? " /Resources << >>" : $" /Resources << /ExtGState <<{states} >> >>";

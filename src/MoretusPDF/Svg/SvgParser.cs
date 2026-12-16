@@ -17,7 +17,8 @@ internal static class SvgParser
     public static SvgDrawing Parse(string svg)
     {
         ArgumentNullException.ThrowIfNull(svg);
-        SvgNode root = Load(svg);
+        Dictionary<string, SvgNode> ids = new(StringComparer.Ordinal);
+        SvgNode root = Load(svg, ids);
         if (root.Name != "svg" || !root.IsSvg)
         {
             throw new InvalidDataException($"SVG root element is <{root.Name}>, not <svg>.");
@@ -39,7 +40,7 @@ internal static class SvgParser
 
         float formWidth = (float)(width.Value * SvgPaint.PointsPerPixel);
         float formHeight = (float)(height.Value * SvgPaint.PointsPerPixel);
-        SvgRenderer renderer = new(vw, vh);
+        SvgRenderer renderer = new(ids, vw, vh);
         renderer.Writer.Concatenate(ViewBoxTransform(root.Attribute("preserveAspectRatio"), (vx, vy, vw, vh), formWidth, formHeight));
         renderer.RenderChildren(root, SvgStyle.Initial);
         return renderer.Writer.ToDrawing(formWidth, formHeight);
@@ -83,6 +84,90 @@ internal static class SvgParser
         };
     }
 
+    /// <summary>
+    /// Parses a transform list (matrix, translate, scale, rotate, skewX, skewY). The functions apply
+    /// right to left: "translate(10) scale(2)" scales first.
+    /// </summary>
+    public static Affine ParseTransform(string text)
+    {
+        Affine result = Affine.Identity;
+        ReadOnlySpan<char> span = text;
+        int position = 0;
+        SvgNumbers.SkipSeparators(span, ref position);
+        while (position < span.Length)
+        {
+            int start = position;
+            while (position < span.Length && char.IsAsciiLetter(span[position]))
+            {
+                position++;
+            }
+
+            string function = text[start..position];
+            SvgNumbers.SkipSeparators(span, ref position);
+            if (position >= span.Length || span[position] != '(')
+            {
+                throw InvalidTransform(text);
+            }
+
+            position++;
+            List<double> arguments = [];
+            SvgNumbers.SkipSeparators(span, ref position);
+            while (position < span.Length && span[position] != ')')
+            {
+                if (!SvgNumbers.TryRead(span, ref position, out double value))
+                {
+                    throw InvalidTransform(text);
+                }
+
+                arguments.Add(value);
+                SvgNumbers.SkipSeparators(span, ref position);
+            }
+
+            if (position >= span.Length)
+            {
+                throw InvalidTransform(text);
+            }
+
+            position++;
+            result = Function(function, arguments, text).Then(result);
+            SvgNumbers.SkipSeparators(span, ref position);
+        }
+
+        return result;
+    }
+
+    private static Affine Function(string function, List<double> a, string text)
+    {
+        switch (function, a.Count)
+        {
+            case ("matrix", 6):
+                return new Affine(a[0], a[1], a[2], a[3], a[4], a[5]);
+            case ("translate", 1 or 2):
+                return new Affine(1, 0, 0, 1, a[0], a.Count == 2 ? a[1] : 0);
+            case ("scale", 1 or 2):
+                return new Affine(a[0], 0, 0, a.Count == 2 ? a[1] : a[0], 0, 0);
+            case ("rotate", 1 or 3):
+            {
+                double angle = a[0] * Math.PI / 180;
+                double cos = Math.Cos(angle);
+                double sin = Math.Sin(angle);
+                (double cx, double cy) = a.Count == 3 ? (a[1], a[2]) : (0, 0);
+
+                // translate(cx, cy) rotate(angle) translate(-cx, -cy)
+                return new Affine(cos, sin, -sin, cos, cx - (cos * cx) + (sin * cy), cy - (sin * cx) - (cos * cy));
+            }
+
+            case ("skewX", 1):
+                return new Affine(1, 0, Math.Tan(a[0] * Math.PI / 180), 1, 0, 0);
+            case ("skewY", 1):
+                return new Affine(1, Math.Tan(a[0] * Math.PI / 180), 0, 1, 0, 0);
+            default:
+                throw InvalidTransform(text);
+        }
+    }
+
+    private static InvalidDataException InvalidTransform(string text) => new($"SVG transform '{text}' is not valid.");
+
     private static (double, double, double, double) ViewBox(string text)
     {
         double[] values = SvgNumbers.ParseList(text, "viewBox");
@@ -102,7 +187,7 @@ internal static class SvgParser
         return size > 0 ? size : throw new InvalidDataException($"SVG {name} '{text}' must be positive.");
     }
 
-    private static SvgNode Load(string svg)
+    private static SvgNode Load(string svg, Dictionary<string, SvgNode> ids)
     {
         XmlReaderSettings settings = new()
         {
@@ -134,6 +219,11 @@ internal static class SvgParser
                     }
 
                     SvgNode node = Read(reader);
+                    if (node.Attribute("id") is string id)
+                    {
+                        ids.TryAdd(id, node);
+                    }
+
                     if (open.TryPeek(out SvgNode? parent))
                     {
                         parent.Children.Add(node);
@@ -197,126 +287,4 @@ internal sealed class SvgNode(string name, bool isSvg)
     public List<SvgNode> Children { get; } = [];
 
     public string? Attribute(string attribute) => Attributes.GetValueOrDefault(attribute);
-}
-
-/// <summary>The inherited presentation properties at a point of the tree.</summary>
-internal sealed record SvgStyle(SvgPaintValue Fill)
-{
-    public static SvgStyle Initial { get; } = new(new SvgPaintValue(SvgPaintKind.Color, SvgColor.Black));
-}
-
-/// <summary>Walks the element tree and writes what it draws.</summary>
-internal sealed class SvgRenderer(double viewportWidth, double viewportHeight)
-{
-    public SvgContentWriter Writer { get; } = new();
-
-    public void RenderChildren(SvgNode parent, SvgStyle style)
-    {
-        foreach (SvgNode child in parent.Children)
-        {
-            Render(child, style);
-        }
-    }
-
-    private void Render(SvgNode node, SvgStyle inherited)
-    {
-        if (!node.IsSvg)
-        {
-            return;
-        }
-
-        SvgStyle style = node.Attribute("fill") is string fill ? inherited with { Fill = SvgPaint.ParsePaint(fill) } : inherited;
-        switch (node.Name)
-        {
-            case "g":
-                RenderChildren(node, style);
-                break;
-            case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
-                if (Geometry(node) is { Count: > 0 } path)
-                {
-                    Shape(path, style);
-                }
-
-                break;
-            default:
-                break;
-        }
-    }
-
-    /// <summary>The outline of a basic shape or path in user space; null or empty when it draws nothing.</summary>
-    private List<SvgSegment>? Geometry(SvgNode node)
-    {
-        double diagonal = Math.Sqrt(((viewportWidth * viewportWidth) + (viewportHeight * viewportHeight)) / 2);
-        switch (node.Name)
-        {
-            case "path":
-                return node.Attribute("d") is string data ? SvgPathData.Parse(data) : null;
-            case "rect":
-            {
-                double width = Length(node, "width", viewportWidth);
-                double height = Length(node, "height", viewportHeight);
-                if (width <= 0 || height <= 0)
-                {
-                    return null;
-                }
-
-                // A missing or negative radius takes the other one; both are capped at half the side.
-                double? rx = OptionalLength(node, "rx", viewportWidth);
-                double? ry = OptionalLength(node, "ry", viewportHeight);
-                double radiusX = Math.Min(rx ?? ry ?? 0, width / 2);
-                double radiusY = Math.Min(ry ?? rx ?? 0, height / 2);
-                return SvgPathData.Rectangle(Length(node, "x", viewportWidth), Length(node, "y", viewportHeight), width, height, radiusX, radiusY);
-            }
-
-            case "circle":
-            {
-                double radius = Length(node, "r", diagonal);
-                return radius > 0 ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radius, radius) : null;
-            }
-
-            case "ellipse":
-            {
-                double? rx = OptionalLength(node, "rx", viewportWidth);
-                double? ry = OptionalLength(node, "ry", viewportHeight);
-                double radiusX = rx ?? ry ?? 0;
-                double radiusY = ry ?? rx ?? 0;
-                return radiusX > 0 && radiusY > 0
-                    ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radiusX, radiusY)
-                    : null;
-            }
-
-            case "line":
-                return
-                [
-                    SvgSegment.Move(Length(node, "x1", viewportWidth), Length(node, "y1", viewportHeight)),
-                    SvgSegment.Line(Length(node, "x2", viewportWidth), Length(node, "y2", viewportHeight)),
-                ];
-            default:
-                return node.Attribute("points") is string points ? SvgPathData.Polyline(points, close: node.Name == "polygon") : null;
-        }
-    }
-
-    private void Shape(List<SvgSegment> path, SvgStyle style)
-    {
-        if (style.Fill.Kind != SvgPaintKind.Color)
-        {
-            return;
-        }
-
-        Writer.Path(path);
-        Writer.Fill(style.Fill.Color, style.Fill.Color.Alpha, evenOdd: false);
-    }
-
-    private static double Length(SvgNode node, string name, double percentBase) => OptionalLength(node, name, percentBase) ?? 0;
-
-    private static double? OptionalLength(SvgNode node, string name, double percentBase)
-    {
-        if (node.Attribute(name) is not string value)
-        {
-            return null;
-        }
-
-        double length = SvgPaint.ParseLength(value, percentBase);
-        return name is "x" or "y" or "cx" or "cy" or "x1" or "y1" or "x2" or "y2" || length >= 0 ? length : null;
-    }
 }

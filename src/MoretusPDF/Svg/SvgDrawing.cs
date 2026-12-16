@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 
 namespace MoretusPDF.Svg;
@@ -23,7 +22,8 @@ internal sealed class SvgDrawing
         hash.AppendData(BitConverter.GetBytes(height));
         foreach (SvgAlpha alpha in alphas)
         {
-            hash.AppendData([alpha.Fill, alpha.Stroke]);
+            hash.AppendData(BitConverter.GetBytes(alpha.Fill));
+            hash.AppendData(BitConverter.GetBytes(alpha.Stroke));
         }
 
         hash.AppendData(content);
@@ -46,8 +46,5 @@ internal sealed class SvgDrawing
     public string Hash { get; }
 }
 
-/// <summary>A fill and stroke opacity pair, written as an ExtGState in the form's own resources.</summary>
-internal readonly record struct SvgAlpha(byte Fill, byte Stroke)
-{
-    public string Name => string.Create(CultureInfo.InvariantCulture, $"Gs{Fill:X2}{Stroke:X2}");
-}
+/// <summary>A fill and stroke opacity pair (0 to 1), written as an ExtGState named <see cref="Name"/> in the form's own resources.</summary>
+internal readonly record struct SvgAlpha(string Name, double Fill, double Stroke);

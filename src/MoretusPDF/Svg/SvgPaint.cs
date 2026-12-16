@@ -128,8 +128,8 @@ internal static class SvgPaint
 
     private static byte Channel(string value)
     {
-        double channel = value is [.., '%'] ? Number(value[..^1]) * 2.55 : Number(value);
-        return (byte)Math.Round(Math.Clamp(channel, 0, 255));
+        double channel = value is [.., '%'] ? Number(value[..^1]) * 255 / 100 : Number(value);
+        return (byte)Math.Round(Math.Clamp(channel, 0, 255), MidpointRounding.AwayFromZero);
     }
 
     private static SvgColor Hex(string text)

@@ -4,6 +4,9 @@ using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Svg;
 
+/// <summary>How a shape's outline is stroked: colour, width, cap (0 butt, 1 round, 2 square), join (0 miter, 1 round, 2 bevel), miter limit and dashes.</summary>
+internal sealed record SvgStroke(SvgColor Color, double Width, int Cap, int Join, double MiterLimit, double[]? Dashes, double DashOffset);
+
 /// <summary>
 /// Writes the operators of an SVG drawing's content stream. It tracks the current transformation
 /// (from user space to the form's space, in points) so that every coordinate written can be
@@ -12,7 +15,7 @@ namespace MoretusPDF.Svg;
 internal sealed class SvgContentWriter
 {
     private readonly StringBuilder content = new();
-    private readonly SortedDictionary<string, SvgAlpha> alphas = new(StringComparer.Ordinal);
+    private readonly Dictionary<(double Fill, double Stroke), SvgAlpha> alphas = [];
     private readonly Stack<Affine> saved = new();
 
     /// <summary>The current transformation matrix, from user space to the form's space.</summary>
@@ -42,6 +45,87 @@ internal sealed class SvgContentWriter
         content.Append("cm\n");
     }
 
+    /// <summary>
+    /// Fills and/or strokes a path. Opacities are 0 to 1; a shape that sets a graphics state is
+    /// wrapped in q/Q so that nothing leaks to the next one.
+    /// </summary>
+    public void Draw(IReadOnlyList<SvgSegment> path, SvgColor? fill, double fillAlpha, bool evenOdd, SvgStroke? stroke, double strokeAlpha)
+    {
+        double fillOpacity = fill is null ? 1 : Math.Round(Math.Clamp(fillAlpha, 0, 1), 4);
+        double strokeOpacity = stroke is null ? 1 : Math.Round(Math.Clamp(strokeAlpha, 0, 1), 4);
+        bool scoped = stroke is not null || fillOpacity < 1 || strokeOpacity < 1;
+        if (scoped)
+        {
+            content.Append("q\n");
+        }
+
+        if (fillOpacity < 1 || strokeOpacity < 1)
+        {
+            if (!alphas.TryGetValue((fillOpacity, strokeOpacity), out SvgAlpha alpha))
+            {
+                alpha = new SvgAlpha($"Gs{alphas.Count + 1}", fillOpacity, strokeOpacity);
+                alphas.Add((fillOpacity, strokeOpacity), alpha);
+            }
+
+            content.Append('/').Append(alpha.Name).Append(" gs\n");
+        }
+
+        if (fill is SvgColor fillColor)
+        {
+            Color(fillColor, "rg\n");
+        }
+
+        if (stroke is not null)
+        {
+            Color(stroke.Color, "RG\n");
+            Numbers(stroke.Width);
+            content.Append("w\n");
+            if (stroke.Cap != 0)
+            {
+                content.Append(stroke.Cap == 1 ? "1 J\n" : "2 J\n");
+            }
+
+            if (stroke.Join != 0)
+            {
+                content.Append(stroke.Join == 1 ? "1 j\n" : "2 j\n");
+            }
+            else
+            {
+                Numbers(stroke.MiterLimit);
+                content.Append("M\n");
+            }
+
+            if (stroke.Dashes is double[] dashes)
+            {
+                content.Append('[');
+                foreach (double dash in dashes)
+                {
+                    AppendNum(content, SvgNumbers.Check(dash, "stroke-dasharray"));
+                    content.Append(' ');
+                }
+
+                content.Append("] ");
+                Numbers(SvgNumbers.Check(stroke.DashOffset, "stroke-dashoffset"));
+                content.Append("d\n");
+            }
+        }
+
+        Path(path);
+        content.Append((fill is not null, stroke is not null, evenOdd) switch
+        {
+            (true, true, true) => "B*\n",
+            (true, true, false) => "B\n",
+            (true, false, true) => "f*\n",
+            (true, false, false) => "f\n",
+            _ => "S\n",
+        });
+
+        if (scoped)
+        {
+            content.Append("Q\n");
+        }
+    }
+
     /// <summary>Appends the path's segments (m, l, c, h).</summary>
     public void Path(IReadOnlyList<SvgSegment> segments)
     {
@@ -67,28 +151,8 @@ internal sealed class SvgContentWriter
         }
     }
 
-    /// <summary>Fills the current path with a colour and an opacity (0 to 1).</summary>
-    public void Fill(SvgColor color, double opacity, bool evenOdd)
-    {
-        Alpha(opacity, 1);
-        Color(color, "rg\n");
-        content.Append(evenOdd ? "f*\n" : "f\n");
-    }
-
     public SvgDrawing ToDrawing(float width, float height) =>
         new(width, height, Encoding.ASCII.GetBytes(content.ToString()), [.. alphas.Values]);
-
-    private void Alpha(double fill, double stroke)
-    {
-        SvgAlpha alpha = new(ToByte(fill), ToByte(stroke));
-        if (alpha is not { Fill: 255, Stroke: 255 })
-        {
-            alphas.TryAdd(alpha.Name, alpha);
-            content.Append('/').Append(alpha.Name).Append(" gs\n");
-        }
-
-        static byte ToByte(double value) => (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
-    }
 
     private void Color(SvgColor color, string operatorName)
     {
