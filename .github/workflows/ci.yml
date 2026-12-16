@@ -20,7 +20,7 @@ jobs:
       MORETUS_REQUIRE_QPDF: '1'
       MORETUS_TEST_OUTPUT: ${{ github.workspace }}/test-output
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
@@ -84,7 +84,7 @@ jobs:
   read-only-container:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
