@@ -339,3 +339,28 @@ public sealed class InlinedDescriptor
         return item;
     }
 }
+
+/// <summary>Builds a multi-column layout: one content flowing through several columns of the page.</summary>
+public sealed class MultiColumnDescriptor
+{
+    internal MultiColumnElement MultiColumn { get; } = new();
+
+    /// <summary>Number of columns (2 by default).</summary>
+    public void Columns(int value = 2)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+        MultiColumn.Columns = value;
+    }
+
+    /// <summary>Space between columns.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point) => MultiColumn.Spacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>The content: it fills the first column, continues in the next one, then on the next page.</summary>
+    public IContainer Content() => MultiColumn.Content;
+
+    /// <summary>Drawn in every space between two columns, as tall as the tallest column, for example a vertical line.</summary>
+    public IContainer Spacer() => MultiColumn.Spacer;
+
+    /// <summary>When the content ends in these columns, makes them as short as possible so that they end level.</summary>
+    public void BalanceHeight(bool enable = true) => MultiColumn.Balance = enable;
+}

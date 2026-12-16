@@ -79,6 +79,11 @@ public sealed class LayoutStateSnapshotTests
             decoration.Before().Text("TOP");
             decoration.Content().Column(column => Lines(90).ToList().ForEach(line => column.Item().Text(line)));
         }),
+        ["multicolumn"] = c => c.MultiColumn(columns =>
+        {
+            columns.BalanceHeight();
+            columns.Content().Column(column => Lines(130).ToList().ForEach(line => column.Item().Text(line)));
+        }),
     };
 
     public static TheoryData<string> TreeNames() => [.. Trees.Keys];

@@ -331,6 +331,15 @@ public static partial class ElementExtensions
         handler(descriptor);
         element.Set(descriptor.Inlined);
     }
+
+    /// <summary>One content flowing through several columns of the page, then on to the next page.</summary>
+    public static void MultiColumn(this IContainer element, Action<MultiColumnDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        MultiColumnDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.MultiColumn);
+    }
 }
 
 /// <summary>Configures a line.</summary>
