@@ -293,6 +293,9 @@ public static partial class ElementExtensions
         return element.Set(created);
     }
 
+    /// <summary>Sets a uniform border of <paramref name="value"/> points in <paramref name="color"/>; same as <c>Border(value).BorderColor(color)</c>.</summary>
+    public static IContainer Border(this IContainer element, float value, string color) => element.Border(value).BorderColor(color);
+
     /// <summary>Composes a reusable <see cref="IComponent"/> into this container.</summary>
     public static void Component<T>(this IContainer element, T component)
         where T : IComponent

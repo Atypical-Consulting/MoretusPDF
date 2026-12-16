@@ -14,6 +14,11 @@ Layout:
 - `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`): one content flowing through several columns of a page. A page break inside the content ends the column.
 - `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
 
+QuestPDF compatibility:
+- The QuestPDF 2026.x names for members that already existed, accepted next to the 2024.x names (neither is obsolete): `OffsetX`/`OffsetY` (`TranslateX`/`TranslateY`), `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (`RotateRight`/`RotateLeft`), `Settings.UseSystemFonts`, `Settings.ThrowOnMissingTextGlyphs` and `Settings.EnableDetailedLayoutErrors`, `FontManager.RegisterFontFromStream`, and `Border(width, color)`. Defaults do not follow QuestPDF 2026.9.0: `ThrowOnMissingTextGlyphs` stays `false`, and fonts still come only from `FontManager`.
+- `FontManager.RegisterFontFromFile` and `FontManager.RegisterFontFromBinaryData`.
+- `docs/porting-from-questpdf.md` now covers QuestPDF 2024.x and 2026.x (checked against 2026.9.2), with a table of the 2025-2026 renames and the alias policy.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

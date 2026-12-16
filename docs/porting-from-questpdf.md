@@ -1,8 +1,8 @@
 # Porting from QuestPDF
 
-MoretusPDF copies the public names, namespaces and call shapes of QuestPDF 2024.x for the subset it supports. Most documents port by replacing `QuestPDF.` with `MoretusPDF.` in the `using` directives. This page lists what maps one to one, what behaves differently, and what does not exist.
+MoretusPDF copies the public names, namespaces and call shapes of QuestPDF 2024.x and 2026.x (checked against 2026.9.2) for the subset it supports. Most documents port by replacing `QuestPDF.` with `MoretusPDF.` in the `using` directives. This page lists what maps one to one, what behaves differently, and what does not exist.
 
-The comparison was made against the public API of QuestPDF 2024.10 and 2024.12: the documentation at questpdf.com, plus the member signatures of the published package. No QuestPDF source code was used. MoretusPDF is an independent MIT-licensed implementation. QuestPDF and its licence terms are not involved.
+The comparison was made against the public API of QuestPDF 2024.10, 2024.12 and 2025.1.0 to 2026.9.2: the documentation at questpdf.com and the release notes on GitHub. No QuestPDF source code was used. MoretusPDF is an independent MIT-licensed implementation. QuestPDF and its licence terms are not involved.
 
 `tests/MoretusPDF.Tests/HelpersPortingTests.cs` is written the way QuestPDF code usually is, with only the usings changed. If a change breaks that file, it breaks ports too.
 
@@ -13,9 +13,9 @@ The comparison was made against the public API of QuestPDF 2024.10 and 2024.12: 
 | `QuestPDF.Fluent` | `MoretusPDF.Fluent` | `Document`, descriptors, fluent extension methods, `GeneratePdf` |
 | `QuestPDF.Helpers` | `MoretusPDF.Helpers` | `Colors`, `PageSizes`, `Fonts` |
 | `QuestPDF.Infrastructure` | `MoretusPDF.Infrastructure` | `IDocument`, `IContainer`, `IDocumentContainer`, `DocumentMetadata`, `DocumentSettings`, `TextStyle`, `Unit`, `Color`, `LicenseType`, `PageSize` (see below) |
-| `QuestPDF.Drawing` | `MoretusPDF.Drawing` | `FontManager.RegisterFont`, `RegisterFontWithCustomName` |
+| `QuestPDF.Drawing` | `MoretusPDF.Drawing` | `FontManager.RegisterFont`, `RegisterFontFromStream`, `RegisterFontFromFile`, `RegisterFontFromBinaryData`, `RegisterFontWithCustomName` |
 | `QuestPDF.Drawing.Exceptions` | `MoretusPDF.Drawing.Exceptions` | `DocumentLayoutException`, `DocumentComposeException`, `DocumentDrawingException` |
-| `QuestPDF.Settings` | `MoretusPDF.Settings` | accepted but ignored, except `CheckIfAllTextGlyphsAreAvailable` (see below) |
+| `QuestPDF.Settings` | `MoretusPDF.Settings` | accepted but ignored, except `CheckIfAllTextGlyphsAreAvailable`/`ThrowOnMissingTextGlyphs` (see below) |
 | none | `MoretusPDF.Operations` | `PdfMerger` (replaces `Document.Merge` / `DocumentOperation` for appending existing PDFs) |
 
 A typical start-up line ports as is:
@@ -25,6 +25,29 @@ MoretusPDF.Settings.License = LicenseType.Community; // accepted and ignored: Mo
 FontManager.RegisterFont(File.OpenRead("Roboto-Regular.ttf"));
 ```
 
+## Renamed in QuestPDF 2025–2026
+
+QuestPDF renamed several members MoretusPDF supports and kept the old names as `[Obsolete]`. MoretusPDF accepts **both** names, and neither is obsolete, so code written against 2024.x and code written against 2026.x both compile warning-free (`TreatWarningsAsErrors` included). Each pair behaves identically.
+
+**Alias policy:** a rename or signature change of a member MoretusPDF supports is accepted under the new name next to the old one. MoretusPDF never marks a name `[Obsolete]` because QuestPDF did, never changes a default and never adds a capability just because the name exists. Anything else lands under "Not supported". Names for features added later (for example `PDFA_Conformance`, see #9) follow the same rule: the QuestPDF 2026.x name is the one MoretusPDF adds.
+
+| QuestPDF 2024.x | QuestPDF 2026.x | Since | Source | MoretusPDF |
+|---|---|---|---|---|
+| `TranslateX`, `TranslateY` | `OffsetX`, `OffsetY` | 2026.6.0 | [release 2026.6.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.6.0), [Offset](https://www.questpdf.com/api-reference/offset.html) | both |
+| `RotateLeft`, `RotateRight` | `RotateLayoutCounterclockwise`, `RotateLayoutClockwise` | 2026.7.3 | [release 2026.7.3](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.7.3), [Rotate](https://www.questpdf.com/api-reference/rotate.html) | both |
+| `Settings.UseEnvironmentFonts` | `Settings.UseSystemFonts` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (always `false`) |
+| `Settings.CheckIfAllTextGlyphsAreAvailable` | `Settings.ThrowOnMissingTextGlyphs` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (same state) |
+| `Settings.EnableDebugging` | `Settings.EnableDetailedLayoutErrors` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (ignored) |
+| `FontManager.RegisterFont(Stream)` | `FontManager.RegisterFontFromStream(Stream)` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0), [Font management](https://www.questpdf.com/api-reference/text/font-management.html) | both |
+| none | `FontManager.RegisterFontFromFile(string)`, `RegisterFontFromBinaryData(byte[])` | 2026.9.0 | same | new entry points over the same registration |
+| `Border(width)` then `BorderColor(color)` | `Border(width, color)` | documented on questpdf.com | [Border](https://www.questpdf.com/api-reference/border.html) | both |
+| `FontManager.RegisterFontWithCustomName`, `Helpers.Fonts` | deprecated, no replacement | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | kept, not obsolete |
+| `DocumentSettings.PdfA` | `PDFA_Conformance`, `PDFUA_Conformance` | 2025.12.0 | [Document settings](https://www.questpdf.com/concepts/document-settings.html) | not supported (#9) |
+
+Confirmed as changes but not renames of supported members: `EnsureSpace` takes an optional height that defaults to dynamic since 2025.1.4/2025.4.0 ([2025.4.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2025.4.0); the page shows `EnsureSpace(100)`), and `LineColor` is chained after `LineHorizontal`/`LineVertical` ([Line](https://www.questpdf.com/api-reference/line.html)). `SemanticHeader1`–`6` became `SemanticHeading1`–`6` in 2026.9.0; MoretusPDF has no semantic tagging.
+
+Leads that were not confirmed on questpdf.com or in a release note get no alias: the `StyledBoxExtensions` class name (kept as a mismatch row only: the class name matters only to static-call syntax), the `FontDiscoveryPaths` to `FontDiscoveryPath` rename (a discovery feature MoretusPDF does not have) and `GetSystemFonts`.
+
 ## Supported and identical
 
 These members have the same name, parameters, return type and behaviour as in QuestPDF. Only parameter *names* may differ; see the mismatch table.
@@ -33,8 +56,8 @@ These members have the same name, parameters, return type and behaviour as in Qu
 - **Page:** `Page`, `Size(PageSize)`, `Size(width, height, Unit)`, `Margin`, `MarginHorizontal/Vertical/Left/Right/Top/Bottom`, `PageColor`, `DefaultTextStyle` (style or `Func`), `Header`, `Content`, `Footer`, `Background`, `Foreground`.
 - **Layout:** `Column` (`Item`, `Spacing`), `Row` (`RelativeItem`, `ConstantItem`, `AutoItem`, `Spacing`), `Table` (`ColumnsDefinition`, `RelativeColumn`, `ConstantColumn`, `Header`, `Footer`, `Cell`, `ColumnSpan`, `RowSpan`, `Row(n)`/`Column(n)` placement, `ExtendLastCellsToTableBottom`), `Layers` (`Layer`, `PrimaryLayer`), `Grid` (`Columns`, `Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right`, `Item(columns)`), `Decoration` (`Before`, `Content`, `After`), `Inlined` (`Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right/Justify/SpaceAround`, `BaselineTop/Middle/Bottom`, `Item`), `MultiColumn` (`Columns`, `Spacing`, `Content`, `Spacer`, `BalanceHeight`), and `IComponent` with `Component(component)` and `Component<T>()`.
 - **Pagination:** `PageBreak`, `EnsureSpace`, `ShowEntire`, `ShowOnce`, `SkipOnce`, `ShowIf`.
-- **Modifiers:** `Padding*`, `Border*`, `BorderColor`, `Background`, `AlignLeft/Center/Right/Top/Middle/Bottom`, `Width`, `MinWidth`, `MaxWidth`, `Height`, `MinHeight`, `MaxHeight`, `Extend`, `ExtendHorizontal`, `ExtendVertical`, `Unconstrained`, `AspectRatio`, `ScaleToFit`, `Element(Action<IContainer>)`, `Element(Func<IContainer, IContainer>)`, `DefaultTextStyle`, `Hyperlink(url)`.
-- **Transforms:** `Rotate(angle)`, `RotateLeft`, `RotateRight`, `Scale`, `ScaleHorizontal`, `ScaleVertical`, `FlipHorizontal`, `FlipVertical`, `TranslateX`, `TranslateY`.
+- **Modifiers:** `Padding*`, `Border*` (with `Border(width, color)`), `BorderColor`, `Background`, `AlignLeft/Center/Right/Top/Middle/Bottom`, `Width`, `MinWidth`, `MaxWidth`, `Height`, `MinHeight`, `MaxHeight`, `Extend`, `ExtendHorizontal`, `ExtendVertical`, `Unconstrained`, `AspectRatio`, `ScaleToFit`, `Element(Action<IContainer>)`, `Element(Func<IContainer, IContainer>)`, `DefaultTextStyle`, `Hyperlink(url)`.
+- **Transforms:** `Rotate(angle)`, `RotateLeft`/`RotateLayoutCounterclockwise`, `RotateRight`/`RotateLayoutClockwise`, `Scale`, `ScaleHorizontal`, `ScaleVertical`, `FlipHorizontal`, `FlipVertical`, `TranslateX`/`OffsetX`, `TranslateY`/`OffsetY`.
 - **Text:** `Text(string)` returns a `TextBlockDescriptor` with `AlignLeft/Center/Right`, `Justify`, `ParagraphSpacing` and `ParagraphFirstLineIndentation`. `Text(Action<TextDescriptor>)` provides `Span`, `Line`, `EmptyLine`, `Hyperlink`, `CurrentPageNumber` and `TotalPages` (both with `Format`), `DefaultTextStyle` and the same alignment and paragraph settings. The styles on spans and on `TextStyle` are `FontSize`, `FontFamily` (with fallback families), `FontColor`, `Weight`, `Thin`…`ExtraBlack`, `Bold`, `Italic`, `LineHeight`, `Underline`, `Strikethrough`, `BackgroundColor`, `LetterSpacing`, `Superscript`, `Subscript` and `NormalPosition`; spans also take `Style(TextStyle)`.
 - **Graphics:** `Image(byte[] | Stream | string path | Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally`, `UseOriginalImage`, `WithRasterDpi` and `WithCompressionQuality`; shared images with `Image.FromBinaryData`, `FromFile` and `FromStream`; `LineHorizontal`, `LineVertical`, `LineColor`.
 - **Helpers:**
@@ -50,10 +73,11 @@ These members have the same name, parameters, return type and behaviour as in Qu
 | Colour type | Since 2024.10, `Colors.*` are `Color` values (`static readonly`), and parameters are `Color`. | `Colors.*` are `const string` (`"#RRGGBB"`), and every parameter is a `string`. The `Color` struct exists and converts implicitly to and from `string` and `uint`, so `Color accent = Colors.Blue.Medium; x.Background(accent);` compiles. `Colors.Red.Medium.WithAlpha(…)` does not compile, because the constant is a string. Write `((Color)Colors.Red.Medium).WithAlpha(…)` instead. Partial alpha is drawn with an ExtGState opacity, as in QuestPDF. |
 | Page size values | Rounded to whole points (A4 = 595 × 842). | Exact ISO/ANSI conversions (A4 = 595.2756 × 841.8898), so sizes differ by less than 1 pt. `Ledger` (11 × 17 in, portrait) and `Tabloid` (17 × 11 in, landscape) keep QuestPDF's orientation, even though the print trade usually uses the opposite names. |
 | `PageSize` | A class in `QuestPDF.Helpers`, with public fields `Width` and `Height`. `Landscape`/`Portrait` are extension methods. | A `readonly record struct` in `MoretusPDF.Infrastructure`, with properties. `new PageSize(…)` needs `using MoretusPDF.Infrastructure;`, which QuestPDF documents already import. A `PageSize` cannot be `null`. |
-| `Settings` | Global, mutable configuration. `CheckIfAllTextGlyphsAreAvailable` defaults to true while a debugger is attached. | `CheckIfAllTextGlyphsAreAvailable` works as in QuestPDF: when true, text with a character that no registered font has fails with `DocumentDrawingException`. It defaults to false, debugger or not, so output never depends on the environment. Every other setter is ignored and every getter returns the behaviour MoretusPDF actually has (`License` is `null`, `UseEnvironmentFonts` is `false`, and so on). |
+| `Settings` | Global, mutable configuration. `CheckIfAllTextGlyphsAreAvailable` (renamed `ThrowOnMissingTextGlyphs` in 2026.9.0) defaults to true while a debugger is attached, and to true everywhere since 2026.9.0. | `CheckIfAllTextGlyphsAreAvailable` and its 2026 name `ThrowOnMissingTextGlyphs` (one shared state) work as in QuestPDF: when true, text with a character that no registered font has fails with `DocumentDrawingException`. It defaults to false, debugger or not, so output never depends on the environment. Every other setter is ignored and every getter returns the behaviour MoretusPDF actually has (`License` is `null`, `UseEnvironmentFonts` and `UseSystemFonts` are `false`, and so on). QuestPDF 2026.9.0 also turned `UseSystemFonts` off by default, like MoretusPDF, but made glyph and font-family checks throw by default, which MoretusPDF does not. |
 | Fonts | System fonts plus the bundled Lato. Text without a family uses Lato. | Only fonts registered through `FontManager`, never system fonts. Text without a family, or with an unknown family (`Fonts.Arial` when no Arial font is registered), uses the first registered family. Each character comes from the first listed family that has it, then from the registered fonts in registration order; a character found nowhere prints as the primary font's empty box. |
 | Text shaping | Full shaping through HarfBuzz (ligatures, complex scripts, right-to-left). | Kerning only (GPOS pair adjustments and the legacy `kern` table), within one span and one font. No ligatures, complex scripts or right-to-left text. No automatic hyphenation. |
 | Images | PNG, JPEG, WebP, BMP and more, resampled and re-encoded according to the quality settings. | PNG and JPEG only, never resampled or re-encoded: `WithRasterDpi` and `WithCompressionQuality` only validate their argument. Other formats throw `NotSupportedException`. `Image(Stream)` restores the position of a seekable stream after reading, where QuestPDF leaves it at the end. |
+| `Rotate(angle)` pivot | Since 2026.7.3 it turns around the element's centre. | It turns around the top-left corner, as in QuestPDF 2024.x. `RotateLayoutClockwise`/`RotateLayoutCounterclockwise` (quarter turns) are not affected. |
 | Links on rotated content | Not compared. | A PDF link area is a rectangle, so a link on content rotated by an angle that is not a multiple of 90° covers the bounding box of the rotated content. |
 | Metadata dates | `CreationDate` and `ModifiedDate` default to `DateTime.Now`. | Nothing reads the clock. A date is written only if you set `CreationDate`/`ModifiedDate` (now `DateTimeOffset?`) or a `TimeProvider`. Explicit dates take precedence over the `TimeProvider`, and `ModifiedDate` defaults to the creation date. |
 | `DocumentSettings` | `PdfA`, `CompressDocument`, `ImageRasterDpi`, `ImageCompressionQuality`, `ContentDirection`. | Only `Default` exists. Code that sets these properties does not compile, which makes the unsupported features visible. |
@@ -66,7 +90,9 @@ Call sites that use positional arguments compile unchanged. A difference only sh
 | Member | QuestPDF 2024.x | MoretusPDF | Impact |
 |---|---|---|---|
 | `FontColor`, `BorderColor`, `Background`, `PageColor`, `LineColor`, `BackgroundColor` | `Color color` | `string color` | None: `Color` arguments convert implicitly, and the parameter names match |
-| `LineColor` | `static void LineColor(this ILine, Color)` | `LineDescriptor LineColor(string)` (chainable) | None (superset) |
+| `LineColor` | 2024.x: `static void LineColor(this ILine, Color)`. 2026.x: chained after `LineHorizontal`/`LineVertical` ([Line](https://www.questpdf.com/api-reference/line.html)) | `LineDescriptor LineColor(string)` (chainable) | None |
+| `EnsureSpace` | `EnsureSpace(float? minHeight)` in 2024.x, `EnsureSpace(float)` in 2026.x docs (`EnsureSpace(100)`) | `EnsureSpace(float minHeight = 150)` | None at call sites |
+| `Border*`, `BorderColor`, `Background` | extension methods of `StyledBoxExtensions` (2026.x) | extension methods of `ElementExtensions` | Only for code that calls the static class by name |
 | `LineHorizontal` / `LineVertical` | return `QuestPDF.Elements.ILine` | return `LineDescriptor` | Code that types the result as `ILine` fails |
 | `Bold` | `Bold<T>(T)` without a parameter | `Bold<T>(T, bool value = true)` | None (superset) |
 | `ColumnSpan` | parameter `value` on `ITableCellContainer tableCellContainer` | same parameter | None |
@@ -85,7 +111,8 @@ These members of QuestPDF 2024.x do not exist in MoretusPDF. Code that uses them
 - **Layout:** `Dynamic` components, `StopPaging`, `Shrink*`, `ContentFromRightToLeft`, `ContinuousSize`, `MinSize`, `MaxSize`, `Placeholder` and `Placeholders`.
 - **Text:** `AlignStart`/`AlignEnd`, `ClampLines`, `SectionLink`, the page numbers of sections and locations, `Element` inside text. Styles not supported: `Overline`, `Decoration*` (wavy, dotted…), `WordSpacing`, `Direction*` and font features.
 - **Graphics and links:** dynamic images, BMP/WebP/GIF images, `Svg`, `Canvas`, `SectionLink` and `Section`.
-- **Output:** `GenerateImages`, `GenerateSvg`, `GenerateXps`, `GeneratePdfAndShow`, the Companion app and the previewer, PDF/A, `Document.Merge`, `MergedDocument` and `DocumentOperation` (encryption, attachments, overlays). Use `PdfMerger` to append existing PDFs, and `PdfPage` to draw one page of another PDF as vectors.
+- **Output:** `GenerateImages`, `GenerateSvg`, `GenerateXps` (QuestPDF removed XPS in 2026.8.0), `GeneratePdfAndShow`, the Companion app and the previewer, PDF/A, `Document.Merge`, `MergedDocument` and `DocumentOperation` (encryption, attachments, overlays). Use `PdfMerger` to append existing PDFs, and `PdfPage` to draw one page of another PDF as vectors.
+- **2026-only capabilities:** `FontManager.RegisterFontsFromDirectory`, `RegisterFontFromEmbeddedResource`, `GetRegisteredFonts`, `GetSystemFonts`; `Settings.FontDiscoveryPath`, `ThrowOnMissingFontFamilies` and `TemporaryStoragePath`; border alignment and gradients, shadows and rounded corners; semantic tagging (`SemanticHeading1`–`6`); `DocumentSettings.PDFA_Conformance` and `PDFUA_Conformance` (PDF/A is tracked in #9, which follows the alias policy above and uses the QuestPDF 2026.x name).
 
 ## Licence
 
