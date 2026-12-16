@@ -313,6 +313,15 @@ public static partial class ElementExtensions
         handler(descriptor);
         element.Set(descriptor.Build());
     }
+
+    /// <summary>Content with a block repeated above it (<c>Before</c>) and below it (<c>After</c>) on every page it spans.</summary>
+    public static void Decoration(this IContainer element, Action<DecorationDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        DecorationDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Decoration);
+    }
 }
 
 /// <summary>Configures a line.</summary>

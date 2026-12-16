@@ -273,3 +273,18 @@ internal static class DescriptorChecks
         ? value.ToPoints(unit)
         : throw new ArgumentOutOfRangeException(nameof(value), value, "Expected a finite, non-negative distance.");
 }
+
+/// <summary>Builds a decoration: content with a block repeated above it and a block repeated below it on every page.</summary>
+public sealed class DecorationDescriptor
+{
+    internal DecorationElement Decoration { get; } = new();
+
+    /// <summary>The block drawn above the content on every page the content spans.</summary>
+    public IContainer Before() => Decoration.Before;
+
+    /// <summary>The content, which may span several pages.</summary>
+    public IContainer Content() => Decoration.Content;
+
+    /// <summary>The block drawn below the content on every page the content spans.</summary>
+    public IContainer After() => Decoration.After;
+}
