@@ -7,6 +7,7 @@
     <Description>Deterministic, fully managed PDF generation (QuestPDF-style fluent API) plus merge and vector background on existing PDFs. MIT licensed, no commercial licence.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageTags>pdf;pdf-generation;merge;questpdf-alternative</PackageTags>
     <RepositoryUrl>https://github.com/Atypical-Consulting/MoretusPDF</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Atypical-Consulting/MoretusPDF</PackageProjectUrl>
@@ -19,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="PdfPig" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="icon.png" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="MoretusPDF.Tests" />
   </ItemGroup>
 </Project>
