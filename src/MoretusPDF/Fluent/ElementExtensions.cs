@@ -292,6 +292,9 @@ public static partial class ElementExtensions
         change(created);
         return element.Set(created);
     }
+
+    /// <summary>Sets a uniform border of <paramref name="value"/> points in <paramref name="color"/>; same as <c>Border(value).BorderColor(color)</c>.</summary>
+    public static IContainer Border(this IContainer element, float value, string color) => element.Border(value).BorderColor(color);
 }
 
 /// <summary>Configures a line.</summary>
