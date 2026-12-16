@@ -288,3 +288,54 @@ public sealed class DecorationDescriptor
     /// <summary>The block drawn below the content on every page the content spans.</summary>
     public IContainer After() => Decoration.After;
 }
+
+/// <summary>Builds inlined content: items placed left to right and wrapped into lines.</summary>
+public sealed class InlinedDescriptor
+{
+    internal InlinedElement Inlined { get; } = new();
+
+    /// <summary>Space between items, horizontally and vertically.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point)
+    {
+        HorizontalSpacing(value, unit);
+        VerticalSpacing(value, unit);
+    }
+
+    /// <summary>Space between the items of a line.</summary>
+    public void HorizontalSpacing(float value, Unit unit = Unit.Point) => Inlined.HorizontalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Space between lines.</summary>
+    public void VerticalSpacing(float value, Unit unit = Unit.Point) => Inlined.VerticalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Lines start at the left (the default).</summary>
+    public void AlignLeft() => Inlined.Alignment = InlinedAlignment.Left;
+
+    /// <summary>Lines are centered.</summary>
+    public void AlignCenter() => Inlined.Alignment = InlinedAlignment.Center;
+
+    /// <summary>Lines end at the right.</summary>
+    public void AlignRight() => Inlined.Alignment = InlinedAlignment.Right;
+
+    /// <summary>The free width of a line goes between its items, none at its ends.</summary>
+    public void AlignJustify() => Inlined.Alignment = InlinedAlignment.Justify;
+
+    /// <summary>The free width of a line goes around its items: a full share between two items, half a share at each end.</summary>
+    public void AlignSpaceAround() => Inlined.Alignment = InlinedAlignment.SpaceAround;
+
+    /// <summary>Items shorter than their line sit at its top (the default).</summary>
+    public void BaselineTop() => Inlined.Baseline = InlinedBaseline.Top;
+
+    /// <summary>Items shorter than their line are centered vertically in it.</summary>
+    public void BaselineMiddle() => Inlined.Baseline = InlinedBaseline.Middle;
+
+    /// <summary>Items shorter than their line sit at its bottom.</summary>
+    public void BaselineBottom() => Inlined.Baseline = InlinedBaseline.Bottom;
+
+    /// <summary>Adds an item; an item is never split over pages.</summary>
+    public IContainer Item()
+    {
+        ContainerElement item = new();
+        Inlined.Items.Add(item);
+        return item;
+    }
+}

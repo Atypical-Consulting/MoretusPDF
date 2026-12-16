@@ -322,6 +322,15 @@ public static partial class ElementExtensions
         handler(descriptor);
         element.Set(descriptor.Decoration);
     }
+
+    /// <summary>Items placed left to right and wrapped into lines, for example tags or cards; pages break between lines.</summary>
+    public static void Inlined(this IContainer element, Action<InlinedDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        InlinedDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Inlined);
+    }
 }
 
 /// <summary>Configures a line.</summary>
