@@ -113,7 +113,8 @@ internal sealed class InlinedElement : Element
 
     /// <summary>
     /// The lines that fit in <paramref name="available"/>, from the first item not drawn yet. An item is measured
-    /// against the whole space and has to fit entirely; the line holding an item that does not ends the page.
+    /// against the whole space and has to fit entirely; the line holding an item that does not ends the page, while
+    /// the lines before it, and the line that item would not have joined anyway, stay on this page.
     /// </summary>
     private List<Line> Lines(RenderContext context, Size available)
     {
@@ -129,15 +130,15 @@ internal sealed class InlinedElement : Element
             while (next < Items.Count)
             {
                 SpacePlan plan = Items[next].Measure(context, available);
-                if (!plan.IsFull)
-                {
-                    return lines;
-                }
-
-                float right = next == first ? plan.Width : width + HorizontalSpacing + plan.Width;
+                float right = next == first ? plan.Width : width + HorizontalSpacing + Width(context, next, plan, available.Width);
                 if (next > first && right > available.Width + Epsilon)
                 {
                     break;
+                }
+
+                if (!plan.IsFull)
+                {
+                    return lines;
                 }
 
                 width = right;
@@ -157,6 +158,21 @@ internal sealed class InlinedElement : Element
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// The width of an item: as measured when it fits, otherwise as measured without the height limit of this page,
+    /// so that an item too tall for the space left still closes the line it would not have joined.
+    /// </summary>
+    private float Width(RenderContext context, int index, SpacePlan plan, float width)
+    {
+        if (plan.IsFull)
+        {
+            return plan.Width;
+        }
+
+        SpacePlan natural = Items[index].Measure(context, new Size(width, Size.Max.Height));
+        return natural.IsWrap ? plan.Width : natural.Width;
     }
 
     private sealed record Line(int First, int End, float Top, float Width, float Height, List<Size> Sizes);

@@ -148,4 +148,60 @@ public sealed class LayoutInlinedTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Inlined(inlined => inlined.Spacing(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Inlined(inlined => inlined.VerticalSpacing(float.NaN)));
     }
+
+    [Fact]
+    public void A_full_line_stays_on_the_page_when_the_next_item_does_not_fit_there()
+    {
+        // 200 pt of content height, 100 pt of it taken: the 150 pt item cannot be placed here, but it would not
+        // have joined the first line anyway, so that line stays on page 1.
+        byte[] pdf = Placed.Page(
+            content => content.Column(column =>
+            {
+                column.Item().Height(100);
+                column.Item().Inlined(inlined =>
+                {
+                    inlined.Spacing(10);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        Box(inlined);
+                    }
+
+                    inlined.Item().Width(280).Height(150).Background(Fill);
+                });
+            }),
+            page => page.Size(340, 240));
+        Assets.Save("layout-inlined-tall-next-line.pdf", pdf);
+
+        List<PlacedRect> boxes = Boxes(pdf);
+        Assert.Equal(6, boxes.Count);
+        Assert.All(boxes.Take(5), b => Assert.Equal((1, 120d), (b.Page, Math.Round(b.Top, 2))));
+        Assert.Equal((2, 20d), (boxes[5].Page, Math.Round(boxes[5].Top, 2)));
+    }
+
+    [Fact]
+    public void Inlined_drawn_on_every_page_repeats_in_full()
+    {
+        byte[] pdf = Placed.Page(content => content.Decoration(decoration =>
+        {
+            decoration.Before().Inlined(inlined =>
+            {
+                inlined.Item().Text("tag");
+                inlined.Item().Text("chip");
+            });
+            decoration.Content().Column(column =>
+            {
+                for (int i = 0; i < 60; i++)
+                {
+                    column.Item().Text($"item{i}");
+                }
+            });
+        }));
+        Assets.Save("layout-inlined-repeated.pdf", pdf);
+
+        List<PlacedWord> words = Placed.Words(pdf);
+        int pages = Placed.PageCount(pdf);
+        Assert.True(pages >= 2);
+        Assert.Equal(Enumerable.Range(1, pages), words.Where(w => w.Text == "tag").Select(w => w.Page));
+        Assert.Equal(Enumerable.Range(1, pages), words.Where(w => w.Text == "chip").Select(w => w.Page));
+    }
 }
