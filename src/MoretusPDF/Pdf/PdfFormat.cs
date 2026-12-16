@@ -8,23 +8,52 @@ internal static class PdfFormat
     /// <summary>Invariant number with at most 4 decimals, no exponent.</summary>
     public static string Num(double value)
     {
+        Span<char> buffer = stackalloc char[32];
+        int length = Format(value, buffer);
+        return length >= 0 ? new string(buffer[..length]) : Large(value);
+    }
+
+    /// <summary>Appends exactly the characters <see cref="Num"/> returns, without building the string.</summary>
+    public static void AppendNum(StringBuilder builder, double value)
+    {
+        Span<char> buffer = stackalloc char[32];
+        int length = Format(value, buffer);
+        if (length >= 0)
+        {
+            builder.Append(buffer[..length]);
+        }
+        else
+        {
+            builder.Append(Large(value));
+        }
+    }
+
+    // Values of 1e9 and above (and anything non-finite) keep the general numeric format.
+    private static string Large(double value)
+    {
+        string text = Math.Round(value, 4).ToString("0.####", CultureInfo.InvariantCulture);
+        return text == "-0" ? "0" : text;
+    }
+
+    // Content streams write several numbers per operator: format them as ten-thousandths, which
+    // gives exactly the "0.####" text below 1e9 without the cost of a custom numeric format.
+    // Returns the length written, or -1 when the value needs the general format.
+    private static int Format(double value, Span<char> buffer)
+    {
         double rounded = Math.Round(value, 4);
         if (!(Math.Abs(rounded) < 1e9))
         {
-            string text = rounded.ToString("0.####", CultureInfo.InvariantCulture);
-            return text == "-0" ? "0" : text;
+            return -1;
         }
 
-        // Content streams write several numbers per operator: format them as ten-thousandths, which
-        // gives exactly the "0.####" text below 1e9 without the cost of a custom numeric format.
         long units = (long)Math.Round(rounded * 10_000);
         if (units == 0)
         {
-            return "0";
+            buffer[0] = '0';
+            return 1;
         }
 
         long magnitude = Math.Abs(units);
-        Span<char> buffer = stackalloc char[32];
         int length = 0;
         if (units < 0)
         {
@@ -45,10 +74,9 @@ internal static class PdfFormat
             }
         }
 
-        return new string(buffer[..length]);
+        return length;
     }
 
-    /// <summary>A text string for the document information dictionary (UTF-16BE with BOM when not ASCII).</summary>
     public static string TextString(string value)
     {
         bool ascii = value.All(c => c is >= ' ' and < (char)0x7F);
