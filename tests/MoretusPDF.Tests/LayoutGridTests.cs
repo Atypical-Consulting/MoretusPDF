@@ -108,4 +108,27 @@ public sealed class LayoutGridTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Grid(grid => grid.HorizontalSpacing(float.NaN)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Grid(grid => grid.VerticalSpacing(float.PositiveInfinity)));
     }
+
+    [Fact]
+    public void Full_rows_are_placed_the_same_under_every_alignment()
+    {
+        List<double[]> layouts = [];
+        foreach (Action<GridDescriptor> align in new Action<GridDescriptor>[] { g => g.AlignLeft(), g => g.AlignCenter(), g => g.AlignRight() })
+        {
+            byte[] pdf = Grid(grid =>
+            {
+                align(grid);
+                grid.Spacing(10);
+                foreach (int span in new[] { 6, 6, 4, 4, 4 })
+                {
+                    Box(grid.Item(span));
+                }
+            });
+            layouts.Add([.. Boxes(pdf).SelectMany(b => new[] { Math.Round(b.Left, 2), Math.Round(b.Top, 2), Math.Round(b.Width, 2) })]);
+        }
+
+        Assert.Equal(15, layouts[0].Length);
+        Assert.Equal(layouts[0], layouts[1]);
+        Assert.Equal(layouts[0], layouts[2]);
+    }
 }

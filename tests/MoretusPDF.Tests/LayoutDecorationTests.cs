@@ -108,4 +108,29 @@ public sealed class LayoutDecorationTests
             Assert.Same(decoration.After(), decoration.After());
         }));
     }
+
+    [Fact]
+    public void Decoration_inside_a_table_cell_paginates_through_the_table()
+    {
+        byte[] pdf = Placed.Page(content => content.Table(table =>
+        {
+            table.ColumnsDefinition(columns => columns.RelativeColumn());
+            table.Cell().Text("INTRO");
+            table.Cell().Decoration(decoration =>
+            {
+                decoration.Before().Text("TOP");
+                decoration.Content().Column(Numbered);
+                decoration.After().Text("BOTTOM");
+            });
+        }));
+        Assets.Save("layout-decoration-table-cell.pdf", pdf);
+
+        List<PlacedWord> words = Placed.Words(pdf);
+        int pages = Placed.PageCount(pdf);
+        Assert.True(pages >= 3);
+        Assert.Equal(Enumerable.Range(1, pages), words.Where(w => w.Text == "TOP").Select(w => w.Page));
+        Assert.Equal(Enumerable.Range(1, pages), words.Where(w => w.Text == "BOTTOM").Select(w => w.Page));
+        int[] order = [.. words.Where(w => w.Text.StartsWith("item", StringComparison.Ordinal)).Select(w => int.Parse(w.Text[4..], CultureInfo.InvariantCulture))];
+        Assert.Equal(Enumerable.Range(0, Items), order);
+    }
 }
