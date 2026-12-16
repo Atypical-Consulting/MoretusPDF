@@ -72,7 +72,7 @@ internal static class DocumentRenderer
     /// </summary>
     public static byte[] Generate(IDocument document)
     {
-        PdfAConformance? conformance = Conformance(document.GetSettings());
+        PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)
