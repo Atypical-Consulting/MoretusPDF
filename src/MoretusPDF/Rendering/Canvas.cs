@@ -49,7 +49,7 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
 }
 
 /// <summary>A clickable area of a page, in PDF user space (origin bottom-left), opening an external URL.</summary>
-internal readonly record struct LinkAnnotation(float Left, float Bottom, float Right, float Top, string Url);
+internal readonly record struct LinkAnnotation(float Left, float Bottom, float Right, float Top, string? Url, string? Section);
 
 /// <summary>A PDF affine matrix [a b c d e f]: a point (x, y) maps to (a x + c y + e, b x + d y + f).</summary>
 internal readonly record struct Affine(double A, double B, double C, double D, double E, double F)
@@ -120,7 +120,19 @@ internal sealed class Canvas
     /// Makes a rectangle (current coordinates) a link to <paramref name="url"/>. Under a rotation the
     /// link is the page-aligned box around the rotated rectangle (a PDF link /Rect is axis-aligned).
     /// </summary>
-    public void AddLink(float x, float y, float width, float height, string url)
+    public void AddLink(float x, float y, float width, float height, string url) => AddArea(x, y, width, height, url, null);
+
+    /// <summary>Makes a rectangle (current coordinates) a link to the named section.</summary>
+    public void AddSectionLink(float x, float y, float width, float height, string section) => AddArea(x, y, width, height, null, section);
+
+    /// <summary>A point in current coordinates, as page user space (origin bottom-left, y up).</summary>
+    public (float X, float Y) ToPage(float x, float y)
+    {
+        (double px, double py) = transform.Apply(x, y);
+        return ((float)px, pageHeight - (float)py);
+    }
+
+    private void AddArea(float x, float y, float width, float height, string? url, string? section)
     {
         if (width <= 0 || height <= 0)
         {
@@ -132,7 +144,7 @@ internal sealed class Canvas
         float right = (float)corners.Max(p => p.X);
         float top = (float)corners.Min(p => p.Y);
         float bottom = (float)corners.Max(p => p.Y);
-        Links.Add(new LinkAnnotation(left, pageHeight - bottom, right, pageHeight - top, url));
+        Links.Add(new LinkAnnotation(left, pageHeight - bottom, right, pageHeight - top, url, section));
     }
 
     /// <summary>

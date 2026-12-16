@@ -257,3 +257,38 @@ public sealed class HelpersPortingTests
         Assert.Equal(PageSizes.A5.Height, document.GetPage(1).Height, 0.001);
     }
 }
+
+/// <summary>A table of contents written the way the QuestPDF documentation shows it.</summary>
+public sealed class PortedTableOfContentsTests
+{
+    [Fact]
+    public void A_questpdf_shaped_table_of_contents_compiles_and_prints_page_numbers()
+    {
+        byte[] pdf = Document.Create(document => document.Page(page =>
+        {
+            page.Size(PageSizes.A5);
+            page.Margin(30);
+            page.Content().Column(column =>
+            {
+                column.Item().Column(toc =>
+                {
+                    foreach (string section in new[] { "Intro", "Body" })
+                    {
+                        toc.Item().SectionLink(section).Row(row =>
+                        {
+                            row.RelativeItem().Text(section);
+                            row.AutoItem().Text(text => text.BeginPageNumberOfSection(section));
+                        });
+                    }
+                });
+                column.Item().PageBreak();
+                column.Item().Section("Intro").Text("Introduction");
+                column.Item().PageBreak();
+                column.Item().Section("Body").Text("The body");
+            });
+        })).GeneratePdf();
+
+        Assert.Contains("Intro2", Pdf.PageTexts(pdf)[0].Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("Body3", Pdf.PageTexts(pdf)[0].Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+}

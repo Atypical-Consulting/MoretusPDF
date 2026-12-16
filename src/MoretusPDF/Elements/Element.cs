@@ -67,6 +67,25 @@ internal sealed class RenderContext(DocumentResources resources)
         TotalPagesRead = true;
         return TotalPages;
     }
+
+    /// <summary>Sections drawn in this pass.</summary>
+    public SectionRegistry Sections { get; } = new();
+
+    /// <summary>Sections drawn in the previous pass (empty in the first), which section page numbers read.</summary>
+    public SectionRegistry PreviousSections { get; init; } = new();
+
+    /// <summary>True once some content read a section page range in this pass.</summary>
+    public bool SectionsRead => SectionNamesRead.Count > 0;
+
+    /// <summary>Names of the sections whose page range was read in this pass.</summary>
+    public HashSet<string> SectionNamesRead { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>First and last page of a section as of the previous pass; null when it was not drawn then.</summary>
+    public (int First, int Last)? ReadSection(string name)
+    {
+        SectionNamesRead.Add(name);
+        return PreviousSections.TryGet(name, out (int First, int Last, float Left, float Top) entry) ? (entry.First, entry.Last) : null;
+    }
 }
 
 /// <summary>
@@ -340,6 +359,40 @@ internal sealed class HyperlinkElement : ContainerElement
         }
 
         context.Canvas.AddLink(box.X, box.Y, box.Width, box.Height, Url);
+        Child.Draw(context, available);
+    }
+}
+
+/// <summary>Marks its content as a named location, possibly spanning pages, that section links and page numbers refer to.</summary>
+internal sealed class SectionElement : ContainerElement
+{
+    public string Name { get; set; } = string.Empty;
+
+    public override void Draw(RenderContext context, Size available)
+    {
+        if (Child.ContentBox(context, available) is Box box)
+        {
+            (float x, float y) = context.Canvas.ToPage(box.X, box.Y);
+            context.Sections.Record(Name, context.PageNumber, x, y);
+        }
+
+        Child.Draw(context, available);
+    }
+}
+
+/// <summary>Makes the area of its content, on every page it is drawn on, a link to a section.</summary>
+internal sealed class SectionLinkElement : ContainerElement
+{
+    public string Name { get; set; } = string.Empty;
+
+    public override void Draw(RenderContext context, Size available)
+    {
+        if (Child.ContentBox(context, available) is not Box box)
+        {
+            return;
+        }
+
+        context.Canvas.AddSectionLink(box.X, box.Y, box.Width, box.Height, Name);
         Child.Draw(context, available);
     }
 }

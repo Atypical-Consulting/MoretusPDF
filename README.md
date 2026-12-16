@@ -169,7 +169,7 @@ Images:
 
 Layout and links:
 - A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).
-- Not available: `MultiColumn`, `Grid`, `Decoration`, `Inlined`, dynamic components, `IComponent`, `Section`/`SectionLink`, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
+- Not available: `MultiColumn`, `Grid`, `Decoration`, `Inlined`, dynamic components, `IComponent`, `ClampLines`, `Shrink*`, `StopPaging`, `Svg`, `Canvas`, `Placeholder`.
 
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.

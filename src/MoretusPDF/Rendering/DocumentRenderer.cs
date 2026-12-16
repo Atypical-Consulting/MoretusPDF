@@ -80,6 +80,7 @@ internal static class DocumentRenderer
         }
 
         int total = 0;
+        SectionRegistry previous = new();
         for (int attempt = 0; ; attempt++)
         {
             if (attempt > 0)
@@ -91,22 +92,25 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, resources, out bool totalRead);
+            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
 
-            // Nothing printed the page count: this pass does not depend on it, so it is final.
-            if (pages.Count == total || !totalRead || attempt == 3)
+            // Nothing printed the page count or a section number: this pass does not depend on them, so it is final.
+            bool again = (context.TotalPagesRead && pages.Count != total) || (context.SectionsRead && !context.Sections.SameAs(previous));
+            if (!again || attempt == 3)
             {
-                return Write(pages, resources, document.GetMetadata());
+                CheckSections(pages, context);
+                return Write(pages, context.Sections, resources, document.GetMetadata());
             }
 
             total = pages.Count;
+            previous = context.Sections;
         }
     }
 
-    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, DocumentResources resources, out bool totalRead)
+    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
     {
         List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages = [];
-        RenderContext context = new(resources) { TotalPages = total };
+        context = new(resources) { TotalPages = total, PreviousSections = previous };
         int emptyPages = 0;
         foreach (PageSet set in sets)
         {
@@ -158,7 +162,6 @@ internal static class DocumentRenderer
             }
         }
 
-        totalRead = context.TotalPagesRead;
         return pages;
     }
 
@@ -178,7 +181,18 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, DocumentResources resources, DocumentMetadata metadata)
+    /// <summary>A link to, or a page number of, a section that was never drawn fails the document, in the final pass only.</summary>
+    private static void CheckSections(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, RenderContext context)
+    {
+        IEnumerable<string> referenced = pages.SelectMany(page => page.Links).Select(link => link.Section).OfType<string>().Concat(context.SectionNamesRead);
+        string? missing = referenced.Order(StringComparer.Ordinal).FirstOrDefault(name => !context.Sections.TryGet(name, out _));
+        if (missing is not null)
+        {
+            throw new DocumentLayoutException($"Section '{missing}' is referenced but never drawn.");
+        }
+    }
+
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata)
     {
         PdfWriter writer = new();
         int catalog = writer.Reserve();
@@ -191,7 +205,7 @@ internal static class DocumentRenderer
             StringBuilder annotations = new();
             foreach (LinkAnnotation link in links)
             {
-                int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action /S /URI /URI {AsciiString(link.Url)} >> >>");
+                int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action {Action(link)} >> >>");
                 annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
             }
 
@@ -205,8 +219,30 @@ internal static class DocumentRenderer
 
         writer.Set(resourcesId, resources.Write(writer));
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)));
+    }
+
+    private static string Action(LinkAnnotation link) => link.Section is string section
+        ? $"/S /GoTo /D {TextString(section)}"
+        : $"/S /URI /URI {AsciiString(link.Url!)}";
+
+    /// <summary>The catalog's name tree of section destinations, sorted by the encoded names; empty without sections.</summary>
+    private static string Destinations(SectionRegistry sections, List<int> pageIds)
+    {
+        if (!sections.Names.Any())
+        {
+            return string.Empty;
+        }
+
+        StringBuilder names = new();
+        foreach (string name in sections.Names.OrderBy(SectionRegistry.Encode, Comparer<byte[]>.Create((a, b) => a.AsSpan().SequenceCompareTo(b))))
+        {
+            sections.TryGet(name, out (int First, int Last, float Left, float Top) entry);
+            names.Append(CultureInfo.InvariantCulture, $" {TextString(name)} [{pageIds[entry.First - 1]} 0 R /XYZ {Num(entry.Left)} {Num(entry.Top)} null]");
+        }
+
+        return $" /Names << /Dests << /Names [{names.ToString().TrimStart()}] >> >>";
     }
 
     private static string Info(DocumentMetadata metadata)
