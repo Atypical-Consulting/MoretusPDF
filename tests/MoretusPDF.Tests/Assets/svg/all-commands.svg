@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every path command, absolute and relative, with arcs in each large-arc/sweep combination. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <path fill="#1f77b4" d="M10 10 L60 10 H90 V40 L60,60 Z
+    m 100 0 l 30 0 h 20 v 30 l -25 15 z
+    M10 110 C 10 80, 60 80, 60 110 S 110 140, 110 110 Q 140 80 170 110 T 190 150 L 10 150 Z
+    M 20 170 A 20 15 0 0 1 60 170 A 20 15 30 1 0 100 185 a 15 15 0 1 1 30 0 a 10 20 -45 0 0 25 5 l 0 10 z"/>
+  <path fill="#d62728" d="M120 40 c 10 -20 40 -20 50 0 s 30 20 20 40 q -10 10 -30 0 t -40 -10 Z"/>
+</svg>

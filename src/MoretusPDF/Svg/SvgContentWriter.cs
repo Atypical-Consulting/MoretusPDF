@@ -42,11 +42,30 @@ internal sealed class SvgContentWriter
         content.Append("cm\n");
     }
 
-    public void MoveTo(double x, double y) => Point(x, y, "m\n");
-
-    public void LineTo(double x, double y) => Point(x, y, "l\n");
-
-    public void ClosePath() => content.Append("h\n");
+    /// <summary>Appends the path's segments (m, l, c, h).</summary>
+    public void Path(IReadOnlyList<SvgSegment> segments)
+    {
+        foreach (SvgSegment segment in segments)
+        {
+            switch (segment.Kind)
+            {
+                case SvgSegmentKind.MoveTo:
+                    Point(segment.X, segment.Y, "m\n");
+                    break;
+                case SvgSegmentKind.LineTo:
+                    Point(segment.X, segment.Y, "l\n");
+                    break;
+                case SvgSegmentKind.CubicTo:
+                    Point(segment.X1, segment.Y1, string.Empty);
+                    Point(segment.X2, segment.Y2, string.Empty);
+                    Point(segment.X, segment.Y, "c\n");
+                    break;
+                default:
+                    content.Append("h\n");
+                    break;
+            }
+        }
+    }
 
     /// <summary>Fills the current path with a colour and an opacity (0 to 1).</summary>
     public void Fill(SvgColor color, double opacity, bool evenOdd)

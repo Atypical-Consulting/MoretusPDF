@@ -231,33 +231,92 @@ internal sealed class SvgRenderer(double viewportWidth, double viewportHeight)
             case "g":
                 RenderChildren(node, style);
                 break;
-            case "rect":
-                Rectangle(node, style);
+            case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
+                if (Geometry(node) is { Count: > 0 } path)
+                {
+                    Shape(path, style);
+                }
+
                 break;
             default:
                 break;
         }
     }
 
-    private void Rectangle(SvgNode node, SvgStyle style)
+    /// <summary>The outline of a basic shape or path in user space; null or empty when it draws nothing.</summary>
+    private List<SvgSegment>? Geometry(SvgNode node)
     {
-        double x = Length(node, "x", viewportWidth);
-        double y = Length(node, "y", viewportHeight);
-        double width = Length(node, "width", viewportWidth);
-        double height = Length(node, "height", viewportHeight);
-        if (width <= 0 || height <= 0 || style.Fill.Kind != SvgPaintKind.Color)
+        double diagonal = Math.Sqrt(((viewportWidth * viewportWidth) + (viewportHeight * viewportHeight)) / 2);
+        switch (node.Name)
+        {
+            case "path":
+                return node.Attribute("d") is string data ? SvgPathData.Parse(data) : null;
+            case "rect":
+            {
+                double width = Length(node, "width", viewportWidth);
+                double height = Length(node, "height", viewportHeight);
+                if (width <= 0 || height <= 0)
+                {
+                    return null;
+                }
+
+                // A missing or negative radius takes the other one; both are capped at half the side.
+                double? rx = OptionalLength(node, "rx", viewportWidth);
+                double? ry = OptionalLength(node, "ry", viewportHeight);
+                double radiusX = Math.Min(rx ?? ry ?? 0, width / 2);
+                double radiusY = Math.Min(ry ?? rx ?? 0, height / 2);
+                return SvgPathData.Rectangle(Length(node, "x", viewportWidth), Length(node, "y", viewportHeight), width, height, radiusX, radiusY);
+            }
+
+            case "circle":
+            {
+                double radius = Length(node, "r", diagonal);
+                return radius > 0 ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radius, radius) : null;
+            }
+
+            case "ellipse":
+            {
+                double? rx = OptionalLength(node, "rx", viewportWidth);
+                double? ry = OptionalLength(node, "ry", viewportHeight);
+                double radiusX = rx ?? ry ?? 0;
+                double radiusY = ry ?? rx ?? 0;
+                return radiusX > 0 && radiusY > 0
+                    ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radiusX, radiusY)
+                    : null;
+            }
+
+            case "line":
+                return
+                [
+                    SvgSegment.Move(Length(node, "x1", viewportWidth), Length(node, "y1", viewportHeight)),
+                    SvgSegment.Line(Length(node, "x2", viewportWidth), Length(node, "y2", viewportHeight)),
+                ];
+            default:
+                return node.Attribute("points") is string points ? SvgPathData.Polyline(points, close: node.Name == "polygon") : null;
+        }
+    }
+
+    private void Shape(List<SvgSegment> path, SvgStyle style)
+    {
+        if (style.Fill.Kind != SvgPaintKind.Color)
         {
             return;
         }
 
-        Writer.MoveTo(x, y);
-        Writer.LineTo(x + width, y);
-        Writer.LineTo(x + width, y + height);
-        Writer.LineTo(x, y + height);
-        Writer.ClosePath();
+        Writer.Path(path);
         Writer.Fill(style.Fill.Color, style.Fill.Color.Alpha, evenOdd: false);
     }
 
-    private static double Length(SvgNode node, string name, double percentBase) =>
-        node.Attribute(name) is string value ? SvgPaint.ParseLength(value, percentBase) : 0;
+    private static double Length(SvgNode node, string name, double percentBase) => OptionalLength(node, name, percentBase) ?? 0;
+
+    private static double? OptionalLength(SvgNode node, string name, double percentBase)
+    {
+        if (node.Attribute(name) is not string value)
+        {
+            return null;
+        }
+
+        double length = SvgPaint.ParseLength(value, percentBase);
+        return name is "x" or "y" or "cx" or "cy" or "x1" or "y1" or "x2" or "y2" || length >= 0 ? length : null;
+    }
 }
