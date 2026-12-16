@@ -270,13 +270,15 @@ internal sealed class ImageData
 
     private static string Describe(ReadOnlySpan<byte> data)
     {
+        // SVG text may start with a byte order mark, blank lines, a comment or a DOCTYPE.
+        ReadOnlySpan<byte> text = (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? data[3..] : data).TrimStart(" \t\r\n"u8);
         string format =
             data.StartsWith("GIF8"u8) ? "GIF" :
             data.StartsWith("RIFF"u8) && data.Length >= 12 && data[8..12].SequenceEqual("WEBP"u8) ? "WebP" :
             data.StartsWith("BM"u8) ? "BMP" :
             data.StartsWith("II*\0"u8) || data.StartsWith("MM\0*"u8) ? "TIFF" :
             data.Length >= 12 && data[4..8].SequenceEqual("ftyp"u8) ? "AVIF/HEIF" :
-            data.StartsWith("<svg"u8) || data.StartsWith("<?xml"u8) ? "SVG" :
+            text.StartsWith("<svg"u8) || text.StartsWith("<?xml"u8) || (text.StartsWith("<!"u8) && text.IndexOf("<svg"u8) >= 0) ? "SVG" :
             data.StartsWith("%PDF"u8) ? "PDF" :
             string.Empty;
         return format.Length == 0 ? string.Empty : $" ({format})";

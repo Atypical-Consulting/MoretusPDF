@@ -283,7 +283,11 @@ internal sealed class Canvas
     public void DrawSvg(Svg.SvgDrawing drawing, float x, float y, float width, float height)
     {
         string name = resources.Svg(drawing);
-        content.Append(CultureInfo.InvariantCulture, $"q {Num(width / drawing.Width)} 0 0 {Num(-height / drawing.Height)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
+
+        // The scale keeps 9 decimals: a large drawing in a small box has a factor far below 1.
+        string scaleX = Svg.SvgContentWriter.Precise((double)width / drawing.Width);
+        string scaleY = Svg.SvgContentWriter.Precise(-(double)height / drawing.Height);
+        content.Append(CultureInfo.InvariantCulture, $"q {scaleX} 0 0 {scaleY} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
     }
 
     public byte[] ToBytes()

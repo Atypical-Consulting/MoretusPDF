@@ -67,10 +67,57 @@ public sealed class SvgBasicsTests
     public void The_default_fit_is_the_width()
     {
         byte[] pdf = Placed.Page(content => content.Width(150).Svg(Wide));
+        Assets.Save("svg-default-fit.pdf", pdf);
 
         PlacedRect rect = Assert.Single(Placed.Rects(pdf));
         Assert.Equal(150, rect.Width, 0.01);
         Assert.Equal(75, rect.Height, 0.01);
+    }
+
+    [Fact]
+    public void A_drawing_too_tall_for_the_rest_of_the_page_moves_to_the_next_page()
+    {
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Height(300);
+            column.Item().Svg(Wide);
+        }));
+        Assets.Save("svg-wrap.pdf", pdf);
+
+        PlacedRect rect = Assert.Single(Placed.Rects(pdf));
+        Assert.Equal(2, rect.Page);
+        Assert.Equal(20, rect.Top, 0.01);
+        Assert.Equal(260, rect.Width, 0.01);
+        Assert.Equal(130, rect.Height, 0.01);
+    }
+
+    [Fact]
+    public void Two_different_drawings_in_one_document_each_draw_their_own_content()
+    {
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Width(100).Svg(RedRectangle);
+            column.Item().Width(100).Svg(Wide);
+        }));
+        Assets.Save("svg-two-drawings.pdf", pdf);
+
+        List<PlacedRect> rects = [.. Placed.Rects(pdf).OrderBy(r => r.Top)];
+        Assert.Equal(["#FF0000", "#0000FF"], rects.Select(r => r.Color));
+        Assert.Equal(20, rects[0].Top, 0.01);
+        Assert.Equal(70, rects[1].Top, 0.01);
+        Assert.Equal(2, RawPdf.Streams(pdf).Count(s => s.Dictionary.Contains("/Subtype /Form", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_large_view_box_in_a_small_box_keeps_its_exact_size()
+    {
+        const string Sheet = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210000 297000" width="210mm" height="297mm"><rect width="210000" height="297000" fill="red"/></svg>""";
+        byte[] pdf = Placed.Page(content => content.Width(10).Svg(Sheet));
+        Assets.Save("svg-small-scale.pdf", pdf);
+
+        PlacedRect rect = Assert.Single(Placed.Rects(pdf));
+        Assert.Equal(10, rect.Width, 0.001);
+        Assert.Equal(10 * 297.0 / 210, rect.Height, 0.001);
     }
 
     [Fact]
@@ -134,7 +181,9 @@ public sealed class SvgBasicsTests
             .WithMetadata(new DocumentMetadata { CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
             .GeneratePdf();
 
-        Assert.Equal(Make(), Make());
+        byte[] first = Make();
+        Assets.Save("svg-deterministic.pdf", first);
+        Assert.Equal(first, Make());
     }
 
     [Theory]

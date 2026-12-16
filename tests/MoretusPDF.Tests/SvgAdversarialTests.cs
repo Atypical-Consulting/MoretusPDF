@@ -34,6 +34,18 @@ public sealed class SvgAdversarialTests
         return svg.Append("</defs><use href=\"#l5\"/></svg>").ToString();
     }
 
+    /// <summary>A chain of distinct uses, each referencing the next: deep recursion without a cycle.</summary>
+    private static string UseChain(int length)
+    {
+        StringBuilder svg = new(Open + "<defs>");
+        for (int i = 1; i < length; i++)
+        {
+            svg.Append(CultureInfo.InvariantCulture, $"<use id=\"u{i}\" href=\"#u{i + 1}\"/>");
+        }
+
+        return svg.Append(CultureInfo.InvariantCulture, $"<rect id=\"u{length}\" width=\"1\" height=\"1\"/></defs><use href=\"#u1\"/></svg>").ToString();
+    }
+
     public static TheoryData<string, string> Hostile => new()
     {
         {
@@ -59,6 +71,9 @@ public sealed class SvgAdversarialTests
         { Open + """<path d="M 0 0 L 10 0" transform="scale(1000000)"/></svg>""", "out of range" },
         { Open + """<rect width="1e9" height="1"/></svg>""", "out of range" },
         { Open + """<rect width="10" height="10" stroke="red" stroke-width="1e8"/></svg>""", "out of range" },
+        { UseChain(50_000), "nest deeper" },
+        { Open + """<use href="http://example.com/a.svg#a"/></svg>""", "http://example.com" },
+        { Open + """<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/></svg>""", "cycle" },
         { Open + """<g><rect width="10" height="10"></g></svg>""", "XML" },
         { Open + """<rect width="10""", "XML" },
     };
@@ -87,14 +102,42 @@ public sealed class SvgAdversarialTests
     [InlineData("""<filter id="f"/><rect width="10" height="10" filter="url(#f)"/>""", "filter")]
     [InlineData("""<mask id="m"/><rect width="10" height="10" mask="url(#m)"/>""", "mask")]
     [InlineData("""<marker id="m"/><path d="M0 0L10 10" marker-end="url(#m)"/>""", "marker-end")]
-    [InlineData("""<style>rect { fill: red }</style><rect width="10" height="10"/>""", "<style>")]
-    [InlineData("""<rect class="x" width="10" height="10"/>""", "class")]
+    [InlineData("""<style>rect { fill: red }</style><rect class="x" width="10" height="10"/>""", "<style>")]
     [InlineData("""<rect width="10" height="10"><animate attributeName="x" to="5"/></rect>""", "<animate>")]
     [InlineData("""<script>alert(1)</script>""", "<script>")]
+    [InlineData("""<clipPath id="c"><rect width="5" height="5"/><path d="M0 0H9V9H0Z" clip-rule="evenodd"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/>""", "clip-rule")]
     public void Unsupported_features_throw_not_supported_naming_them(string elements, string feature)
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() => SvgImage.FromText(Open + elements + "</svg>"));
         Assert.Contains(feature, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Icon_set_markup_with_a_doctype_and_classes_draws()
+    {
+        const string Icon = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-square" viewBox="0 0 16 16"><path class="part" d="M0 0h16v16H0z"/></svg>
+            """;
+        byte[] pdf = Placed.Page(content => content.Width(32).Svg(Icon));
+        Assets.Save("svg-icon-doctype.pdf", pdf);
+
+        PlacedRect rect = Assert.Single(Placed.Rects(pdf));
+        Assert.Equal(32, rect.Width, 0.01);
+        Assert.Equal("#000000", rect.Color);
+    }
+
+    [Fact]
+    public void Overlapping_clip_children_clip_to_their_union_even_with_an_even_odd_rule()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(100).Svg(Open +
+            """<clipPath id="c"><circle cx="40" cy="50" r="30" clip-rule="evenodd"/><circle cx="60" cy="50" r="30" clip-rule="evenodd"/></clipPath><rect width="100" height="100" clip-path="url(#c)"/></svg>"""));
+        Assets.Save("svg-clip-union.pdf", pdf);
+
+        string form = Encoding.ASCII.GetString(Assert.Single(RawPdf.Streams(pdf), s => s.Dictionary.Contains("/Subtype /Form", StringComparison.Ordinal)).Data);
+        Assert.Contains("W n", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("W* n", form, StringComparison.Ordinal);
     }
 
     [Fact]

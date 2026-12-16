@@ -86,6 +86,18 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             throw new InvalidDataException($"SVG expands to more than {MaxVisits} elements.");
         }
 
+        // A chain of uses nests deeper than the XML does: bound it before the stack runs out.
+        if (++depth > MaxNesting)
+        {
+            throw new InvalidDataException($"SVG elements and <use> references nest deeper than {MaxNesting} levels.");
+        }
+
+        RenderElement(node, inherited);
+        depth--;
+    }
+
+    private void RenderElement(SvgNode node, SvgStyle inherited)
+    {
         // Foreign (editor) elements, descriptions and definitions are not drawn where they stand.
         if (!node.IsSvg || node.Name is "title" or "desc" or "metadata" or "defs" or "clipPath" or "symbol"
             or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" or "view" or "cursor")
@@ -237,7 +249,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         }
 
         List<SvgSegment> region = [];
-        bool evenOdd = true;
+        int outlines = 0;
+        bool evenOdd = false;
+        bool evenOddPath = false;
         foreach (SvgNode child in clipPath.Children)
         {
             if (!child.IsSvg || child.Name is "title" or "desc" or "metadata")
@@ -260,12 +274,22 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             {
                 Affine matrix = child.Attribute("transform") is string own ? SvgParser.ParseTransform(own).Then(outer) : outer;
                 region.AddRange(path.Select(segment => Transformed(segment, matrix)));
-                evenOdd &= style.ClipEvenOdd;
+                outlines++;
+                evenOdd = style.ClipEvenOdd;
+                evenOddPath |= style.ClipEvenOdd && child.Name is "path" or "polyline" or "polygon";
             }
         }
 
+        // One PDF clip takes one fill rule over the joined outlines. With several children the
+        // union needs the nonzero rule (basic shapes all wind the same way, so their overlaps
+        // stay inside); an even-odd path among several children cannot be expressed that way.
+        if (outlines > 1 && evenOddPath)
+        {
+            throw new NotSupportedException("SVG clip-rule=\"evenodd\" on a path in a <clipPath> with several children is not supported.");
+        }
+
         // An empty clipPath clips everything away.
-        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), evenOdd && region.Count > 0);
+        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), outlines == 1 && evenOdd);
     }
 
     private static SvgSegment Transformed(SvgSegment segment, Affine matrix)
@@ -531,4 +555,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         double length = SvgPaint.ParseLength(value, percentBase);
         return name is "x" or "y" or "cx" or "cy" or "x1" or "y1" or "x2" or "y2" || length >= 0 ? length : null;
     }
+
+    /// <summary>Elements and use references nested inside one another, at most.</summary>
+    public const int MaxNesting = 512;
+
+    private int depth;
 }

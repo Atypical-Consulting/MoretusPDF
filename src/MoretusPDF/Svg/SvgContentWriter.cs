@@ -45,8 +45,22 @@ internal sealed class SvgContentWriter
         }
 
         Transform = matrix.Then(Transform);
-        Numbers(matrix.A, matrix.B, matrix.C, matrix.D, matrix.E, matrix.F);
+
+        // Matrix entries keep more digits than coordinates: a scale like 0.0028 (a large viewBox)
+        // or 1/2048 (font units) rounded to 4 decimals would change the size by percents.
+        foreach (double value in (double[])[matrix.A, matrix.B, matrix.C, matrix.D, matrix.E, matrix.F])
+        {
+            content.Append(Precise(value)).Append(' ');
+        }
+
         content.Append("cm\n");
+    }
+
+    /// <summary>A number with up to 9 decimals, never written as -0.</summary>
+    public static string Precise(double value)
+    {
+        string text = value.ToString("0.#########", System.Globalization.CultureInfo.InvariantCulture);
+        return text == "-0" ? "0" : text;
     }
 
     /// <summary>

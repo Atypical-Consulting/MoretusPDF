@@ -19,7 +19,7 @@ Layout:
 - `IComponent` with `Component(component)` and `Component<T>()`, to compose reusable pieces of layout.
 
 Graphics:
-- `Svg(string)` (SVG markup or the path of an SVG file), `Svg(SvgImage)` with `FitWidth`, `FitHeight` and `FitArea`, and `SvgImage.FromFile`/`SvgImage.FromText` for drawings parsed once and shared. SVG is drawn as PDF vectors in a Form XObject written once per document: paths (every command, arcs included), basic shapes, strokes with dashes, caps and joins, fill rules, transforms, opacity, `currentColor`, inline `style`, `defs`, `use`, `symbol` and `clipPath`. Unsupported features (`<text>`, gradients, filters, masks, `<style>` sheets and more) throw `NotSupportedException` naming the feature, and hostile input throws `InvalidDataException`. No new dependency: the parser uses the built-in XML reader with DTDs prohibited.
+- `Svg(string)` (SVG markup or the path of an SVG file), `Svg(SvgImage)` with `FitWidth`, `FitHeight` and `FitArea`, and `SvgImage.FromFile`/`SvgImage.FromText` for drawings parsed once and shared. SVG is drawn as PDF vectors in a Form XObject written once per document: paths (every command, arcs included), basic shapes, strokes with dashes, caps and joins, fill rules, transforms, opacity, `currentColor`, inline `style`, `defs`, `use`, `symbol` and `clipPath`. Unsupported features (`<text>`, gradients, filters, masks, `<style>` sheets and more) throw `NotSupportedException` naming the feature, and hostile input throws `InvalidDataException`. No new dependency: the parser uses the built-in XML reader, which skips any DOCTYPE and never resolves entities or external files.
 - `Image(...)` given an SVG file now says to use `Svg(...)` in its `NotSupportedException` message.
 
 QuestPDF compatibility:

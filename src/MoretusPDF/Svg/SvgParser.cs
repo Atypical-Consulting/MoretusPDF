@@ -4,7 +4,7 @@ using MoretusPDF.Rendering;
 namespace MoretusPDF.Svg;
 
 /// <summary>
-/// Reads an SVG document into an <see cref="SvgDrawing"/>. The XML reader is hardened (no DTD, no
+/// Reads an SVG document into an <see cref="SvgDrawing"/>. The XML reader is hardened (DTD skipped, no
 /// resolver, bounded size and depth), so hostile input fails with <see cref="InvalidDataException"/>.
 /// </summary>
 internal static class SvgParser
@@ -192,9 +192,11 @@ internal static class SvgParser
 
     private static SvgNode Load(string svg, Dictionary<string, SvgNode> ids)
     {
+        // A DOCTYPE (editors write the SVG 1.1 one) is skipped, never processed: its entities stay
+        // undeclared, so a reference to one is an XML error, and nothing is ever fetched.
         XmlReaderSettings settings = new()
         {
-            DtdProcessing = DtdProcessing.Prohibit,
+            DtdProcessing = DtdProcessing.Ignore,
             XmlResolver = null,
             MaxCharactersInDocument = MaxCharacters,
             IgnoreComments = true,
@@ -273,17 +275,13 @@ internal static class SvgParser
             reader.MoveToElement();
         }
 
-        // Style sheets, scripts and animation change what is drawn wherever they appear.
+        // Style sheets, scripts and animation change what is drawn wherever they appear. A class
+        // attribute does nothing without a style sheet (icon sets put one on every root), so it is ignored.
         if (isSvg && node.Name is "style" or "script" or "animate" or "animateMotion" or "animateTransform" or "animateColor" or "set")
         {
             throw new NotSupportedException(node.Name == "style"
                 ? "SVG <style> sheets are not supported; use presentation attributes or style=\"...\"."
                 : $"SVG <{node.Name}> is not supported.");
-        }
-
-        if (isSvg && node.Attribute("class") is string classes)
-        {
-            throw new NotSupportedException($"SVG class attributes are not supported (class=\"{classes}\"): CSS selectors are not applied; use presentation attributes or style=\"...\".");
         }
 
         return node;
