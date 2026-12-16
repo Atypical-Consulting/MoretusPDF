@@ -200,6 +200,16 @@ public sealed class ImagesJpegTests
             {
                 Assert.Contains($"({format})", error.Message, StringComparison.Ordinal);
             }
+
+            // Only SVG has a vector alternative to point to.
+            if (format == "SVG")
+            {
+                Assert.Contains("Svg(...)", error.Message, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.DoesNotContain("Svg(", error.Message, StringComparison.Ordinal);
+            }
         }
     }
 
