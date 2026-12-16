@@ -104,7 +104,9 @@ internal sealed class MultiColumnElement : Element
     {
         object? state = Content.SaveState();
         Canvas canvas = context.Canvas;
+        SectionRegistry sections = context.Sections;
         context.Canvas = new Canvas(context.Resources, height);
+        context.Sections = new SectionRegistry();
         try
         {
             return Fill(context, width, height, offset: false);
@@ -112,6 +114,7 @@ internal sealed class MultiColumnElement : Element
         finally
         {
             context.Canvas = canvas;
+            context.Sections = sections;
             Content.RestoreState(state);
         }
     }

@@ -141,6 +141,15 @@ internal sealed class DocumentResources
         string extGState = states.Length == 0 ? string.Empty : $" /ExtGState <<{states} >>";
         return $"<< /ProcSet [/PDF /Text /ImageB /ImageC] /Font <<{fontEntries} >> /XObject <<{xobjects} >>{extGState} >>";
     }
+
+    /// <summary>True when any drawn image is DeviceCMYK, which no sRGB output intent allows.</summary>
+    public bool HasCmykImages => images.Values.Any(entry => entry.Image.ColorSpace == "/DeviceCMYK");
+
+    /// <summary>True when a page of another PDF was drawn.</summary>
+    public bool HasImportedPages => forms.Count > 0;
+
+    /// <summary>True when any font drew the .notdef glyph (a character no registered font has).</summary>
+    public bool UsesNotdef => fonts.Values.Any(usage => usage.UsesNotdef);
 }
 
 /// <summary>
@@ -164,6 +173,7 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
     public void Encode(ShapedGlyph glyph, StringBuilder output)
     {
         ushort code = glyph.Id;
+        UsesNotdef |= glyph.Id == 0;
         if (glyph.Id != 0 && !glyphs.TryAdd(glyph.Id, glyph.CodePoint) && glyphs[glyph.Id] != glyph.CodePoint)
         {
             code = Alias(glyph);
@@ -292,4 +302,7 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(font.PostScriptName + ":" + string.Join(',', glyphs.Keys)));
         return new string([.. hash.Take(6).Select(b => (char)('A' + (b % 26)))]);
     }
+
+    /// <summary>True once glyph 0 (.notdef) was shown: PDF/A forbids referencing it.</summary>
+    public bool UsesNotdef { get; private set; }
 }

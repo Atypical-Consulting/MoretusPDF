@@ -13,7 +13,7 @@ internal sealed record PortedOrderLine(string Name, decimal Price, int Quantity)
 internal sealed record PortedOrder(int Number, DateTime IssueDate, string Customer, IReadOnlyList<PortedOrderLine> Lines);
 
 /// <summary>A typical QuestPDF invoice document class.</summary>
-internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo) : IDocument
+internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo, PDFA_Conformance archive = PDFA_Conformance.None) : IDocument
 {
     public DocumentMetadata GetMetadata() => new()
     {
@@ -22,7 +22,7 @@ internal sealed class PortedInvoiceDocument(PortedOrder model, byte[] logo) : ID
         CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
     };
 
-    public DocumentSettings GetSettings() => DocumentSettings.Default;
+    public DocumentSettings GetSettings() => new DocumentSettings { PDFA_Conformance = archive };
 
     public void Compose(IDocumentContainer container)
     {
@@ -152,6 +152,15 @@ public sealed class HelpersPortingTests
         new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Unspecified),
         "Jean Dupont",
         [.. Enumerable.Range(1, Lines).Select(i => new PortedOrderLine($"Product {i:000}", i + 0.5m, (i % 3) + 1))]);
+
+    [Fact]
+    public void Ported_invoice_class_can_be_generated_as_PDFA_2B()
+    {
+        byte[] pdf = new PortedInvoiceDocument(Order(), Assets.Read("Images/logo-rgba.png"), PDFA_Conformance.PDFA_2B).GeneratePdf();
+        Assets.Save("helpers-ported-invoice-pdfa.pdf", pdf);
+
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
 
     [Fact]
     public void Ported_invoice_class_renders_with_repeated_header_and_page_numbers()
@@ -362,4 +371,39 @@ internal sealed class PortedSectionTitle : IComponent
 {
     public void Compose(IContainer container) =>
         container.PaddingBottom(5).BorderBottom(1).Text("Catalogue").Bold().FontSize(14);
+}
+
+/// <summary>A table of contents written the way the QuestPDF documentation shows it.</summary>
+public sealed class PortedTableOfContentsTests
+{
+    [Fact]
+    public void A_questpdf_shaped_table_of_contents_compiles_and_prints_page_numbers()
+    {
+        byte[] pdf = Document.Create(document => document.Page(page =>
+        {
+            page.Size(PageSizes.A5);
+            page.Margin(30);
+            page.Content().Column(column =>
+            {
+                column.Item().Column(toc =>
+                {
+                    foreach (string section in new[] { "Intro", "Body" })
+                    {
+                        toc.Item().SectionLink(section).Row(row =>
+                        {
+                            row.RelativeItem().Text(section);
+                            row.AutoItem().Text(text => text.BeginPageNumberOfSection(section));
+                        });
+                    }
+                });
+                column.Item().PageBreak();
+                column.Item().Section("Intro").Text("Introduction");
+                column.Item().PageBreak();
+                column.Item().Section("Body").Text("The body");
+            });
+        })).GeneratePdf();
+
+        Assert.Contains("Intro2", Pdf.PageTexts(pdf)[0].Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("Body3", Pdf.PageTexts(pdf)[0].Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
 }

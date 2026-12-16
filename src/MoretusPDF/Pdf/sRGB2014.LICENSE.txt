@@ -1,0 +1,5 @@
+sRGB2014.icc
+Source: https://registry.color.org/rgb-registry/profiles/sRGB2014.icc (International Color Consortium, srgbprofiles page).
+Licence: the ICC's general licensing terms for ICC profiles (https://registry.color.org/profile-library/#license)
+allow copying, distribution and embedding of the profile, including in documents, without restriction.
+The profile is embedded unchanged as the output intent of PDF/A documents.

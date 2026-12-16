@@ -34,6 +34,9 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
     /// <summary>Target of a hyperlink span.</summary>
     public string? Url { get; init; }
 
+    /// <summary>Target of a section link span.</summary>
+    public string? Section { get; init; }
+
     /// <summary>Size of the glyphs: smaller for superscripts and subscripts.</summary>
     public float Size => Position == TextPosition.Normal ? NominalSize : NominalSize * ScriptScale;
 
@@ -60,7 +63,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
 
     private float Scale => NominalSize / Primary.Font.UnitsPerEm;
 
-    public static ResolvedStyle From(TextStyle style, string? url)
+    public static ResolvedStyle From(TextStyle style, string? url, string? section = null)
     {
         FontSet fonts = FontManager.Resolve(style.Families, (int)(style.Weight ?? FontWeight.Normal), style.IsItalic ?? false);
         return new ResolvedStyle(fonts, style.Size ?? 12, PdfColor.Parse(style.Color ?? "#000000"), style.LineHeightFactor)
@@ -71,6 +74,7 @@ internal sealed record ResolvedStyle(FontSet Fonts, float NominalSize, PdfColor 
             LetterSpacingFactor = style.LetterSpacingFactor ?? 0,
             Position = style.Position ?? TextPosition.Normal,
             Url = url,
+            Section = section,
         };
     }
 
@@ -165,6 +169,9 @@ internal sealed class TextSpan
     /// <summary>Set for hyperlink spans.</summary>
     public string? Url { get; set; }
 
+    /// <summary>Set for section link spans.</summary>
+    public string? Section { get; set; }
+
     public ResolvedStyle? Resolved { get; set; }
 }
 /// <summary>
@@ -215,7 +222,7 @@ internal sealed class TextElement : Element
         foreach (TextSpan span in Spans)
         {
             hasDynamic |= span.Dynamic is not null;
-            span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph), span.Url);
+            span.Resolved = ResolvedStyle.From(span.Style.InheritFrom(paragraph), span.Url, span.Section);
         }
     }
 
@@ -471,19 +478,30 @@ internal sealed class TextElement : Element
         // Consecutive runs of one hyperlink become a single link area covering the line height.
         for (int i = 0; i < line.Runs.Count; i++)
         {
-            if (line.Runs[i].Style.Url is not string url)
+            string? url = line.Runs[i].Style.Url;
+            string? section = line.Runs[i].Style.Section;
+            if (url is null && section is null)
             {
                 continue;
             }
 
             int last = i;
-            while (last + 1 < line.Runs.Count && line.Runs[last + 1].Style.Url == url)
+            while (last + 1 < line.Runs.Count && line.Runs[last + 1].Style.Url == url && line.Runs[last + 1].Style.Section == section)
             {
                 last++;
             }
 
             float left = line.Runs[i].X;
-            canvas.AddLink(x + left, y, line.Runs[last].X + line.Runs[last].Width - left, line.Height, url);
+            float width = line.Runs[last].X + line.Runs[last].Width - left;
+            if (url is not null)
+            {
+                canvas.AddLink(x + left, y, width, line.Height, url);
+            }
+            else
+            {
+                canvas.AddSectionLink(x + left, y, width, line.Height, section!);
+            }
+
             i = last;
         }
     }

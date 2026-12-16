@@ -87,6 +87,26 @@ public static partial class ElementExtensions
         element.Modify<BackgroundElement>(b => b.Color = PdfColor.Parse(color));
 
     /// <summary>
+    /// Marks the content as the named section <paramref name="sectionName"/>. A section may span several pages
+    /// (a name drawn more than once covers all of them; the first occurrence is the link destination).
+    /// </summary>
+    public static IContainer Section(this IContainer element, string sectionName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectionName);
+        return element.Modify<SectionElement>(s => s.Name = sectionName);
+    }
+
+    /// <summary>
+    /// Makes the content a clickable link to the section <paramref name="sectionName"/>. The section must be
+    /// drawn somewhere in the document, or generation fails with a <see cref="Drawing.Exceptions.DocumentLayoutException"/>.
+    /// </summary>
+    public static IContainer SectionLink(this IContainer element, string sectionName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectionName);
+        return element.Modify<SectionLinkElement>(s => s.Name = sectionName);
+    }
+
+    /// <summary>
     /// Makes the content a clickable link to an external <paramref name="url"/>: a /Link annotation
     /// with a /URI action covers the space the content occupies, on every page it spans.
     /// </summary>

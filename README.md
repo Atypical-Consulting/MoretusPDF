@@ -175,14 +175,14 @@ SVG:
 
 Layout and links:
 - A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).
-- Not available: dynamic components, `Section`/`SectionLink`, `ClampLines`, `Shrink*`, `StopPaging`, `Canvas`, `Placeholder`.
+- Not available: dynamic components, `ClampLines`, `Shrink*`, `StopPaging`, `Canvas`, `Placeholder`.
 
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
 - Files that need a user password are skipped; MoretusPDF does not decrypt them.
 
 Output:
-- No PDF/A, encryption, attachments, images or SVG output; only PDF.
+- PDF/A-2b only (`DocumentSettings.PDFA_Conformance = PDFA_Conformance.PDFA_2B`, deterministic, validated with veraPDF); no other PDF/A level, PDF/UA, encryption, attachments, images or SVG output; only PDF.
 
 ## Dependencies and licences
 

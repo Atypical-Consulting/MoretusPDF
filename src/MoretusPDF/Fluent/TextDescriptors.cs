@@ -15,9 +15,9 @@ public class TextSpanDescriptor
 /// <summary>A page number span (<see cref="TextDescriptor.CurrentPageNumber"/>, <see cref="TextDescriptor.TotalPages"/>).</summary>
 public sealed class TextPageNumberDescriptor : TextSpanDescriptor
 {
-    private readonly Func<RenderContext, int> source;
+    private readonly Func<RenderContext, int?> source;
 
-    internal TextPageNumberDescriptor(TextSpan span, Func<RenderContext, int> source)
+    internal TextPageNumberDescriptor(TextSpan span, Func<RenderContext, int?> source)
         : base(span)
     {
         this.source = source;
@@ -136,6 +136,16 @@ public sealed class TextDescriptor
         return Add(new TextSpan { Text = text ?? string.Empty, Url = url });
     }
 
+    /// <summary>
+    /// Adds a span that is a clickable link to the section <paramref name="sectionName"/>. It has no style of
+    /// its own, like <see cref="Hyperlink"/>.
+    /// </summary>
+    public TextSpanDescriptor SectionLink(string? text, string sectionName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectionName);
+        return Add(new TextSpan { Text = text ?? string.Empty, Section = sectionName });
+    }
+
     /// <summary>Adds a span followed by a line break.</summary>
     public TextSpanDescriptor Line(string? text) => Span((text ?? string.Empty) + "\n");
 
@@ -148,6 +158,18 @@ public sealed class TextDescriptor
     /// <summary>The total number of pages (computed by a first layout pass).</summary>
     public TextPageNumberDescriptor TotalPages() => PageNumber(context => context.ReadTotalPages());
 
+    /// <summary>The page a section starts on (null while unknown, in the first layout pass).</summary>
+    public TextPageNumberDescriptor BeginPageNumberOfSection(string sectionName) => SectionNumber(sectionName, (_, range) => range.First);
+
+    /// <summary>The page a section ends on.</summary>
+    public TextPageNumberDescriptor EndPageNumberOfSection(string sectionName) => SectionNumber(sectionName, (_, range) => range.Last);
+
+    /// <summary>The page number inside the section (1 on its first page); null on a page outside it.</summary>
+    public TextPageNumberDescriptor PageNumberWithinSection(string sectionName) => SectionNumber(sectionName, (context, range) => context.PageNumber >= range.First && context.PageNumber <= range.Last ? context.PageNumber - range.First + 1 : null);
+
+    /// <summary>The number of pages of the section.</summary>
+    public TextPageNumberDescriptor TotalPagesWithinSection(string sectionName) => SectionNumber(sectionName, (_, range) => range.Last - range.First + 1);
+
     internal static float Distance(float value, Unit unit)
     {
         float points = value.ToPoints(unit);
@@ -156,11 +178,17 @@ public sealed class TextDescriptor
             : throw new ArgumentOutOfRangeException(nameof(value), value, "Expected a finite, non-negative distance.");
     }
 
-    private TextPageNumberDescriptor PageNumber(Func<RenderContext, int> source)
+    private TextPageNumberDescriptor PageNumber(Func<RenderContext, int?> source)
     {
         TextSpan span = new();
         paragraph.Spans.Add(span);
         return new TextPageNumberDescriptor(span, source);
+    }
+
+    private TextPageNumberDescriptor SectionNumber(string sectionName, Func<RenderContext, (int First, int Last), int?> number)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectionName);
+        return PageNumber(context => context.ReadSection(sectionName) is { } range ? number(context, range) : null);
     }
 
     private void Align(float value)

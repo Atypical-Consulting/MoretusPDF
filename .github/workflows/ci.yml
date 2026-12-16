@@ -80,6 +80,43 @@ jobs:
           path: test-output
           if-no-files-found: ignore
 
+  # PDF/A output is validated by veraPDF, run from its container through a wrapper on PATH.
+  pdfa:
+    runs-on: ubuntu-latest
+    env:
+      MORETUS_REQUIRE_QPDF: '1'
+      MORETUS_REQUIRE_VERAPDF: '1'
+      MORETUS_TEST_OUTPUT: ${{ github.workspace }}/test-output
+      VERAPDF_IMAGE: ghcr.io/verapdf/cli@sha256:71fa777c561ffb26e90e7947ee561c32e04c0bb26350072cad8b1a24d2bc587a
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y qpdf
+      - name: Install the veraPDF wrapper
+        run: |
+          docker pull "$VERAPDF_IMAGE"
+          mkdir -p "$RUNNER_TEMP/bin" "$MORETUS_TEST_OUTPUT"
+          printf '#!/bin/sh\nexec docker run --rm -v "%s:%s" -v "%s:%s" %s "$@"\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$VERAPDF_IMAGE" > "$RUNNER_TEMP/bin/verapdf"
+          chmod +x "$RUNNER_TEMP/bin/verapdf"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: verapdf --version
+      - run: dotnet build -c Release
+      # MORETUS_TEST_OUTPUT is under the mounted workspace, so the container sees the files veraPDF checks.
+      - run: >
+          dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
+          -- --filter-class "MoretusPDF.Tests.OutputPdfATests" --filter-class "MoretusPDF.Tests.HelpersPortingTests"
+      - name: Upload generated PDFs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output-pdfa
+          path: test-output
+          if-no-files-found: ignore
+
   # Production runs in Linux x64 containers whose root filesystem is read-only; only /tmp is writable.
   read-only-container:
     runs-on: ubuntu-latest
