@@ -1,8 +1,8 @@
 # Porting from QuestPDF
 
-MoretusPDF copies the public names, namespaces and call shapes of QuestPDF 2024.x for the subset it supports. Most documents port by replacing `QuestPDF.` with `MoretusPDF.` in the `using` directives. This page lists what maps one to one, what behaves differently, and what does not exist.
+MoretusPDF copies the public names, namespaces and call shapes of QuestPDF 2024.x and 2026.x (checked against 2026.9.2) for the subset it supports. Most documents port by replacing `QuestPDF.` with `MoretusPDF.` in the `using` directives. This page lists what maps one to one, what behaves differently, and what does not exist.
 
-The comparison was made against the public API of QuestPDF 2024.10 and 2024.12: the documentation at questpdf.com, plus the member signatures of the published package. No QuestPDF source code was used. MoretusPDF is an independent MIT-licensed implementation. QuestPDF and its licence terms are not involved.
+The comparison was made against the public API of QuestPDF 2024.10, 2024.12 and 2025.1.0 to 2026.9.2: the documentation at questpdf.com and the release notes on GitHub. No QuestPDF source code was used. MoretusPDF is an independent MIT-licensed implementation. QuestPDF and its licence terms are not involved.
 
 `tests/MoretusPDF.Tests/HelpersPortingTests.cs` is written the way QuestPDF code usually is, with only the usings changed. If a change breaks that file, it breaks ports too.
 
@@ -24,6 +24,29 @@ A typical start-up line ports as is:
 MoretusPDF.Settings.License = LicenseType.Community; // accepted and ignored: MoretusPDF is MIT
 FontManager.RegisterFont(File.OpenRead("Roboto-Regular.ttf"));
 ```
+
+## Renamed in QuestPDF 2025–2026
+
+QuestPDF renamed several members MoretusPDF supports and kept the old names as `[Obsolete]`. MoretusPDF accepts **both** names, and neither is obsolete, so code written against 2024.x and code written against 2026.x both compile warning-free (`TreatWarningsAsErrors` included). Each pair behaves identically.
+
+**Alias policy:** a rename or signature change of a member MoretusPDF supports is accepted under the new name next to the old one. MoretusPDF never marks a name `[Obsolete]` because QuestPDF did, never changes a default and never adds a capability just because the name exists. Anything else lands under "Not supported". Names for features added later (for example `PDFA_Conformance`, see #9) follow the same rule: the QuestPDF 2026.x name is the one MoretusPDF adds.
+
+| QuestPDF 2024.x | QuestPDF 2026.x | Since | Source | MoretusPDF |
+|---|---|---|---|---|
+| `TranslateX`, `TranslateY` | `OffsetX`, `OffsetY` | 2026.6.0 | [release 2026.6.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.6.0), [Offset](https://www.questpdf.com/api-reference/offset.html) | both |
+| `RotateLeft`, `RotateRight` | `RotateLayoutCounterclockwise`, `RotateLayoutClockwise` | 2026.7.3 | [release 2026.7.3](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.7.3), [Rotate](https://www.questpdf.com/api-reference/rotate.html) | both |
+| `Settings.UseEnvironmentFonts` | `Settings.UseSystemFonts` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (always `false`) |
+| `Settings.CheckIfAllTextGlyphsAreAvailable` | `Settings.ThrowOnMissingTextGlyphs` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (same state) |
+| `Settings.EnableDebugging` | `Settings.EnableDetailedLayoutErrors` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | both (ignored) |
+| `FontManager.RegisterFont(Stream)` | `FontManager.RegisterFontFromStream(Stream)` | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0), [Font management](https://www.questpdf.com/api-reference/text/font-management.html) | both |
+| none | `FontManager.RegisterFontFromFile(string)`, `RegisterFontFromBinaryData(byte[])` | 2026.9.0 | same | new entry points over the same registration |
+| `Border(width)` then `BorderColor(color)` | `Border(width, color)` | documented on questpdf.com | [Border](https://www.questpdf.com/api-reference/border.html) | both |
+| `FontManager.RegisterFontWithCustomName`, `Helpers.Fonts` | deprecated, no replacement | 2026.9.0 | [release 2026.9.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2026.9.0) | kept, not obsolete |
+| `DocumentSettings.PdfA` | `PDFA_Conformance`, `PDFUA_Conformance` | 2025.12.0 | [Document settings](https://www.questpdf.com/concepts/document-settings.html) | not supported (#9) |
+
+Confirmed as changes but not renames of supported members: `EnsureSpace` takes an optional height that defaults to dynamic since 2025.1.4/2025.4.0 ([2025.4.0](https://github.com/QuestPDF/QuestPDF/releases/tag/2025.4.0); the page shows `EnsureSpace(100)`), and `LineColor` is chained after `LineHorizontal`/`LineVertical` ([Line](https://www.questpdf.com/api-reference/line.html)). `SemanticHeader1`–`6` became `SemanticHeading1`–`6` in 2026.9.0; MoretusPDF has no semantic tagging.
+
+Leads that were not confirmed on questpdf.com or in a release note get no alias: the `StyledBoxExtensions` class move, the `FontDiscoveryPaths` to `FontDiscoveryPath` rename (a discovery feature MoretusPDF does not have) and `GetSystemFonts`.
 
 ## Supported and identical
 
