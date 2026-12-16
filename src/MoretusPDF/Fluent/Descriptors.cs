@@ -173,3 +173,103 @@ public sealed class LayersDescriptor
         return layer;
     }
 }
+
+/// <summary>Builds a grid: items spanning a number of columns, packed into rows.</summary>
+public sealed class GridDescriptor
+{
+    private readonly List<(int Columns, ContainerElement Item)> items = [];
+    private int columnCount = 12;
+    private float horizontalSpacing;
+    private float verticalSpacing;
+
+    // Share of a row's unused columns placed before its items: 0 left, 0.5 center, 1 right.
+    private float alignment;
+
+    /// <summary>Number of columns of the grid (12 by default).</summary>
+    public void Columns(int value = 12)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+        columnCount = value;
+    }
+
+    /// <summary>Space between items, horizontally and vertically.</summary>
+    public void Spacing(float value, Unit unit = Unit.Point)
+    {
+        HorizontalSpacing(value, unit);
+        VerticalSpacing(value, unit);
+    }
+
+    /// <summary>Space between the items of a row.</summary>
+    public void HorizontalSpacing(float value, Unit unit = Unit.Point) => horizontalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Space between rows.</summary>
+    public void VerticalSpacing(float value, Unit unit = Unit.Point) => verticalSpacing = DescriptorChecks.Distance(value, unit);
+
+    /// <summary>Rows that do not use every column start at the left (the default).</summary>
+    public void AlignLeft() => alignment = 0;
+
+    /// <summary>Rows that do not use every column are centered.</summary>
+    public void AlignCenter() => alignment = 0.5f;
+
+    /// <summary>Rows that do not use every column end at the right.</summary>
+    public void AlignRight() => alignment = 1;
+
+    /// <summary>Adds an item spanning <paramref name="columns"/> columns; a row closes when the next item does not fit.</summary>
+    public IContainer Item(int columns = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        ContainerElement item = new();
+        items.Add((columns, item));
+        return item;
+    }
+
+    /// <summary>The grid as a column of rows whose relative items are sized by their column span.</summary>
+    internal ColumnElement Build()
+    {
+        ColumnElement column = new() { Spacing = verticalSpacing };
+        int next = 0;
+        while (next < items.Count)
+        {
+            RowElement row = new() { Spacing = horizontalSpacing };
+            int used = 0;
+            int start = next;
+            while (next < items.Count)
+            {
+                int span = Math.Min(items[next].Columns, columnCount);
+                if (next > start && used + span > columnCount)
+                {
+                    break;
+                }
+
+                row.Items.Add(new RowItem(RowItemType.Relative, span, items[next].Item));
+                used += span;
+                next++;
+            }
+
+            float before = (columnCount - used) * alignment;
+            float after = columnCount - used - before;
+            if (before > 0)
+            {
+                row.Items.Insert(0, new RowItem(RowItemType.Relative, before, new ContainerElement()));
+            }
+
+            if (after > 0)
+            {
+                row.Items.Add(new RowItem(RowItemType.Relative, after, new ContainerElement()));
+            }
+
+            column.Items.Add(new ContainerElement { Child = row });
+        }
+
+        return column;
+    }
+}
+
+/// <summary>Argument checks shared by the layout descriptors.</summary>
+internal static class DescriptorChecks
+{
+    /// <summary>A spacing in points: finite and not negative.</summary>
+    public static float Distance(float value, Unit unit) => float.IsFinite(value) && value >= 0
+        ? value.ToPoints(unit)
+        : throw new ArgumentOutOfRangeException(nameof(value), value, "Expected a finite, non-negative distance.");
+}

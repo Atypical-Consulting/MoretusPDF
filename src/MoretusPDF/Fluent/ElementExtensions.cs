@@ -304,6 +304,15 @@ public static partial class ElementExtensions
     /// <summary>Creates a <typeparamref name="T"/> with its parameterless constructor and composes it into this container.</summary>
     public static void Component<T>(this IContainer element)
         where T : IComponent, new() => element.Component(new T());
+
+    /// <summary>Items spanning a number of columns of a grid, packed into rows.</summary>
+    public static void Grid(this IContainer element, Action<GridDescriptor> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        GridDescriptor descriptor = new();
+        handler(descriptor);
+        element.Set(descriptor.Build());
+    }
 }
 
 /// <summary>Configures a line.</summary>
