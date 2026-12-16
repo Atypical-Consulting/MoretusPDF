@@ -182,12 +182,13 @@ public sealed class SvgStyleTests
             .GeneratePdf();
 
         byte[] translucent = Make("""<rect width="10" height="10" fill="red" fill-opacity="0.5"/>""");
+        byte[] opaque = Make("""<rect width="10" height="10" fill="red"/>""");
         Assets.Save("svg-pdfa-translucent.pdf", translucent);
         Assert.Contains("/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>", System.Text.Encoding.Latin1.GetString(translucent), StringComparison.Ordinal);
-        Assert.Empty(PdfValidation.CheckPdfA(translucent, "2b"));
-
-        byte[] opaque = Make("""<rect width="10" height="10" fill="red"/>""");
         Assert.DoesNotContain("/Transparency", System.Text.Encoding.Latin1.GetString(opaque), StringComparison.Ordinal);
+
+        // veraPDF last: without it, the check skips the test.
         Assert.Empty(PdfValidation.CheckPdfA(opaque, "2b"));
+        Assert.Empty(PdfValidation.CheckPdfA(translucent, "2b"));
     }
 }
