@@ -103,6 +103,14 @@ internal sealed class InlinedElement : Element
         base.Reset();
     }
 
+    public override object? SaveState() => (current, SaveChildren());
+
+    public override void RestoreState(object? state)
+    {
+        (current, object? children) = ((int, object?))state!;
+        RestoreChildren(children);
+    }
+
     /// <summary>
     /// The lines that fit in <paramref name="available"/>, from the first item not drawn yet. An item is measured
     /// against the whole space and has to fit entirely; the line holding an item that does not ends the page.
