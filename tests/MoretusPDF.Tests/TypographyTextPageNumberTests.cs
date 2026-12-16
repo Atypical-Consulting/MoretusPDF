@@ -79,6 +79,47 @@ public sealed class TypographyTextPageNumberTests
         Assert.Equal(300 - 20, right, 0.05);
     }
 
+    [Fact]
+    public void Body_text_with_a_page_number_span_is_laid_out_with_the_final_total()
+    {
+        // Static text may reuse its lines between the two layout passes; text with a page number span must not,
+        // or the body would print the first pass's total (0).
+        byte[] pdf = Document.Create(container => container.Page(page =>
+        {
+            page.Size(300, 200);
+            page.Margin(20);
+            page.Content().Column(column =>
+            {
+                column.Item().Text(text =>
+                {
+                    text.Span("Body ");
+                    text.CurrentPageNumber();
+                    text.Span(" of ");
+                    text.TotalPages();
+                });
+                for (int i = 0; i < 25; i++)
+                {
+                    column.Item().Text($"Line {i}");
+                }
+            });
+            page.Footer().Text(text =>
+            {
+                text.CurrentPageNumber();
+                text.Span(" / ");
+                text.TotalPages();
+            });
+        }))
+        .WithMetadata(new DocumentMetadata { TimeProvider = new FixedClock(Typography.Now) })
+        .GeneratePdf();
+
+        IReadOnlyList<string> pages = Pdf.PageTexts(pdf);
+        Assert.Equal(3, pages.Count);
+        Assert.Contains("Body 1 of 3", pages[0], StringComparison.Ordinal);
+        Assert.EndsWith("1 / 3", pages[0], StringComparison.Ordinal);
+        Assert.EndsWith("2 / 3", pages[1], StringComparison.Ordinal);
+        Assert.EndsWith("3 / 3", pages[2], StringComparison.Ordinal);
+    }
+
     private static byte[] Build(Action<TextDescriptor> footer, bool alignRight = false) =>
         Document.Create(container => container.Page(page =>
         {

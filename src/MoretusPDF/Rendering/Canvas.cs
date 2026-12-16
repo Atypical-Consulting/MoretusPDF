@@ -36,6 +36,16 @@ internal readonly record struct PdfColor(byte R, byte G, byte B, byte A)
 
     /// <summary>RGB operands for rg/RG. Partial alpha is applied separately through an ExtGState.</summary>
     public string Operands => $"{Num(R / 255.0)} {Num(G / 255.0)} {Num(B / 255.0)}";
+
+    /// <summary>Appends exactly <see cref="Operands"/> to a content stream, without building the string.</summary>
+    public void AppendOperands(StringBuilder builder)
+    {
+        AppendNum(builder, R / 255.0);
+        builder.Append(' ');
+        AppendNum(builder, G / 255.0);
+        builder.Append(' ');
+        AppendNum(builder, B / 255.0);
+    }
 }
 
 /// <summary>A clickable area of a page, in PDF user space (origin bottom-left), opening an external URL.</summary>
@@ -141,7 +151,17 @@ internal sealed class Canvas
         if (!color.IsTransparent && width > 0 && height > 0)
         {
             (string open, string close) = Opacity(color);
-            content.Append(CultureInfo.InvariantCulture, $"{open}{color.Operands} rg {Num(x)} {Num(y)} {Num(width)} {Num(height)} re f{close}\n");
+            content.Append(open);
+            color.AppendOperands(content);
+            content.Append(" rg ");
+            AppendNum(content, x);
+            content.Append(' ');
+            AppendNum(content, y);
+            content.Append(' ');
+            AppendNum(content, width);
+            content.Append(' ');
+            AppendNum(content, height);
+            content.Append(" re f").Append(close).Append('\n');
         }
     }
 
@@ -171,21 +191,41 @@ internal sealed class Canvas
         FontUsage usage = resources.Font(font.Font);
         string skew = font.SyntheticItalic ? "0.2" : "0";
         (string open, string close) = Opacity(color);
-        content.Append(CultureInfo.InvariantCulture, $"{open}BT /{usage.Name} {Num(size)} Tf {color.Operands} rg ");
+        content.Append(open).Append("BT /").Append(usage.Name).Append(' ');
+        AppendNum(content, size);
+        content.Append(" Tf ");
+        color.AppendOperands(content);
+        content.Append(" rg ");
         if (font.SyntheticBold)
         {
-            content.Append(CultureInfo.InvariantCulture, $"{color.Operands} RG {Num(size * 0.03)} w 2 Tr ");
+            color.AppendOperands(content);
+            content.Append(" RG ");
+            AppendNum(content, size * 0.03);
+            content.Append(" w 2 Tr ");
         }
 
         if (letterSpacing != 0)
         {
-            content.Append(CultureInfo.InvariantCulture, $"{Num(letterSpacing)} Tc ");
+            AppendNum(content, letterSpacing);
+            content.Append(" Tc ");
         }
 
-        // Tc belongs to the graphics state, which outlives the text object: reset it before ET.
-        string end = (letterSpacing != 0 ? "0 Tc ET" : "ET") + close + "\n";
-        content.Append(CultureInfo.InvariantCulture, $"1 0 {skew} -1 {Num(x)} {Num(baseline)} Tm ");
-        if (glyphs.All(g => g.Kern == 0))
+        content.Append("1 0 ").Append(skew).Append(" -1 ");
+        AppendNum(content, x);
+        content.Append(' ');
+        AppendNum(content, baseline);
+        content.Append(" Tm ");
+        bool kerned = false;
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            if (glyphs[i].Kern != 0)
+            {
+                kerned = true;
+                break;
+            }
+        }
+
+        if (!kerned)
         {
             content.Append('<');
             foreach (ShapedGlyph glyph in glyphs)
@@ -193,7 +233,8 @@ internal sealed class Canvas
                 usage.Encode(glyph, content);
             }
 
-            content.Append("> Tj ").Append(end);
+            content.Append("> Tj ");
+            EndText(letterSpacing, close);
             return;
         }
 
@@ -203,14 +244,21 @@ internal sealed class Canvas
         {
             if (glyphs[i].Kern != 0 && i > 0)
             {
-                content.Append(CultureInfo.InvariantCulture, $"> {Num(-glyphs[i].Kern * toThousandths)} <");
+                content.Append("> ");
+                AppendNum(content, -glyphs[i].Kern * toThousandths);
+                content.Append(" <");
             }
 
             usage.Encode(glyphs[i], content);
         }
 
-        content.Append(">] TJ ").Append(end);
+        content.Append(">] TJ ");
+        EndText(letterSpacing, close);
     }
+
+    // Tc belongs to the graphics state, which outlives the text object: reset it before ET.
+    private void EndText(float letterSpacing, string close) =>
+        content.Append(letterSpacing != 0 ? "0 Tc ET" : "ET").Append(close).Append('\n');
 
     public void DrawImage(ImageData image, float x, float y, float width, float height)
     {
@@ -240,7 +288,18 @@ internal sealed class Canvas
         content.Append(CultureInfo.InvariantCulture, $"q {Num(scale)} 0 0 {Num(-scale)} {Num(x)} {Num(y + height)} cm /{name} Do Q\n");
     }
 
-    public byte[] ToBytes() => Encoding.ASCII.GetBytes(content.ToString());
+    public byte[] ToBytes()
+    {
+        // The content is ASCII, so one byte per character: encode the chunks straight into the result.
+        byte[] bytes = new byte[content.Length];
+        int offset = 0;
+        foreach (ReadOnlyMemory<char> chunk in content.GetChunks())
+        {
+            offset += Encoding.ASCII.GetBytes(chunk.Span, bytes.AsSpan(offset));
+        }
+
+        return offset == bytes.Length ? bytes : bytes[..offset];
+    }
 
     /// <summary>True once the page paints with partial opacity or a soft-masked image: PDF/A pages then declare a transparency group.</summary>
     public bool UsesTransparency { get; private set; }
