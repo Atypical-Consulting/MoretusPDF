@@ -509,7 +509,7 @@ internal sealed class TextElement : Element
         }
 
         float kern = 0;
-        Piece? before = fragment.Pieces.LastOrDefault();
+        Piece? before = (fragment.Pieces.Count > 0 ? fragment.Pieces[^1] : null);
         foreach (Piece glue in fragment.Glue)
         {
             kern += Points(glue, Kerning(before, glue));
@@ -605,12 +605,12 @@ internal sealed class TextElement : Element
                 // fragment, or that fragment itself where they touch (break opportunity not taken).
                 Piece piece = fragments[j].Pieces[k];
                 Fragment? previous = k == 0 && j > first ? fragments[j - 1] : null;
-                Add(previous is null ? piece : Kerned(previous.Glue.Count > 0 ? previous.Glue[^1] : previous.Pieces.LastOrDefault(), piece));
+                Add(previous is null ? piece : Kerned(previous.Glue.Count > 0 ? previous.Glue[^1] : (previous.Pieces.Count > 0 ? previous.Pieces[^1] : null), piece));
             }
 
             if (j < end - 1)
             {
-                Piece? before = fragments[j].Pieces.LastOrDefault();
+                Piece? before = (fragments[j].Pieces.Count > 0 ? fragments[j].Pieces[^1] : null);
                 foreach (Piece glue in fragments[j].Glue)
                 {
                     Add(Kerned(before, glue));
@@ -630,11 +630,19 @@ internal sealed class TextElement : Element
 
         if (hyphen is not null)
         {
-            Add(Kerned(fragments[end - 1].Pieces.LastOrDefault(), hyphen));
+            Add(Kerned((fragments[end - 1].Pieces.Count > 0 ? fragments[end - 1].Pieces[^1] : null), hyphen));
         }
 
-        IEnumerable<ResolvedStyle> styles = runs.Count > 0 ? runs.Select(r => r.Style) : [fragments[first].Style];
-        ResolvedStyle tallest = styles.MaxBy(s => s.LineHeight)!;
+        // The first style with the largest line height (the tie-break of MaxBy).
+        ResolvedStyle tallest = runs.Count > 0 ? runs[0].Style : fragments[first].Style;
+        for (int i = 1; i < runs.Count; i++)
+        {
+            if (runs[i].Style.LineHeight > tallest.LineHeight)
+            {
+                tallest = runs[i].Style;
+            }
+        }
+
         float height = tallest.LineHeight;
         float baseline = ((height - (tallest.Ascent + tallest.Descent)) / 2) + tallest.Ascent;
         return new Line(runs, indent + x, height, baseline, spacing, indent);

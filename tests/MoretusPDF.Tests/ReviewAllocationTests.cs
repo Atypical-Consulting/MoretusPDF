@@ -8,8 +8,8 @@ namespace MoretusPDF.Tests;
 public sealed class ReviewAllocationTests
 {
     // Baseline, before #16 (main at 2efbd4c): 15,032,432 bytes on net10.0 and 15,037,144 on net11.0.
-    // Ceiling = the larger measurement + 10 %.
-    private const long Ceiling = 16_541_000;
+    // After #16: 8,384,936 bytes on net10.0 (44 % below the baseline). Ceiling = that measurement + 10 %.
+    private const long Ceiling = 9_223_000;
 
     [Fact]
     public void Report_30_paragraphs_allocates_less_than_the_ceiling()
