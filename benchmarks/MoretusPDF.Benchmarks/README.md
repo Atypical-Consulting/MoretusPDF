@@ -18,9 +18,11 @@ Apple M1 Max, macOS, .NET 10.0.10, BenchmarkDotNet 0.15.8, default job. Median t
 | Report, 30 paragraphs (5 pages) | 14.9 ms | 22.0 ms |
 | Report, 300 paragraphs | 213.9 ms | 152.9 ms |
 
+After the allocation work of #16 (same machine; MoretusPDF only, [full report](results-2026-12-16-m1max-after-allocation-cuts.md)), MoretusPDF generates the 5-page report in about 10.2 ms on average (22.0 ms median before) and the 300-paragraph report in about 101 ms (152.9 ms median before). The 100-line invoice takes about 4.5 ms (9.5 ms before). The 1,000-line invoice reads 59 to 69 ms against 53 ms before: it allocates a third less, but keeps more live data between the two layout passes and has a wide spread (standard deviation up to 18 ms). The QuestPDF column above was not re-run.
+
 Read these numbers with their limits:
 
-- **Memory is not comparable.** QuestPDF lays out and writes through Skia, in native memory that BenchmarkDotNet does not count. Its "Allocated" column is only its managed part. MoretusPDF is fully managed, so its column is everything: 12.6 MB for the 5-page report, 120 MB for the 300-paragraph one.
+- **Memory is not comparable.** QuestPDF lays out and writes through Skia, in native memory that BenchmarkDotNet does not count. Its "Allocated" column is only its managed part. MoretusPDF is fully managed, so its column is everything: 6.6 MB for the 5-page report, 61 MB for the 300-paragraph one (12.6 MB and 120 MB before #16).
 - **QuestPDF's timings vary a lot** on this machine (bimodal distributions, standard deviation up to 77 ms), so the medians above are more reliable than the means in the full report.
 - **One machine, one run.** Run it on your own hardware before drawing conclusions.
 
