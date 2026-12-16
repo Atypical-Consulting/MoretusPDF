@@ -379,6 +379,63 @@ internal static partial class PdfValidation
         }
     }
 
+    /// <summary>
+    /// Failed rules reported by veraPDF for the given PDF/A flavour (for example "2b"); empty when it passes.
+    /// Without veraPDF (MORETUS_VERAPDF, else <c>verapdf</c> on PATH) the test is skipped, or fails when
+    /// MORETUS_REQUIRE_VERAPDF=1, as CI sets it.
+    /// </summary>
+    public static List<string> CheckPdfA(byte[] pdf, string flavour)
+    {
+        string? verapdf = VeraPdfPath;
+        if (verapdf is null)
+        {
+            string message = "veraPDF is not available: set MORETUS_VERAPDF to its executable or put verapdf on PATH";
+            if (Environment.GetEnvironmentVariable("MORETUS_REQUIRE_VERAPDF") == "1")
+            {
+                return [$"{message} (MORETUS_REQUIRE_VERAPDF=1)"];
+            }
+
+            Assert.Skip(message);
+            return [];
+        }
+
+        Directory.CreateDirectory(Assets.OutputDirectory);
+        string path = System.IO.Path.Combine(Assets.OutputDirectory, $"pdfa-{Environment.ProcessId}-{Guid.NewGuid():N}.pdf");
+        File.WriteAllBytes(path, pdf);
+        try
+        {
+            ProcessStartInfo start = new(verapdf) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            start.ArgumentList.Add("--flavour");
+            start.ArgumentList.Add(flavour);
+            start.ArgumentList.Add("--format");
+            start.ArgumentList.Add("text");
+            start.ArgumentList.Add("--verbose");
+            start.ArgumentList.Add(path);
+            using Process process = Process.Start(start)!;
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromMinutes(2)))
+            {
+                process.Kill();
+                return ["verapdf timed out"];
+            }
+
+            string[] lines = (stdout.Result + stderr.Result).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            bool passed = process.ExitCode == 0 && lines.Any(line => line.StartsWith("PASS", StringComparison.Ordinal));
+            return passed ? [] : [.. lines.Where(line => !line.StartsWith("PASS", StringComparison.Ordinal)).DefaultIfEmpty($"verapdf exit code {process.ExitCode}")];
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>The veraPDF executable named by MORETUS_VERAPDF, else on PATH, or null.</summary>
+    public static string? VeraPdfPath { get; } =
+        Environment.GetEnvironmentVariable("MORETUS_VERAPDF") is { Length: > 0 } configured
+            ? configured
+            : FindOnPath(OperatingSystem.IsWindows() ? "verapdf.bat" : "verapdf");
+
     /// <summary>The qpdf executable on PATH, or null.</summary>
     public static string? QpdfPath { get; } = FindOnPath(OperatingSystem.IsWindows() ? "qpdf.exe" : "qpdf");
 

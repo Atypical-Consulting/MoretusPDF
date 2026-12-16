@@ -19,6 +19,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PdfPig" />
+    <EmbeddedResource Include="Pdf/sRGB2014.icc" LogicalName="MoretusPDF.sRGB2014.icc" />
+    <None Include="Pdf/sRGB2014.LICENSE.txt" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="icon.png" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="MoretusPDF.Tests" />

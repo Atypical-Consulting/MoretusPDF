@@ -176,7 +176,7 @@ Existing PDFs:
 - Files that need a user password are skipped; MoretusPDF does not decrypt them.
 
 Output:
-- No PDF/A, encryption, attachments, images or SVG output; only PDF.
+- PDF/A-2b only (`DocumentSettings.PDFA_Conformance = PDFA_Conformance.PDFA_2B`, deterministic, validated with veraPDF); no other PDF/A level, PDF/UA, encryption, attachments, images or SVG output; only PDF.
 
 ## Dependencies and licences
 
