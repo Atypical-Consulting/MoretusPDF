@@ -96,6 +96,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("metadata", "Metadata", "Organize", "/metadata", "info",
+            "Read a PDF's title, author, keywords and dates, edit them or strip them all. Pages, links and bookmarks are untouched.",
+            ["author", "title", "keywords", "properties", "info", "strip", "privacy", "xmp", "producer", "clean"])
+        {
+            Action = "Edit metadata",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("page-numbers", "Page numbers", "Edit", "/page-numbers", "hash",
             "Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.",
             ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
