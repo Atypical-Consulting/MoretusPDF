@@ -5,7 +5,6 @@
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject Workspace Workspace
-@inject ILogger<Inspect> Logger
 
 <SiteHead Route="SiteRoutes.Inspect" />
 
@@ -341,9 +340,9 @@
         }
         catch (PdfInspectException exception)
         {
-            AppLog.GenerationFailed(Logger, exception, "inspect");
+            // An unreadable file is an expected outcome, shown to the visitor: not logged as an error.
             _report = null;
-            _error = $"{file.Name}: {exception.Message} If the file is only damaged, repair it.";
+            _error = $"{file.Name}: {exception.Message} If the file is only damaged, Repair below may still rewrite it.";
             _original = file.Bytes;
         }
     }

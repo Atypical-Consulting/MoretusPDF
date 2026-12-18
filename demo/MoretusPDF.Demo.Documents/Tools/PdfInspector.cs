@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Xml.Linq;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
@@ -144,7 +145,7 @@ public static class PdfInspector
         using PdfDocument document = Open(pdf);
         try
         {
-            return [.. document.GetPages().Select(page => page.Text)];
+            return [.. document.GetPages().Select(PageText)];
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
@@ -187,6 +188,26 @@ public static class PdfInspector
         string message = (exception.InnerException?.Message is { Length: > 0 } inner ? inner : exception.Message).Trim();
         int newline = message.IndexOfAny(['\r', '\n']);
         return newline > 0 ? message[..newline] : message;
+    }
+
+    /// <summary>The words of a page in the order PdfPig reads them, a line break wherever the next word sits on another line.</summary>
+    private static string PageText(Page page)
+    {
+        StringBuilder text = new();
+        Word? previous = null;
+        foreach (Word word in page.GetWords())
+        {
+            if (previous is not null)
+            {
+                bool sameLine = Math.Abs(word.BoundingBox.Bottom - previous.BoundingBox.Bottom) < Math.Max(previous.BoundingBox.Height, word.BoundingBox.Height) / 2;
+                text.Append(sameLine ? ' ' : '\n');
+            }
+
+            text.Append(word.Text);
+            previous = word;
+        }
+
+        return text.ToString();
     }
 
     private static PdfDocument Open(byte[] pdf)

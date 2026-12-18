@@ -87,6 +87,7 @@ public sealed class PdfInspectorTests
         Assert.Equal(2, report.PageCount);
         Assert.Equal("Appendix", Assert.Single(report.Outline).Title);
         PdfValidation.Validate(InspectSamples.Report(), "inspect-sample");
+        Assert.StartsWith("Quarterly report\nRevenue grew", PdfInspector.ExtractText(InspectSamples.Report())[0], StringComparison.Ordinal);
 
         byte[] damaged = InspectSamples.Damaged();
         Assert.False(PdfInspector.IsStrictlyValid(damaged));
