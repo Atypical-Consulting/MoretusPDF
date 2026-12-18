@@ -16,8 +16,12 @@ internal enum SvgPaintKind
     Reference,
 }
 
-/// <summary>A fill or stroke value: none, a colour, currentColor, or a url(#id) reference.</summary>
-internal readonly record struct SvgPaintValue(SvgPaintKind Kind, SvgColor Color, string? Reference = null)
+/// <summary>
+/// A fill or stroke value: none, a colour, currentColor, or a url(#id) reference. A reference
+/// carries its fallback (url(#id) red) as <see cref="Fallback"/> and <see cref="Color"/>: None when
+/// it names none.
+/// </summary>
+internal readonly record struct SvgPaintValue(SvgPaintKind Kind, SvgColor Color, string? Reference = null, SvgPaintKind Fallback = SvgPaintKind.None)
 {
     public static SvgPaintValue None { get; } = new(SvgPaintKind.None, default);
 }
@@ -37,7 +41,11 @@ internal static class SvgPaint
         {
             int end = text.IndexOf(')', StringComparison.Ordinal);
             string target = (end < 0 ? text[4..] : text[4..end]).Trim().Trim('"', '\'');
-            return new SvgPaintValue(SvgPaintKind.Reference, default, target);
+            string rest = end < 0 ? string.Empty : text[(end + 1)..].Trim();
+            SvgPaintValue fallback = rest.Length == 0 ? SvgPaintValue.None : ParsePaint(rest);
+            return fallback.Kind == SvgPaintKind.Reference
+                ? throw new InvalidDataException($"SVG paint '{value}' names two references.")
+                : new SvgPaintValue(SvgPaintKind.Reference, fallback.Color, target, fallback.Kind);
         }
 
         return text switch

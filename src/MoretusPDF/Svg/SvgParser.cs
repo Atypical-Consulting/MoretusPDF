@@ -184,7 +184,8 @@ internal static class SvgParser
 
     private static InvalidDataException InvalidTransform(string text) => new($"SVG transform '{text}' is not valid.");
 
-    private static (double, double, double, double) ViewBox(string text)
+    /// <summary>Four viewBox numbers (x, y, width, height), the width and height positive.</summary>
+    internal static (double, double, double, double) ViewBox(string text)
     {
         double[] values = SvgNumbers.ParseList(text, "viewBox");
         return values.Length == 4 && values[2] > 0 && values[3] > 0
@@ -203,7 +204,7 @@ internal static class SvgParser
         return size > 0 ? size : throw new InvalidDataException($"SVG {name} '{text}' must be positive.");
     }
 
-    private static SvgNode Load(string svg, Dictionary<string, SvgNode> ids)
+    internal static SvgNode Load(string svg, Dictionary<string, SvgNode> ids)
     {
         // A DOCTYPE (editors write the SVG 1.1 one) is skipped, never processed: its entities stay
         // undeclared, so a reference to one is an XML error, and nothing is ever fetched.

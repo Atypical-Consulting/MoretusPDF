@@ -10,7 +10,7 @@ namespace MoretusPDF.Svg;
 /// </summary>
 internal sealed class SvgDrawing
 {
-    public SvgDrawing(float width, float height, byte[] content, IReadOnlyList<SvgAlpha> alphas, IReadOnlyList<SvgForm> forms, IReadOnlyList<string> invoked)
+    public SvgDrawing(float width, float height, byte[] content, IReadOnlyList<SvgAlpha> alphas, IReadOnlyList<SvgForm> forms, IReadOnlyList<string> invoked, IReadOnlyList<SvgPattern> patterns)
     {
         Width = width;
         Height = height;
@@ -18,6 +18,7 @@ internal sealed class SvgDrawing
         Alphas = alphas;
         Forms = forms;
         Invoked = invoked;
+        Patterns = patterns;
 
         // Identical drawings loaded separately share one XObject: the hash covers everything written.
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -35,7 +36,7 @@ internal sealed class SvgDrawing
 
         foreach (SvgForm form in forms)
         {
-            hash.AppendData(Encoding.ASCII.GetBytes(form.Name));
+            hash.AppendData(Encoding.ASCII.GetBytes(form.Luminosity ? form.Name + "L" : form.Name));
             foreach (double edge in (double[])[form.Left, form.Bottom, form.Right, form.Top])
             {
                 hash.AppendData(BitConverter.GetBytes(edge));
@@ -45,9 +46,19 @@ internal sealed class SvgDrawing
             hash.AppendData(form.Content);
         }
 
+        foreach (SvgPattern pattern in patterns)
+        {
+            hash.AppendData(Encoding.ASCII.GetBytes(pattern.Name + pattern.Dictionary));
+            hash.AppendData(BitConverter.GetBytes(pattern.Content?.Length ?? -1));
+            hash.AppendData(pattern.Content ?? []);
+        }
+
         hash.AppendData(content);
         Hash = Convert.ToHexString(hash.GetHashAndReset());
     }
+
+    /// <summary>The patterns (gradients and tiles) the content and nested forms paint with, in name order.</summary>
+    public IReadOnlyList<SvgPattern> Patterns { get; }
 
     /// <summary>Intrinsic width in points.</summary>
     public float Width { get; }
@@ -79,7 +90,8 @@ internal readonly record struct SvgAlpha(string Name, double Fill, double Stroke
 
 /// <summary>
 /// A form nested in an SVG drawing: a transparency group painted with Do (it invokes the groups
-/// named in <see cref="Forms"/>), or, when <see cref="IsMask"/>, the alpha soft mask of a clipPath.
+/// named in <see cref="Forms"/>), or, when <see cref="IsMask"/>, a soft mask: the alpha mask of a
+/// clipPath, or, when <see cref="Luminosity"/>, the luminosity mask of a gradient's opacities.
 /// Its bounding box is in the user space where it is painted.
 /// </summary>
-internal sealed record SvgForm(string Name, bool IsMask, double Left, double Bottom, double Right, double Top, byte[] Content, IReadOnlyList<string> Forms);
+internal sealed record SvgForm(string Name, bool IsMask, double Left, double Bottom, double Right, double Top, byte[] Content, IReadOnlyList<string> Forms, bool Luminosity = false);
