@@ -30,7 +30,10 @@ internal sealed class SvgContentWriter
     public const int MaxSegments = 1_000_000;
 
     /// <summary>Most nested forms (transparency groups and clip masks) one drawing may write.</summary>
-    public const int MaxForms = 1_000;
+    public const int MaxForms = 10_000;
+
+    // The soft masks written so far, by content and user space, so that elements sharing a clipPath share its mask.
+    private readonly Dictionary<(string Content, Affine Inverse), string> masks = [];
 
     /// <summary>The current transformation matrix, from user space to the form's space.</summary>
     public Affine Transform { get; private set; } = Affine.Identity;
@@ -234,7 +237,6 @@ internal sealed class SvgContentWriter
             return null;
         }
 
-        CountForm();
         StringBuilder outer = content;
         content = new StringBuilder();
         foreach ((IReadOnlyList<SvgSegment> path, bool evenOdd) in outlines)
@@ -243,9 +245,19 @@ internal sealed class SvgContentWriter
             content.Append(evenOdd ? "f*\n" : "f\n");
         }
 
-        string name = $"Mk{forms.Count + 1}";
-        forms.Add((name, true, inverse, Encoding.ASCII.GetBytes(content.ToString()), []));
+        string text = content.ToString();
         content = outer;
+
+        // Elements clipped by one clipPath in one user space share its mask.
+        if (masks.TryGetValue((text, inverse), out string? shared))
+        {
+            return shared;
+        }
+
+        CountForm();
+        string name = $"Mk{forms.Count + 1}";
+        forms.Add((name, true, inverse, Encoding.ASCII.GetBytes(text), []));
+        masks.Add((text, inverse), name);
         return name;
     }
 

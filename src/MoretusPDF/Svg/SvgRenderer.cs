@@ -323,9 +323,11 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             }
         }
 
-        if (outlines.Count > 1 && !sameWinding)
+        // A mask is null under a singular transformation, where nothing shows: the joined clip below
+        // then still keeps the element clipped.
+        if (outlines.Count > 1 && !sameWinding && Writer.Mask(outlines) is string mask)
         {
-            return Writer.Mask(outlines);
+            return mask;
         }
 
         // An empty clipPath clips everything away. Joined outlines that wind the same way take the
