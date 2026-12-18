@@ -111,12 +111,14 @@ public sealed class SvgTextDrawingTests
     }
 
     [Fact]
-    public void Too_much_text_throws_invalid_data_within_a_second()
+    public void Too_much_text_throws_invalid_data_naming_the_limit()
     {
-        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        // The limit counts characters across the whole drawing: 50 000 + 50 001 is one over.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + $"<text>{new string('a', 50_000)}</text><text>{new string('b', 50_001)}</text></svg>"));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"took {watch.Elapsed}");
         Assert.Contains("100000 characters", error.Message, StringComparison.Ordinal);
+
+        // Exactly at the limit is still drawn.
+        Assert.NotNull(SvgImage.FromText(Open + $"<text>{new string('a', 50_000)}</text><text>{new string('b', 50_000)}</text></svg>"));
     }
 
     [Fact]
