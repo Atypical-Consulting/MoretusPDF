@@ -70,6 +70,12 @@ public static class ToolCatalog
         {
             Action = "Convert images",
         },
+        new("csv-to-pdf", "CSV to PDF", "Create", "/csv-to-pdf", "table",
+            "Turn pasted or dropped CSV into a clean PDF table: delimiter detected, numbers right-aligned, the header repeated on every page.",
+            ["table", "spreadsheet", "excel", "data", "tsv", "comma", "semicolon", "rows", "columns", "convert"])
+        {
+            Action = "Convert a CSV",
+        },
         new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
             "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
             ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])
