@@ -199,7 +199,7 @@ internal static class DocumentRenderer
         string? missing = referenced.Order(StringComparer.Ordinal).FirstOrDefault(name => !context.Sections.TryGet(name, out _));
         if (missing is not null)
         {
-            throw new DocumentLayoutException($"Section '{missing}' is referenced but never drawn.");
+            throw new DocumentLayoutException($"Section '{missing}' is referenced but never drawn: no Section with that name was laid out, for example because it does not exist or its content is hidden (ShowIf(false)). An empty Section is still a valid target, so a link to a Section with no content resolves to where it sits.");
         }
     }
 
