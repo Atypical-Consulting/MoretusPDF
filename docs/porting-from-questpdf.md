@@ -112,6 +112,7 @@ Call sites that use positional arguments compile unchanged. A difference only sh
 These members of QuestPDF 2024.x do not exist in MoretusPDF. Code that uses them does not compile, so nothing degrades silently.
 
 - **Layout:** `Dynamic` components, `StopPaging`, `Shrink*`, `ContentFromRightToLeft`, `ContinuousSize`, `MinSize`, `MaxSize`, `Placeholder` and `Placeholders`.
+- **Sections:** a `Section` with empty content is still a link destination (it sits where its content would start); a link to a section that is never laid out (missing name, `ShowIf(false)`) fails at generation with a `DocumentLayoutException` naming it.
 - **Text:** `AlignStart`/`AlignEnd`, `ClampLines`, the page numbers of locations (only the section ones exist), `Element` inside text. Styles not supported: `Overline`, `Decoration*` (wavy, dotted…), `WordSpacing`, `Direction*` and font features.
 - **Graphics and links:** dynamic images, BMP/WebP/GIF images, the SVG features listed under "Behaviour differences", `Canvas`.
 - **Output:** `GenerateImages`, `GenerateSvg`, `GenerateXps` (QuestPDF removed XPS in 2026.8.0), `GeneratePdfAndShow`, the Companion app and the previewer, PDF/A levels other than 2b, `Document.Merge`, `MergedDocument` and `DocumentOperation` (encryption, attachments, overlays). Use `PdfMerger` to append existing PDFs, and `PdfPage` to draw one page of another PDF as vectors.

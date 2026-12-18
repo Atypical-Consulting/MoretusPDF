@@ -107,6 +107,103 @@ public sealed class LayoutSectionLinkTests
     }
 
     [Fact]
+    public void A_link_to_an_empty_section_resolves_to_where_the_section_sits()
+    {
+        byte[] pdf = Document.Create(container => container.Page(page =>
+        {
+            page.Size(200, 200);
+            page.Margin(20);
+            page.Content().Column(column =>
+            {
+                column.Item().SectionLink("gap").Text("Go to gap");
+                column.Item().PageBreak();
+                column.Item().Section("gap");
+                column.Item().Text("After the gap");
+            });
+        })).GeneratePdf();
+        Assets.Save("layout-section-link-empty.pdf", pdf);
+
+        (int Page, int Target, double Top) link = Assert.Single(SectionDocs.Links(pdf));
+        Assert.Equal(1, link.Page);
+        Assert.Equal(2, link.Target);
+        Assert.Equal(180, link.Top, 0.5);
+    }
+
+    [Fact]
+    public void An_empty_section_with_no_content_at_all_is_still_a_destination()
+    {
+        byte[] pdf = Document.Create(container => container.Page(page =>
+        {
+            page.Size(200, 200);
+            page.Margin(20);
+            page.Content().Column(column =>
+            {
+                column.Item().SectionLink("e").Text("Go");
+                column.Item().Section("e").Element(_ => { });
+            });
+        })).GeneratePdf();
+
+        Assert.Equal(1, Assert.Single(SectionDocs.Links(pdf)).Target);
+    }
+
+    [Theory]
+    [InlineData("pagebreak")]
+    [InlineData("row")]
+    [InlineData("skiponce")]
+    [InlineData("table")]
+    [InlineData("grid")]
+    [InlineData("inlined")]
+    [InlineData("multicolumn")]
+    [InlineData("text")]
+    [InlineData("column")]
+    [InlineData("height0")]
+    public void Empty_content_of_any_kind_still_makes_the_section_a_destination(string kind)
+    {
+        byte[] pdf = Document.Create(container => container.Page(page =>
+        {
+            page.Size(200, 200);
+            page.Margin(20);
+            page.Content().Column(column =>
+            {
+                column.Item().SectionLink("e").Text("Go");
+                IContainer s = column.Item().Section("e");
+                switch (kind)
+                {
+                    case "pagebreak": s.PageBreak(); break;
+                    case "row": s.Row(r => r.RelativeItem()); break;
+                    case "skiponce": s.SkipOnce().Text("a"); break;
+                    case "table": s.Table(t => { t.ColumnsDefinition(c => c.RelativeColumn()); t.Cell().Text(string.Empty); }); break;
+                    case "grid": s.Grid(g => { }); break;
+                    case "inlined": s.Inlined(i => { }); break;
+                    case "multicolumn": s.MultiColumn(m => m.Content().Text(string.Empty)); break;
+                    case "text": s.Text(string.Empty); break;
+                    case "column": s.Column(_ => { }); break;
+                    default: s.Height(0); break;
+                }
+            });
+        })).GeneratePdf();
+
+        Assert.Equal(1, Assert.Single(SectionDocs.Links(pdf)).Target);
+    }
+
+    [Fact]
+    public void A_section_hidden_by_ShowIf_is_not_drawn_and_the_error_explains_how_an_empty_section_differs()
+    {
+        DocumentLayoutException error = Assert.Throws<DocumentLayoutException>(() => Document.Create(container => container.Page(page =>
+        {
+            page.Size(200, 200);
+            page.Content().Column(column =>
+            {
+                column.Item().SectionLink("hidden").Text("Go");
+                column.Item().ShowIf(false).Section("hidden").Text("x");
+            });
+        })).GeneratePdf());
+
+        Assert.Contains("'hidden'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("empty Section is still a valid target", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Section_names_must_not_be_empty()
     {
         Assert.Throws<ArgumentException>(() => Document.Create(container => container.Page(page => page.Content().Section(string.Empty).Text("x"))).GeneratePdf());
