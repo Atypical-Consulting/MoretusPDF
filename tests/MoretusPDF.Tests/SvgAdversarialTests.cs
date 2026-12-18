@@ -105,7 +105,6 @@ public sealed class SvgAdversarialTests
     [InlineData("""<style>rect { fill: red }</style><rect class="x" width="10" height="10"/>""", "<style>")]
     [InlineData("""<rect width="10" height="10"><animate attributeName="x" to="5"/></rect>""", "<animate>")]
     [InlineData("""<script>alert(1)</script>""", "<script>")]
-    [InlineData("""<clipPath id="c"><rect width="5" height="5"/><path d="M0 0H9V9H0Z" clip-rule="evenodd"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/>""", "clip-rule")]
     public void Unsupported_features_throw_not_supported_naming_them(string elements, string feature)
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() => SvgImage.FromText(Open + elements + "</svg>"));

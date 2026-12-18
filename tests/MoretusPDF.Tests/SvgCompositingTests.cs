@@ -101,4 +101,74 @@ public sealed class SvgCompositingTests
         // veraPDF last: without it, the check skips the test.
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
+
+    [Theory]
+    [InlineData("""<path d="M10 10H60V60H10Z"/><path d="M40 40V90H90V40Z"/>""")]
+    [InlineData("""<rect x="10" y="10" width="50" height="50"/><rect x="-90" y="40" width="50" height="50" transform="scale(-1 1)"/>""")]
+    [InlineData("""<polygon points="10,10 60,10 60,60 10,60"/><polygon points="40,40 40,90 90,90 90,40"/>""")]
+    public void Clip_children_winding_against_each_other_clip_to_their_exact_union(string children)
+    {
+        byte[] pdf = Draw($"""<clipPath id="c">{children}</clipPath><rect width="100" height="100" fill="blue" clip-path="url(#c)"/>""", "svg-clip-opposing.pdf");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal(SKColors.Blue, Pixel(page, 20, 20));
+        Assert.Equal(SKColors.Blue, Pixel(page, 50, 50));
+        Assert.Equal(SKColors.Blue, Pixel(page, 80, 80));
+        Assert.Equal(SKColors.White, Pixel(page, 80, 20));
+        Assert.Equal(SKColors.White, Pixel(page, 20, 80));
+    }
+
+    [Fact]
+    public void An_even_odd_clip_child_keeps_its_own_rule_in_a_union()
+    {
+        // A donut (its hole cut by the even-odd rule) and a small square inside the hole.
+        byte[] pdf = Draw(
+            """<clipPath id="c"><path clip-rule="evenodd" d="M10 10H90V90H10Z M30 30H70V70H30Z"/><rect x="45" y="45" width="10" height="10"/></clipPath><rect width="100" height="100" fill="blue" clip-path="url(#c)"/>""",
+            "svg-clip-evenodd-union.pdf");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal(SKColors.Blue, Pixel(page, 20, 20));
+        Assert.Equal(SKColors.White, Pixel(page, 35, 35));
+        Assert.Equal(SKColors.Blue, Pixel(page, 50, 50));
+        Assert.Equal(SKColors.White, Pixel(page, 5, 5));
+    }
+
+    [Fact]
+    public void A_union_clip_is_a_soft_mask_and_nested_clips_still_intersect()
+    {
+        byte[] pdf = Draw(
+            """
+            <clipPath id="outer"><rect width="50" height="100"/></clipPath>
+            <clipPath id="c"><path d="M10 10H60V60H10Z"/><path d="M40 40V90H90V40Z"/></clipPath>
+            <g clip-path="url(#outer)"><g opacity="0.5"><rect width="100" height="100" fill="blue" clip-path="url(#c)"/></g></g>
+            """,
+            "svg-clip-nested-mask.pdf");
+
+        string file = Encoding.Latin1.GetString(pdf);
+        Assert.Contains("/SMask << /Type /Mask /S /Alpha /G ", file, StringComparison.Ordinal);
+        Placed.AssertBalancedGraphicsState(pdf);
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        SKColor inside = Pixel(page, 45, 45);
+        Assert.Equal(255, inside.Blue);
+        Assert.InRange((int)inside.Red, 120, 135);
+        Assert.Equal(SKColors.White, Pixel(page, 55, 55));
+        Assert.Equal(SKColors.White, Pixel(page, 80, 20));
+    }
+
+    [Fact]
+    public void A_union_clip_in_a_PDFA_document_stays_valid()
+    {
+        byte[] pdf = Document
+            .Create(container => container.Page(page => page.Content().Width(50).Svg(
+                Open + """<clipPath id="c"><path d="M10 10H60V60H10Z"/><path d="M40 40V90H90V40Z"/></clipPath><rect width="100" height="100" fill="blue" clip-path="url(#c)"/></svg>""")))
+            .WithMetadata(new DocumentMetadata { Title = "SVG", CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_2B })
+            .GeneratePdf();
+        Assets.Save("svg-pdfa-clip-mask.pdf", pdf);
+        Assert.Contains("/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+
+        // veraPDF last: without it, the check skips the test.
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
 }

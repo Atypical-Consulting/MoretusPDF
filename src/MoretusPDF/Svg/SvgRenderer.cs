@@ -148,23 +148,19 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             Writer.Concatenate(matrix);
         }
 
-        if (clipPath is not null)
-        {
-            Clip(clipPath);
-        }
-
+        string? mask = clipPath is not null ? Clip(clipPath) : null;
         switch (node.Name)
         {
             case "g" or "a":
-                Composite(style, container: true, mask: null, inner => RenderChildren(node, inner));
+                Composite(style, container: true, mask, inner => RenderChildren(node, inner));
                 break;
             case "use":
-                Composite(style, container: true, mask: null, inner => Use(node, inner));
+                Composite(style, container: true, mask, inner => Use(node, inner));
                 break;
             case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
                 if (Geometry(node) is { Count: > 0 } path)
                 {
-                    Shape(path, style, fillable: node.Name != "line");
+                    Composite(style, container: false, mask, inner => Shape(path, inner, fillable: node.Name != "line"));
                 }
 
                 break;
@@ -244,8 +240,14 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         Composite(style, container: true, mask: null, inner => RenderChildren(symbol, inner));
     }
 
-    /// <summary>Intersects the clipping region with a clipPath (user space units only): the union of its shapes.</summary>
-    private void Clip(string reference)
+    /// <summary>
+    /// Clips to a clipPath (user space units only): the union of its shapes. One outline, or basic
+    /// shapes that all wind the same way, intersect the clipping region directly (W n) and this
+    /// returns null. Otherwise outlines could cancel where they overlap under one fill rule, so the
+    /// union becomes an alpha soft mask, each outline filled with its own rule; this returns the
+    /// mask's name, for the element's content to be drawn as a group through it.
+    /// </summary>
+    private string? Clip(string reference)
     {
         string id = reference.StartsWith("url(", StringComparison.Ordinal) && reference is [.., ')']
             ? reference[4..^1].Trim().Trim('"', '\'')
@@ -268,10 +270,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             throw new NotSupportedException("SVG clip-path on a <clipPath> is not supported.");
         }
 
-        List<SvgSegment> region = [];
-        int outlines = 0;
-        bool evenOdd = false;
-        bool evenOddPath = false;
+        List<(IReadOnlyList<SvgSegment> Path, bool EvenOdd)> outlines = [];
+        bool sameWinding = true;
+        int orientation = 0;
         foreach (SvgNode child in clipPath.Children)
         {
             if (!child.IsSvg || child.Name is "title" or "desc" or "metadata")
@@ -293,23 +294,33 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             if (displayed && style.Visible && Geometry(child) is { Count: > 0 } path)
             {
                 Affine matrix = child.Attribute("transform") is string own ? SvgParser.ParseTransform(own).Then(outer) : outer;
-                region.AddRange(path.Select(segment => Transformed(segment, matrix)));
-                outlines++;
-                evenOdd = style.ClipEvenOdd;
-                evenOddPath |= style.ClipEvenOdd && child.Name is "path" or "polyline" or "polygon";
+                outlines.Add(([.. path.Select(segment => Transformed(segment, matrix))], style.ClipEvenOdd));
+
+                // Rectangles and ellipses are written with one winding, which a mirroring transform
+                // reverses; a line encloses nothing. Paths, polylines and polygons wind any way.
+                if (child.Name is "rect" or "circle" or "ellipse")
+                {
+                    int sign = Math.Sign((matrix.A * matrix.D) - (matrix.B * matrix.C));
+                    sameWinding &= sign != 0 && (orientation == 0 || orientation == sign);
+                    orientation = sign;
+                }
+                else if (child.Name != "line")
+                {
+                    sameWinding = false;
+                }
             }
         }
 
-        // One PDF clip takes one fill rule over the joined outlines. With several children the
-        // union needs the nonzero rule (basic shapes all wind the same way, so their overlaps
-        // stay inside); an even-odd path among several children cannot be expressed that way.
-        if (outlines > 1 && evenOddPath)
+        if (outlines.Count > 1 && !sameWinding)
         {
-            throw new NotSupportedException("SVG clip-rule=\"evenodd\" on a path in a <clipPath> with several children is not supported.");
+            return Writer.Mask(outlines);
         }
 
-        // An empty clipPath clips everything away.
-        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), outlines == 1 && evenOdd);
+        // An empty clipPath clips everything away. Joined outlines that wind the same way take the
+        // nonzero rule, so their overlaps stay inside.
+        List<SvgSegment> region = [.. outlines.SelectMany(outline => outline.Path)];
+        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), outlines is [{ EvenOdd: true }]);
+        return null;
     }
 
     private static SvgSegment Transformed(SvgSegment segment, Affine matrix)
