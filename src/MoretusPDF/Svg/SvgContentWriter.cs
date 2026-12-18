@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MoretusPDF.Fonts;
 using MoretusPDF.Rendering;
 using static MoretusPDF.Pdf.PdfFormat;
 
@@ -119,37 +120,7 @@ internal sealed class SvgContentWriter
 
         if (stroke is not null)
         {
-            Ink(stroke.Ink, stroking: true);
-            Numbers(stroke.Width);
-            content.Append("w\n");
-            if (stroke.Cap != 0)
-            {
-                content.Append(stroke.Cap == 1 ? "1 J\n" : "2 J\n");
-            }
-
-            if (stroke.Join != 0)
-            {
-                content.Append(stroke.Join == 1 ? "1 j\n" : "2 j\n");
-            }
-            else
-            {
-                Numbers(stroke.MiterLimit);
-                content.Append("M\n");
-            }
-
-            if (stroke.Dashes is double[] dashes)
-            {
-                content.Append('[');
-                foreach (double dash in dashes)
-                {
-                    AppendNum(content, SvgNumbers.Check(dash, "stroke-dasharray"));
-                    content.Append(' ');
-                }
-
-                content.Append("] ");
-                Numbers(SvgNumbers.Check(stroke.DashOffset, "stroke-dashoffset"));
-                content.Append("d\n");
-            }
+            Stroking(stroke);
         }
 
         Path(path);
@@ -167,6 +138,113 @@ internal sealed class SvgContentWriter
             content.Append("Q\n");
         }
     }
+
+    /// <summary>Selects the stroke's colour or pattern, width, cap, join, miter limit and dashes.</summary>
+    private void Stroking(SvgStroke stroke)
+    {
+        Ink(stroke.Ink, stroking: true);
+        Numbers(stroke.Width);
+        content.Append("w\n");
+        if (stroke.Cap != 0)
+        {
+            content.Append(stroke.Cap == 1 ? "1 J\n" : "2 J\n");
+        }
+
+        if (stroke.Join != 0)
+        {
+            content.Append(stroke.Join == 1 ? "1 j\n" : "2 j\n");
+        }
+        else
+        {
+            Numbers(stroke.MiterLimit);
+            content.Append("M\n");
+        }
+
+        if (stroke.Dashes is double[] dashes)
+        {
+            content.Append('[');
+            foreach (double dash in dashes)
+            {
+                AppendNum(content, SvgNumbers.Check(dash, "stroke-dasharray"));
+                content.Append(' ');
+            }
+
+            content.Append("] ");
+            Numbers(SvgNumbers.Check(stroke.DashOffset, "stroke-dashoffset"));
+            content.Append("d\n");
+        }
+    }
+
+    /// <summary>
+    /// Fills and/or strokes glyphs (text rendering mode 0, 1 or 2) on a baseline starting at the
+    /// text's position, in user space where y grows downwards. The glyph codes depend on the document,
+    /// so the TJ array is a marker until <see cref="SvgDrawing.Show"/> writes it. The text state is
+    /// set inside q/Q so that nothing leaks to the next shape.
+    /// </summary>
+    public void DrawText(SvgTextShow text, SvgInk? fill, double fillAlpha, SvgStroke? stroke, double strokeAlpha)
+    {
+        (double formX, double formY) = Transform.Apply(text.X, text.Y);
+        if (!(Math.Abs(formX) <= SvgNumbers.Limit && Math.Abs(formY) <= SvgNumbers.Limit))
+        {
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"SVG text position ({text.X}, {text.Y}) is out of range."));
+        }
+
+        // Synthetic bold, as the text engine draws it: the glyphs are also stroked with their fill.
+        bool embolden = text.Font.SyntheticBold && stroke is null && fill is not null;
+        double fillOpacity = fill is null ? 1 : Math.Round(Math.Clamp(fillAlpha, 0, 1), 4);
+        double strokeOpacity = stroke is not null ? Math.Round(Math.Clamp(strokeAlpha, 0, 1), 4) : embolden ? fillOpacity : 1;
+        content.Append("q\n");
+        if (fillOpacity < 1 || strokeOpacity < 1)
+        {
+            content.Append('/').Append(State(fillOpacity, strokeOpacity, null).Name).Append(" gs\n");
+        }
+
+        if (fill is SvgInk fillInk)
+        {
+            Ink(fillInk, stroking: false);
+            if (embolden)
+            {
+                Ink(fillInk, stroking: true);
+                Numbers(text.Size * 0.03);
+                content.Append("w\n");
+            }
+        }
+
+        if (stroke is not null)
+        {
+            Stroking(stroke);
+        }
+
+        int font = fonts.IndexOf(text.Font.Font);
+        if (font < 0)
+        {
+            font = fonts.Count;
+            fonts.Add(text.Font.Font);
+        }
+
+        content.Append(CultureInfo.InvariantCulture, $"BT\n/T{font + 1} ");
+        Numbers(SvgNumbers.Check(text.Size, "font-size"));
+        content.Append("Tf\n");
+        if (fill is null || stroke is not null || embolden)
+        {
+            content.Append(fill is null ? "1 Tr\n" : "2 Tr\n");
+        }
+
+        if (text.LetterSpacing != 0)
+        {
+            Numbers(SvgNumbers.Check(text.LetterSpacing, "letter-spacing"));
+            content.Append("Tc\n");
+        }
+
+        content.Append(text.Font.SyntheticItalic ? "1 0 0.2 -1 " : "1 0 0 -1 ");
+        Numbers(text.X, text.Y);
+        content.Append(CultureInfo.InvariantCulture, $"Tm\n[{(char)SvgDrawing.RunMarker}{runs.Count}{(char)SvgDrawing.RunMarker}] TJ\nET\nQ\n");
+        runs.Add(new SvgGlyphRun(font, text.Glyphs));
+    }
+
+    // The fonts and glyph runs of the text drawn so far.
+    private readonly List<OpenTypeFont> fonts = [];
+    private readonly List<SvgGlyphRun> runs = [];
 
     /// <summary>Selects the colour or pattern a fill (rg, scn) or a stroke (RG, SCN) paints with.</summary>
     private void Ink(SvgInk ink, bool stroking)
@@ -220,7 +298,7 @@ internal sealed class SvgContentWriter
     }
 
     public SvgDrawing ToDrawing(float width, float height) =>
-        new(width, height, Encoding.ASCII.GetBytes(content.ToString()), [.. alphas.Values], [.. forms.Select(form => Bounded(form, width, height))], invoked, patterns);
+        new(width, height, Encoding.ASCII.GetBytes(content.ToString()), [.. alphas.Values], [.. forms.Select(form => Bounded(form, width, height))], invoked, patterns, fonts, runs);
 
     /// <summary>
     /// Starts a transparency group: what is written until <see cref="EndGroup"/> goes to a form that

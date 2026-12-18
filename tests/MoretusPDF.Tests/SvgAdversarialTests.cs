@@ -121,8 +121,6 @@ public sealed class SvgAdversarialTests
     }
 
     [Theory]
-    [InlineData("""<text x="10" y="10">Hello</text>""", "<text>")]
-    [InlineData("""<g><tspan>Hello</tspan></g>""", "<tspan>")]
     [InlineData("""<image href="logo.png" width="10" height="10"/>""", "<image>")]
     [InlineData("""<foreignObject width="10" height="10"/>""", "<foreignObject>")]
     [InlineData("""<switch><rect width="10" height="10"/></switch>""", "<switch>")]

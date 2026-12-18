@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using MoretusPDF.Drawing;
 using MoretusPDF.Elements;
+using MoretusPDF.Fonts;
 using MoretusPDF.Rendering;
 
 namespace MoretusPDF.Svg;
@@ -11,6 +12,12 @@ namespace MoretusPDF.Svg;
 /// the style of the element holding them and the origin of their baseline in user space.
 /// </summary>
 internal sealed record SvgPlacedText(Piece Piece, SvgStyle Style, double X, double Y);
+
+/// <summary>Glyphs a drawing shows with one TJ: the index of their font in <see cref="SvgDrawing.Fonts"/>, and the glyphs with their kerning.</summary>
+internal sealed record SvgGlyphRun(int Font, ShapedGlyph[] Glyphs);
+
+/// <summary>Glyphs to show: their font, size, letter spacing and baseline origin in user space.</summary>
+internal sealed record SvgTextShow(ResolvedFont Font, ShapedGlyph[] Glyphs, double Size, double X, double Y, double LetterSpacing);
 
 /// <summary>The text and tspan elements: whitespace, positioning, text chunks and anchors.</summary>
 internal sealed partial class SvgRenderer
@@ -102,6 +109,47 @@ internal sealed partial class SvgRenderer
 
         Anchor(placed, chunk, anchor, x);
         return placed;
+    }
+
+    /// <summary>
+    /// Draws a text element: each piece is painted like a shape (fill, stroke, opacities, gradients
+    /// and patterns), and paint servers in bounding box units fit the box of the whole text element.
+    /// </summary>
+    private void Text(SvgNode text, SvgStyle style)
+    {
+        List<SvgPlacedText> placed = Layout(text, style);
+        if (placed.Count == 0)
+        {
+            return;
+        }
+
+        double left = double.MaxValue;
+        double top = double.MaxValue;
+        double right = double.MinValue;
+        double bottom = double.MinValue;
+        foreach (SvgPlacedText piece in placed)
+        {
+            OpenTypeFont font = piece.Piece.Font.Font;
+            double scale = piece.Style.FontSize / font.UnitsPerEm;
+            left = Math.Min(left, piece.X);
+            right = Math.Max(right, piece.X + piece.Piece.Width);
+            top = Math.Min(top, piece.Y - (font.Ascender * scale));
+            bottom = Math.Max(bottom, piece.Y - (font.Descender * scale));
+        }
+
+        List<SvgSegment> box =
+        [
+            SvgSegment.Move(left, top),
+            SvgSegment.Line(right, top),
+            SvgSegment.Line(right, bottom),
+            SvgSegment.Line(left, bottom),
+            SvgSegment.Close,
+        ];
+        foreach (SvgPlacedText piece in placed)
+        {
+            SvgTextShow show = new(piece.Piece.Font, piece.Piece.Glyphs, piece.Style.FontSize, piece.X, piece.Y, piece.Style.LetterSpacing);
+            Shape(box, piece.Style, fillable: true, show);
+        }
     }
 
     /// <summary>Shifts the pieces of a text chunk (from <paramref name="chunk"/> on, ending at <paramref name="end"/>) by its anchor.</summary>

@@ -150,14 +150,16 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
 
     private void RenderElement(SvgNode node, SvgStyle inherited)
     {
-        // Foreign (editor) elements, descriptions and definitions are not drawn where they stand.
+        // Foreign (editor) elements, descriptions, definitions and style sheets are not drawn where
+        // they stand; neither is a tspan outside a text element.
         if (!node.IsSvg || node.Name is "title" or "desc" or "metadata" or "defs" or "clipPath" or "symbol"
-            or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" or "view" or "cursor")
+            or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" or "view" or "cursor"
+            or "tspan")
         {
             return;
         }
 
-        if (node.Name is not ("g" or "a" or "use" or "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon"))
+        if (node.Name is not ("g" or "a" or "use" or "text" or "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon"))
         {
             throw new NotSupportedException($"SVG <{node.Name}> is not supported.");
         }
@@ -181,14 +183,15 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         }
 
         string? mask = clipPath is not null ? Clip(clipPath) : null;
-        List<SvgSegment>? path = node.Name is "g" or "a" or "use" ? null : Geometry(node);
+        bool container = node.Name is "g" or "a" or "use" or "text";
+        List<SvgSegment>? path = container ? null : Geometry(node);
         if (path is { Count: 0 })
         {
             path = null;
         }
 
-        bool grouped = (path is not null || node.Name is "g" or "a" or "use")
-            && BeginComposite(style, container: path is null, mask);
+        // A text element is a container: its runs of glyphs composite as one when it has an opacity.
+        bool grouped = (path is not null || container) && BeginComposite(style, container: path is null, mask);
         SvgStyle inner = grouped ? style with { Opacity = 1 } : style;
         switch (node.Name)
         {
@@ -197,6 +200,9 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
                 break;
             case "use":
                 Use(node, inner);
+                break;
+            case "text":
+                Text(node, inner);
                 break;
             default:
                 if (path is not null)
@@ -383,6 +389,11 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         if (childClip is not null)
         {
             throw new NotSupportedException("SVG clip-path inside a <clipPath> is not supported.");
+        }
+
+        if (child.Name == "text")
+        {
+            throw new NotSupportedException("SVG <text> inside a <clipPath> is not supported.");
         }
 
         if (!displayed || !style.Visible || Geometry(child) is not { Count: > 0 } path)
@@ -825,7 +836,11 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         }
     }
 
-    private void Shape(List<SvgSegment> path, SvgStyle style, bool fillable)
+    /// <summary>
+    /// Paints a shape's path, or, with <paramref name="text"/>, glyphs whose bounding box is
+    /// <paramref name="path"/> (gradients and patterns in bounding box units fit it).
+    /// </summary>
+    private void Shape(List<SvgSegment> path, SvgStyle style, bool fillable, SvgTextShow? text = null)
     {
         if (!style.Visible)
         {
@@ -855,7 +870,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             SvgInk? strokeInk = stroke is null ? null : Ink(stroke);
             if (fillInk is not null || strokeInk is not null)
             {
-                Writer.Draw(path, fillInk, fillAlpha, style.FillEvenOdd, strokeInk is SvgInk ink ? Outline(ink, style) : null, strokeAlpha);
+                Emit(path, text, fillInk, fillAlpha, style.FillEvenOdd, strokeInk is SvgInk ink ? Outline(ink, style) : null, strokeAlpha);
             }
 
             return;
@@ -864,12 +879,25 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         // A gradient whose stops vary in opacity draws through a soft mask: fill and stroke apart.
         if (fill is not null)
         {
-            Masked(path, fill, fillAlpha, style, stroking: false);
+            Masked(path, text, fill, fillAlpha, style, stroking: false);
         }
 
         if (stroke is not null)
         {
-            Masked(path, stroke, strokeAlpha, style, stroking: true);
+            Masked(path, text, stroke, strokeAlpha, style, stroking: true);
+        }
+    }
+
+    /// <summary>Writes a path, or the glyphs of <paramref name="text"/>, with a fill and/or a stroke.</summary>
+    private void Emit(List<SvgSegment> path, SvgTextShow? text, SvgInk? fill, double fillAlpha, bool evenOdd, SvgStroke? stroke, double strokeAlpha)
+    {
+        if (text is null)
+        {
+            Writer.Draw(path, fill, fillAlpha, evenOdd, stroke, strokeAlpha);
+        }
+        else
+        {
+            Writer.DrawText(text, fill, fillAlpha, stroke, strokeAlpha);
         }
     }
 
@@ -877,11 +905,11 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     /// Fills or strokes a path with a brush whose opacities vary: they paint a luminosity soft mask
     /// (white where opaque), and the colours paint a group drawn through it.
     /// </summary>
-    private void Masked(List<SvgSegment> path, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
+    private void Masked(List<SvgSegment> path, SvgTextShow? text, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
     {
         if (brush.Opacities is not SvgShading opacities)
         {
-            Fill(path, brush, alpha, style, stroking);
+            Fill(path, text, brush, alpha, style, stroking);
             return;
         }
 
@@ -891,15 +919,15 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             return;
         }
 
-        Fill(path, brush with { Shading = opacities, Opacities = null }, 1, style, stroking);
+        Fill(path, text, brush with { Shading = opacities, Opacities = null }, 1, style, stroking);
         string mask = Writer.EndMask();
         _ = Writer.BeginGroup();
-        Fill(path, brush with { Opacities = null }, 1, style, stroking);
+        Fill(path, text, brush with { Opacities = null }, 1, style, stroking);
         Writer.EndGroup(alpha, mask);
     }
 
     /// <summary>Fills, or strokes, a path with one brush.</summary>
-    private void Fill(List<SvgSegment> path, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
+    private void Fill(List<SvgSegment> path, SvgTextShow? text, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
     {
         if (Ink(brush) is not SvgInk ink)
         {
@@ -908,11 +936,11 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
 
         if (stroking)
         {
-            Writer.Draw(path, null, 0, evenOdd: false, Outline(ink, style), alpha);
+            Emit(path, text, null, 0, evenOdd: false, Outline(ink, style), alpha);
         }
         else
         {
-            Writer.Draw(path, ink, alpha, style.FillEvenOdd, null, 0);
+            Emit(path, text, ink, alpha, style.FillEvenOdd, null, 0);
         }
     }
 
