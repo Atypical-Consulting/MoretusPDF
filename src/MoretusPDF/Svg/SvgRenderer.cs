@@ -58,8 +58,12 @@ internal sealed record SvgStyle(
     /// <summary>True under xml:space="preserve": spaces are kept, not collapsed.</summary>
     public bool PreserveSpace { get; init; }
 
-    /// <summary>A text property set to a value text cannot be drawn with, as name="value"; it throws only where text is drawn.</summary>
-    public string? UnsupportedText { get; init; }
+    /// <summary>
+    /// The text properties set to a value text cannot be drawn with, by property: the message, and
+    /// whether the value is invalid (else unsupported). They throw only where text is drawn, so an
+    /// SVG without text never fails over them; a later valid value of the property clears its entry.
+    /// </summary>
+    public System.Collections.Immutable.ImmutableSortedDictionary<string, (string Message, bool Invalid)>? TextProblems { get; init; }
 }
 
 /// <summary>Walks the element tree, resolving styles and transforms, and writes what it draws.</summary>

@@ -126,7 +126,7 @@ internal static class SvgPaintServers
         (double, double, double, double)? viewBox = Attribute(chain, "viewBox") is string box4 ? SvgParser.ViewBox(box4) : null;
 
         // The content of the first pattern in the chain that has any.
-        SvgNode content = chain.FirstOrDefault(node => node.Children.Any(child => child.IsSvg && child.Name is not ("title" or "desc" or "metadata"))) ?? server;
+        SvgNode content = chain.FirstOrDefault(node => node.Children.Any(child => child.IsSvg && child.Name is not ("title" or "desc" or "metadata" or "style"))) ?? server;
         return new SvgPatternTile(content, box, contentBox, x, y, width, height, transform, viewBox, Attribute(chain, "preserveAspectRatio"));
     }
 

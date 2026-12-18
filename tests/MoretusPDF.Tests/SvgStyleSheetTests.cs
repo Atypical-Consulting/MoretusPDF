@@ -95,6 +95,9 @@ public sealed class SvgStyleSheetTests
     [InlineData("@media print { rect { fill: red } }", "@media")]
     [InlineData("@import url(more.css);", "@import")]
     [InlineData("@font-face { font-family: x }", "@font-face")]
+    [InlineData("rect. { fill: red }", "rect.")]
+    [InlineData(".a# { fill: red }", ".a#")]
+    [InlineData("text { dx: 5 }", "dx")]
     public void Unsupported_selectors_and_at_rules_throw_not_supported_naming_them(string sheet, string feature)
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() => SvgImage.FromText(Open + $"<style>{sheet}</style></svg>"));
@@ -120,6 +123,29 @@ public sealed class SvgStyleSheetTests
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + $"""<style id="s">{sheet}</style></svg>"""));
         Assert.Contains(part, error.Message, StringComparison.Ordinal);
         Assert.Contains("(in <style id=\"s\">)", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_style_element_in_a_pattern_does_not_hide_the_tile_it_inherits()
+    {
+        byte[] pdf = Draw("""
+            <pattern id="p1" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="lime"/></pattern>
+            <pattern id="p2" href="#p1"><style>.a { fill: red }</style></pattern>
+            <rect width="10" height="10" fill="url(#p2)"/>
+            """);
+
+        // The tile is p1's lime square, not p2's empty content.
+        using SkiaSharp.SKBitmap page = Visual.Render(pdf, 0);
+        SkiaSharp.SKColor pixel = page.GetPixel((int)(25 * Visual.Dpi / 72.0), (int)(25 * Visual.Dpi / 72.0));
+        Assert.Equal((0, 255, 0), (pixel.Red, pixel.Green, pixel.Blue));
+    }
+
+    [Fact]
+    public void Too_many_selectors_throw_invalid_data()
+    {
+        string rules = string.Concat(Enumerable.Range(0, 10_001).Select(index => $".c{index} {{ fill: red }} "));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + $"<style>{rules}</style></svg>"));
+        Assert.Contains("10000 selectors", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

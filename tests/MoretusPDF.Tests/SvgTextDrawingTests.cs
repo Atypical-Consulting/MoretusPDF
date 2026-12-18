@@ -144,6 +144,45 @@ public sealed class SvgTextDrawingTests
         Assert.Equal(["Hello", "Hello", "Hello"], Placed.Words(pdf).Select(word => word.Text));
     }
 
+    [Fact]
+    public void Drawings_that_differ_only_in_their_words_are_written_apart()
+    {
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Width(100).Svg(Open + """<text y="20">Hello</text></svg>""");
+            column.Item().Width(100).Svg(Open + """<text y="20">World</text></svg>""");
+        }));
+        Assets.Save("svg-text-two-drawings.pdf", pdf);
+
+        Assert.Equal(2, CountOf(Text(pdf), "/Subtype /Form"));
+        Assert.Equal(["Hello", "World"], Placed.Words(pdf).Select(word => word.Text));
+    }
+
+    [Fact]
+    public void Text_out_of_range_is_invalid_data()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + """<text x="1e300" y="10">A</text></svg>"""));
+        Assert.Contains("out of range", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""<g font-weight="initial" style="font-size: 1zz"><rect width="10" height="10"/></g>""")]
+    [InlineData("""<g style="letter-spacing: 1vw; font-size: 1q"><rect width="10" height="10"/></g>""")]
+    public void Invalid_text_properties_on_elements_without_text_do_not_fail(string elements) =>
+        Assert.NotNull(SvgImage.FromText(Open + elements + "</svg>"));
+
+    [Theory]
+    [InlineData("""<g font-weight="heavy"><text>A</text></g>""", "heavy")]
+    [InlineData("""<g text-decoration="underline" baseline-shift="super"><text baseline-shift="baseline">Hi</text></g>""", "text-decoration")]
+    [InlineData("""<text style="shape-inside: url(#r); white-space: pre">A</text>""", "shape-inside")]
+    [InlineData("""<text inline-size="200">A</text>""", "inline-size")]
+    public void Text_problems_inherited_from_any_ancestor_throw_where_text_is_drawn(string elements, string property)
+    {
+        Exception error = Assert.ThrowsAny<Exception>(() => SvgImage.FromText(Open + elements + "</svg>"));
+        Assert.True(error is NotSupportedException or InvalidDataException, error.GetType().Name);
+        Assert.Contains(property, error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("""<text y="50" stroke="blue">A</text>""", "2 Tr")]
     [InlineData("""<text y="50" fill="none" stroke="blue" stroke-width="0.5">A</text>""", "1 Tr")]
@@ -197,6 +236,9 @@ public sealed class SvgTextDrawingTests
 
         Assert.Contains("/S /Luminosity", Text(pdf), StringComparison.Ordinal);
         Assert.Equal(2, CountOf(Contents(pdf), "BT"));
+
+        // The mask's content shows text too, so its form names the font.
+        Assert.Contains(RawPdf.Streams(pdf), stream => stream.Dictionary.Contains("/CS /DeviceRGB", StringComparison.Ordinal) && stream.Dictionary.Contains("/Font <<", StringComparison.Ordinal));
     }
 
     [Fact]

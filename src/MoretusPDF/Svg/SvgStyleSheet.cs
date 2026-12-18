@@ -254,7 +254,8 @@ internal static class SvgStyleSheet
         // Geometry is read from attributes only: a sheet setting it would be silently ignored.
         foreach (SvgDeclaration declaration in declarations)
         {
-            if (declaration.Name is "x" or "y" or "width" or "height" or "r" or "rx" or "ry" or "cx" or "cy" or "d" or "transform" or "points" or "x1" or "y1" or "x2" or "y2")
+            if (declaration.Name is "x" or "y" or "width" or "height" or "r" or "rx" or "ry" or "cx" or "cy" or "d" or "transform" or "points" or "x1" or "y1" or "x2" or "y2"
+                or "dx" or "dy" or "rotate" or "textLength" or "lengthAdjust" or "fx" or "fy" or "fr")
             {
                 throw new NotSupportedException($"SVG <style> property '{declaration.Name}' is not supported; give it as an attribute.");
             }
@@ -270,13 +271,15 @@ internal static class SvgStyleSheet
             string? name = Identifier(text, ref position);
             if (name is null)
             {
+                // A '.' or '#' with no name after it: not a selector this subset reads.
+                position = -1;
                 break;
             }
 
             (kind == '.' ? classes : ids).Add(name);
         }
 
-        if (position < text.Length || (element is null && classes.Count == 0 && ids.Count == 0))
+        if (position < 0 || position < text.Length || (element is null && classes.Count == 0 && ids.Count == 0))
         {
             throw new NotSupportedException($"SVG <style> selector '{text}' is not supported: only element, class and id selectors and their combinations (rect.a#b) are.");
         }

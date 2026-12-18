@@ -74,10 +74,7 @@ internal sealed partial class SvgRenderer
                 end++;
             }
 
-            if (first.Style.UnsupportedText is string unsupported)
-            {
-                throw new NotSupportedException($"SVG text with {unsupported} is not supported.");
-            }
+            ThrowProblems(first.Style);
 
             if (first.X is not null || first.Y is not null)
             {
@@ -220,6 +217,7 @@ internal sealed partial class SvgRenderer
                         try
                         {
                             SvgStyle inner = Compute(child, style, out bool displayed, out string? clipPath);
+                            ThrowProblems(inner);
                             if (clipPath is not null)
                             {
                                 throw new NotSupportedException($"SVG clip-path on <{child.Name}> inside <text> is not supported.");
@@ -318,45 +316,70 @@ internal sealed partial class SvgRenderer
         return resolved;
     }
 
-    /// <summary>Applies one text property (font, anchor, spacing, xml:space); other names leave the style as it is.</summary>
+    /// <summary>
+    /// Applies one text property (font, anchor, spacing, xml:space); other names leave the style as
+    /// it is. A value that is invalid, or that text cannot be drawn with, is recorded rather than
+    /// thrown (<see cref="SvgStyle.TextProblems"/>): it fails only where text is drawn.
+    /// </summary>
     private SvgStyle ComputeText(SvgStyle style, string name, string value)
     {
-        switch (name)
+        try
         {
-            case "font-family":
-                string[] families = [.. value.Split(',').Select(family => family.Trim().Trim('"', '\'').Trim()).Where(family => family.Length > 0)];
-                return style with { FontFamilies = families.Length == 0 ? null : families };
-            case "font-size":
-                double size = FontSize(value, style.FontSize);
-                return size >= 0 ? style with { FontSize = size } : style;
-            case "font-weight":
-                return style with { FontWeight = Weight(value, style.FontWeight) };
-            case "font-style":
-                return style with { FontItalic = value != "normal" };
-            case "text-anchor":
-                return style with { TextAnchor = value switch { "middle" => 1, "end" => 2, _ => 0 } };
-            case "letter-spacing":
-                return style with { LetterSpacing = value == "normal" ? 0 : FontRelative(value, style.FontSize, diagonal) };
-            case "xml:space":
-                return style with { PreserveSpace = value == "preserve" };
-            case "font" or "font-variant" or "text-decoration" or "dominant-baseline" or "alignment-baseline" or "baseline-shift"
-                or "writing-mode" or "word-spacing" or "direction" or "unicode-bidi" or "text-transform":
-                bool drawn = (name, value) switch
-                {
-                    ("font-variant" or "unicode-bidi" or "word-spacing", "normal") => true,
-                    ("text-decoration" or "text-transform", "none") => true,
-                    ("dominant-baseline" or "alignment-baseline", "auto" or "alphabetic" or "baseline") => true,
-                    ("baseline-shift", "baseline" or "0") => true,
-                    ("writing-mode", "horizontal-tb" or "lr" or "lr-tb") => true,
-                    ("word-spacing", "0") => true,
-                    ("direction", "ltr") => true,
-                    _ => false,
-                };
-                return drawn
-                    ? style.UnsupportedText?.StartsWith(name + "=", StringComparison.Ordinal) == true ? style with { UnsupportedText = null } : style
-                    : style with { UnsupportedText = $"{name}=\"{value}\"" };
-            default:
-                return style;
+            switch (name)
+            {
+                case "font-family":
+                    string[] families = [.. value.Split(',').Select(family => family.Trim().Trim('"', '\'').Trim()).Where(family => family.Length > 0)];
+                    return style with { FontFamilies = families.Length == 0 ? null : families };
+                case "font-size":
+                    double size = FontSize(value, style.FontSize);
+                    return Problem(size >= 0 ? style with { FontSize = size } : style, name, null);
+                case "font-weight":
+                    return Problem(style with { FontWeight = Weight(value, style.FontWeight) }, name, null);
+                case "font-style":
+                    return style with { FontItalic = value != "normal" };
+                case "text-anchor":
+                    return style with { TextAnchor = value switch { "middle" => 1, "end" => 2, _ => 0 } };
+                case "letter-spacing":
+                    return Problem(style with { LetterSpacing = value == "normal" ? 0 : FontRelative(value, style.FontSize, diagonal) }, name, null);
+                case "xml:space":
+                    return style with { PreserveSpace = value == "preserve" };
+                case "font" or "font-variant" or "text-decoration" or "dominant-baseline" or "alignment-baseline" or "baseline-shift"
+                    or "writing-mode" or "word-spacing" or "direction" or "unicode-bidi" or "text-transform"
+                    or "white-space" or "inline-size" or "shape-inside" or "shape-subtract" or "shape-padding" or "shape-margin":
+                    bool drawn = (name, value) switch
+                    {
+                        ("font-variant" or "unicode-bidi" or "word-spacing" or "white-space", "normal") => true,
+                        ("text-decoration" or "text-transform" or "shape-inside" or "shape-subtract", "none") => true,
+                        ("dominant-baseline" or "alignment-baseline", "auto" or "alphabetic" or "baseline") => true,
+                        ("baseline-shift", "baseline" or "0") => true,
+                        ("writing-mode", "horizontal-tb" or "lr" or "lr-tb") => true,
+                        ("word-spacing" or "inline-size" or "shape-padding" or "shape-margin", "0") => true,
+                        ("direction", "ltr") => true,
+                        _ => false,
+                    };
+                    return Problem(style, name, drawn ? null : ($"SVG text with {name}=\"{value}\" is not supported.", false));
+                default:
+                    return style;
+            }
+        }
+        catch (InvalidDataException error)
+        {
+            return Problem(style, name, (error.Message, true));
+        }
+    }
+
+    /// <summary>The style with the problem of one text property recorded, or cleared when null.</summary>
+    private static SvgStyle Problem(SvgStyle style, string name, (string Message, bool Invalid)? problem) => problem is (string, bool) recorded
+        ? style with { TextProblems = (style.TextProblems ?? System.Collections.Immutable.ImmutableSortedDictionary.Create<string, (string, bool)>(StringComparer.Ordinal)).SetItem(name, recorded) }
+        : style.TextProblems?.ContainsKey(name) == true ? style with { TextProblems = style.TextProblems.Remove(name) } : style;
+
+    /// <summary>Throws the first text problem of a style that draws text: InvalidDataException for an invalid value, else NotSupportedException.</summary>
+    private static void ThrowProblems(SvgStyle style)
+    {
+        if (style.TextProblems is { Count: > 0 } problems)
+        {
+            (string message, bool invalid) = problems.First().Value;
+            throw invalid ? new InvalidDataException(message) : new NotSupportedException(message);
         }
     }
 
@@ -380,7 +403,13 @@ internal sealed partial class SvgRenderer
     private static double FontRelative(string value, double fontSize, double percentBase)
     {
         string text = value.Trim();
-        return text.EndsWith("em", StringComparison.OrdinalIgnoreCase) && !text.EndsWith("rem", StringComparison.OrdinalIgnoreCase)
+        if (text.EndsWith("rem", StringComparison.OrdinalIgnoreCase))
+        {
+            // The root font size: SVG drawn alone has the CSS initial size, 16 px.
+            return SvgNumbers.Check(SvgPaint.ParseLength(text[..^3], 0) * 16, value);
+        }
+
+        return text.EndsWith("em", StringComparison.OrdinalIgnoreCase)
             ? SvgNumbers.Check(SvgPaint.ParseLength(text[..^2], 0) * fontSize, value)
             : text.EndsWith("ex", StringComparison.OrdinalIgnoreCase)
                 ? SvgNumbers.Check(SvgPaint.ParseLength(text[..^2], 0) * fontSize / 2, value)

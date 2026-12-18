@@ -121,6 +121,13 @@ public sealed class SvgTextTests
     }
 
     [Fact]
+    public void Rem_is_relative_to_the_initial_16_unit_size()
+    {
+        SvgPlacedText placed = Assert.Single(Layout("""<text font-size="40"><tspan font-size="1.5rem">a</tspan></text>"""));
+        Assert.Equal(24, placed.Piece.Style.Size, 0.001);
+    }
+
+    [Fact]
     public void Text_without_a_family_uses_the_first_registered_family_and_16_units()
     {
         SvgPlacedText placed = Assert.Single(Layout("""<text>a</text>"""));
