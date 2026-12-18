@@ -1,0 +1,284 @@
+@page "/metadata"
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+
+<SiteHead Route="SiteRoutes.Metadata" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Metadata.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Metadata.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0"
+                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose a PDF whose metadata to edit" Name="pdf-file"
+                      Icon="file" OnFilesAdded="files => { Load(files); }" />
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="LoadSample" disabled="@(!Fonts.IsReady)">
+                <UiIcon Name="sparkle" />
+                Try with a sample
+            </button>
+            <FontLoadingHint />
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <div id="metadata-error">
+                    <ProblemAlert Title="This file cannot be edited" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
+            }
+        </div>
+
+        @if (_original is not null && _view is not null)
+        {
+            <section id="metadata-form" class="scroll-mt-20 space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="form-heading" tabindex="-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="form-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
+                    <span class="text-sm text-base-content/60 tabular-nums">@FormatSize(_original.LongLength)</span>
+                </div>
+                <p class="text-xs text-base-content/60">
+                    Change a field and save: the file is rewritten with its pages, links, bookmarks and layers untouched.
+                    Leave a field as it is to keep it; clear it to remove it.
+                </p>
+
+                <form @onsubmit="SaveAsync" class="space-y-3">
+                    @foreach (string name in FieldNames)
+                    {
+                        string id = $"metadata-{name.ToLowerInvariant()}";
+                        <div>
+                            <label for="@id" class="text-sm font-medium">@name</label>
+                            <input id="@id" class="input input-sm mt-1 w-full" value="@_values[name]" autocomplete="off" spellcheck="false"
+                                   @oninput="e => Edit(name, e.Value?.ToString())" />
+                        </div>
+                    }
+
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                        <dt class="font-medium">Created</dt>
+                        <dd id="metadata-created" class="text-base-content/80">@DateText(_view.Created)</dd>
+                        <dt class="font-medium">Modified</dt>
+                        <dd id="metadata-modified" class="text-base-content/80">@DateText(_view.Modified)</dd>
+                    </dl>
+                    <p class="text-xs text-base-content/60">The dates are kept as they are: a rewrite does not stamp the time, so the output stays deterministic.</p>
+
+                    @if (_view.PdfAClaim is not null)
+                    {
+                        <p class="flex items-start gap-2 text-xs text-base-content/70">
+                            <UiIcon Name="warning" Class="mt-0.5 size-4 shrink-0 text-warning" />
+                            <span>This file claims @_view.PdfAClaim in its XMP metadata. A rewrite drops that packet, so the result no longer claims it.</span>
+                        </p>
+                    }
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button id="metadata-save" type="submit" class="btn btn-sm btn-primary gap-1.5" disabled="@_busy">
+                            <UiIcon Name="check" />
+                            Save changes
+                        </button>
+                        <button id="metadata-strip" type="button" class="btn btn-sm btn-outline gap-1.5" @onclick="StripAsync" disabled="@_busy">
+                            <UiIcon Name="trash" />
+                            Strip all metadata
+                        </button>
+                    </div>
+                </form>
+
+                <div id="metadata-result" aria-live="polite" class="space-y-3">
+                    @if (_result is not null)
+                    {
+                        <p class="flex items-start gap-2 text-sm">
+                            <UiIcon Name="check" Class="mt-0.5 size-4 shrink-0 text-success" />
+                            <span id="metadata-summary">@_summary</span>
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <ContinueWithMenu From="@ToolId" File="@(new WorkFile(ResultName, _result, ToolCatalog.Pdf))" />
+                            <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync">
+                                <UiIcon Name="download" />
+                                Download @ResultName
+                            </button>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <CodePanel Source="@Code" FileName="Metadata.cs" AriaLabel="C# code that edits a PDF's metadata" CopyLabel="Copy the metadata code" />
+        }
+    </div>
+
+    <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
+        <h2 id="preview-heading" class="text-lg font-semibold">@(_result is not null ? "Result" : "Preview")</h2>
+        <PdfPreview Pdf="@(_result ?? _original)" Busy="_busy" Title="PDF preview" BusyLabel="Rewriting…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-14rem)]">
+            <EmptyContent>
+                <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Drop a PDF: its metadata appears here for you to edit.</p>
+            </EmptyContent>
+        </PdfPreview>
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "metadata";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+    private static readonly string[] FieldNames = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer"];
+    private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.InvariantCulture;
+
+    private readonly Dictionary<string, string> _values = FieldNames.ToDictionary(name => name, _ => string.Empty);
+    private byte[]? _original;
+    private byte[]? _result;
+    private string _fileName = string.Empty;
+    private MetadataView? _view;
+    private string _summary = string.Empty;
+    private bool _stripped;
+    private string? _error;
+    private bool _busy;
+    private bool _revealAfterRender;
+
+    private string ResultName => $"{Path.GetFileNameWithoutExtension(_fileName)}-metadata.pdf";
+
+    private MetadataFields Edited => new()
+    {
+        Title = _values["Title"],
+        Author = _values["Author"],
+        Subject = _values["Subject"],
+        Keywords = _values["Keywords"],
+        Creator = _values["Creator"],
+        Producer = _values["Producer"],
+    };
+
+    private string Code => _view is null ? string.Empty : MetadataEditor.Code(_view.Fields, Edited, _stripped);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealAfterRender)
+        {
+            _revealAfterRender = false;
+            await Interop.RevealAsync("metadata-form");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        Load(Workspace.Receive(ToolId));
+    }
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{(bytes / 1024d).ToString("0.#", Culture)} KB",
+        _ => $"{(bytes / 1048576d).ToString("0.#", Culture)} MB",
+    };
+
+    private static string DateText(string? raw) => string.IsNullOrWhiteSpace(raw) ? "Not set" : MetadataEditor.FormatDate(raw);
+
+    private void LoadSample() => Load([new WorkFile(InspectSamples.ReportName, InspectSamples.Report(), ToolCatalog.Pdf)]);
+
+    /// <summary>Opens the first of the files: this page holds one PDF at a time.</summary>
+    private void Load(IReadOnlyList<WorkFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        WorkFile file = files[0];
+        _result = null;
+        _stripped = false;
+        _error = null;
+        if (file.Bytes.LongLength > MaxFileBytes)
+        {
+            _original = null;
+            _view = null;
+            _error = $"{file.Name} is larger than {FormatSize(MaxFileBytes)}.";
+            return;
+        }
+
+        try
+        {
+            _view = MetadataEditor.Read(file.Bytes);
+        }
+        catch (PdfInspectException exception)
+        {
+            // An unreadable file is an expected outcome, shown to the visitor: not logged as an error.
+            _original = null;
+            _view = null;
+            _error = $"{file.Name}: {exception.Message}";
+            return;
+        }
+
+        _fileName = file.Name;
+        _original = file.Bytes;
+        MetadataFields fields = _view.Fields;
+        _values["Title"] = fields.Title ?? string.Empty;
+        _values["Author"] = fields.Author ?? string.Empty;
+        _values["Subject"] = fields.Subject ?? string.Empty;
+        _values["Keywords"] = fields.Keywords ?? string.Empty;
+        _values["Creator"] = fields.Creator ?? string.Empty;
+        _values["Producer"] = fields.Producer ?? string.Empty;
+        _revealAfterRender = true;
+    }
+
+    /// <summary>A typed change makes the shown result and the C# of a strip stale: both go until the next save.</summary>
+    private void Edit(string name, string? value)
+    {
+        _values[name] = value ?? string.Empty;
+        _result = null;
+        _stripped = false;
+    }
+
+    private Task SaveAsync() => RunAsync(strip: false);
+
+    private Task StripAsync() => RunAsync(strip: true);
+
+    private async Task RunAsync(bool strip)
+    {
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; the rewrite then holds the only WebAssembly thread
+        try
+        {
+            _result = strip ? MetadataEditor.Strip(_original!) : MetadataEditor.Apply(_original!, Edited);
+            _stripped = strip;
+            _summary = strip
+                ? "Done: the file has no Info dictionary and no XMP metadata any more."
+                : "Saved: the changed fields are written, the others are as they were.";
+            if (strip)
+            {
+                // The stripped file is the file now: a later save is measured against it, not against the source.
+                _original = _result;
+                _view = MetadataEditor.Read(_result);
+                foreach (string name in FieldNames)
+                {
+                    _values[name] = string.Empty;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _result = null;
+            _error = exception is PdfInspectException ? exception.Message : $"The file could not be rewritten: {exception.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("metadata-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result);
+        }
+    }
+}
