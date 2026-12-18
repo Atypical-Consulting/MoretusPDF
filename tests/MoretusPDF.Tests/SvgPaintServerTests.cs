@@ -328,6 +328,134 @@ public sealed class SvgPaintServerTests
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
 
+    private const string Checker = """<pattern id="p" patternUnits="userSpaceOnUse" width="20" height="20"><rect width="10" height="10" fill="red"/></pattern>""";
+
+    [Fact]
+    public void A_pattern_fill_repeats_its_tile_as_a_tiling_pattern()
+    {
+        byte[] pdf = Draw(Checker + """<rect width="100" height="100" fill="url(#p)"/>""", "svg-pattern.pdf");
+
+        Assert.Contains("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 20 20] /XStep 20 /YStep 20", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(5, 5), (25, 5), (5, 25), (85, 85)])
+        {
+            Assert.Equal((255, 0, 0), Rgb(Pixel(page, x, y)));
+        }
+
+        foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(15, 5), (5, 15), (15, 15), (95, 95)])
+        {
+            Assert.Equal((255, 255, 255), Rgb(Pixel(page, x, y)));
+        }
+    }
+
+    [Fact]
+    public void A_pattern_tile_is_placed_by_its_offset_and_its_transform()
+    {
+        byte[] pdf = Draw(
+            """<pattern id="p" patternUnits="userSpaceOnUse" x="5" width="20" height="20" patternTransform="translate(0 5)"><rect width="10" height="10" fill="red"/></pattern><rect width="100" height="100" fill="url(#p)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 7, 7)));
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 27, 27)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 3, 7)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 7, 3)));
+    }
+
+    [Fact]
+    public void A_bounding_box_pattern_fits_its_tile_and_content_to_the_shape()
+    {
+        // Two tiles across the right half; the content, in bounding box units, fills each tile's left half.
+        byte[] pdf = Draw(
+            """<pattern id="p" width="0.5" height="1" patternContentUnits="objectBoundingBox"><rect width="0.25" height="1" fill="blue"/></pattern><rect x="50" width="50" height="100" fill="url(#p)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 55, 50)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 70, 50)));
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 80, 50)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 95, 50)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 25, 50)));
+    }
+
+    [Fact]
+    public void A_pattern_view_box_scales_its_content_into_the_tile()
+    {
+        byte[] pdf = Draw(
+            """<pattern id="p" patternUnits="userSpaceOnUse" width="50" height="50" viewBox="0 0 2 2"><rect width="1" height="1" fill="lime"/></pattern><rect width="100" height="100" fill="url(#p)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((0, 255, 0), Rgb(Pixel(page, 20, 20)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 30, 20)));
+        Assert.Equal((0, 255, 0), Rgb(Pixel(page, 70, 70)));
+    }
+
+    [Fact]
+    public void A_pattern_stroke_and_a_tile_with_a_gradient_and_a_translucent_group_draw()
+    {
+        byte[] pdf = Draw(
+            RedToBlue +
+            """
+            <pattern id="p" patternUnits="userSpaceOnUse" width="50" height="50">
+              <rect width="50" height="25" fill="url(#g)"/>
+              <g opacity="0.5" fill="black"><rect y="25" width="30" height="25"/><rect x="10" y="25" width="30" height="25"/></g>
+            </pattern>
+            <rect width="100" height="100" fill="url(#p)"/>
+            """,
+            "svg-pattern-content.pdf");
+
+        Assert.Contains("/PatternType 2", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("/S /Transparency", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(Pixel(page, 2, 10).Red > 220 && Pixel(page, 2, 10).Blue < 40, $"{Pixel(page, 2, 10)}");
+        Assert.True(Pixel(page, 48, 10).Blue > 220 && Pixel(page, 48, 10).Red < 40, $"{Pixel(page, 48, 10)}");
+        Assert.True(Pixel(page, 52, 10).Red > 220, $"{Pixel(page, 52, 10)}");
+
+        // The group composites once: where its two rectangles overlap it is as grey as where one is.
+        Assert.Equal(Rgb(Pixel(page, 5, 40)), Rgb(Pixel(page, 20, 40)));
+        Assert.InRange((int)Pixel(page, 20, 40).Red, 115, 140);
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 45, 40)));
+
+        byte[] stroked = Draw(Checker + """<rect x="10" y="10" width="80" height="80" fill="none" stroke="url(#p)" stroke-width="10"/>""");
+        Assert.Contains("/Pattern CS /Pa1 SCN", Contents(stroked), StringComparison.Ordinal);
+        using SKBitmap outline = Visual.Render(stroked, 0);
+        Assert.Equal((255, 0, 0), Rgb(Pixel(outline, 7, 47)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(outline, 47, 47)));
+    }
+
+    [Theory]
+    [InlineData("""<pattern id="p" width="0" height="1"><rect width="1" height="1"/></pattern>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="10"><rect width="1" height="1"/></pattern>""")]
+    public void An_empty_pattern_tile_paints_nothing(string pattern)
+    {
+        byte[] pdf = Draw(pattern + """<rect width="100" height="100" fill="url(#p)"/>""");
+
+        Assert.DoesNotContain("/Pattern", Text(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("\nf\n", Contents(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_pattern_that_paints_with_itself_is_invalid_data()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + """<pattern id="p" patternUnits="userSpaceOnUse" width="10" height="10"><rect width="5" height="5" fill="url(#p)"/></pattern><rect width="100" height="100" fill="url(#p)"/></svg>"""));
+
+        Assert.Contains("#p", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_pattern_in_a_PDFA_document_stays_valid()
+    {
+        byte[] pdf = Document
+            .Create(container => container.Page(page => page.Content().Width(50).Svg(
+                Open + Checker + """<rect width="100" height="100" fill="url(#p)" stroke="url(#p)"/></svg>""")))
+            .WithMetadata(new DocumentMetadata { Title = "SVG", CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_2B })
+            .GeneratePdf();
+        Assets.Save("svg-pdfa-pattern.pdf", pdf);
+
+        // veraPDF last: without it, the check skips the test.
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
+
     private static (int, int, int) Rgb(SKColor color) => (color.Red, color.Green, color.Blue);
 
     private static int CountOf(string text, string value)

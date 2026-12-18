@@ -566,7 +566,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         double height = bounds.Bottom - bounds.Top;
         if (server.Name == "pattern")
         {
-            throw new NotSupportedException($"SVG <{server.Name}> paint is not supported; use a solid colour.");
+            return Pattern(server, bounds.Left, bounds.Top, width, height);
         }
 
         if (!gradients.TryGetValue((server, style.Color), out SvgGradient? gradient))
@@ -599,6 +599,63 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         // Opacities that vary are drawn as a grey gradient: the luminosity of a soft mask.
         SvgShading opacities = colours with { Stops = [.. gradient.Stops.Select(stop => (stop.Offset, Grey(stop.Opacity)))] };
         return new SvgBrush(default, 1, colours, opacities);
+    }
+
+    /// <summary>
+    /// A pattern for a shape with the given bounding box: its tile in user units, how the content
+    /// fits in it, and where the tile sits (the tile's corner, then the patternTransform). Null for
+    /// a tile without width or height.
+    /// </summary>
+    private SvgBrush? Pattern(SvgNode server, double left, double top, double width, double height)
+    {
+        if (!patterns.TryGetValue(server, out SvgPatternTile? pattern))
+        {
+            pattern = SvgPaintServers.Pattern(server, ids, viewportWidth, viewportHeight);
+            patterns.Add(server, pattern);
+        }
+
+        (double x, double y, double tileWidth, double tileHeight) = pattern.BoundingBox
+            ? (left + (pattern.X * width), top + (pattern.Y * height), pattern.Width * width, pattern.Height * height)
+            : (pattern.X, pattern.Y, pattern.Width, pattern.Height);
+        if (tileWidth <= 0 || tileHeight <= 0 || (pattern.ContentBoundingBox && pattern.ViewBox is null && (width <= 0 || height <= 0)))
+        {
+            return null;
+        }
+
+        Affine content = pattern.ViewBox is (double, double, double, double) viewBox
+            ? SvgParser.ViewBoxTransform(pattern.PreserveAspectRatio, viewBox, tileWidth, tileHeight, flipY: false)
+            : pattern.ContentBoundingBox ? new Affine(width, 0, 0, height, 0, 0) : Affine.Identity;
+        SvgTileUse tile = new(server, pattern.Content, tileWidth, tileHeight, content, new Affine(1, 0, 0, 1, x, y).Then(pattern.Transform));
+        return new SvgBrush(default, 1, Tile: tile);
+    }
+
+    /// <summary>Draws a pattern's tile once per size and content fit, and returns it.</summary>
+    private SvgTile Tile(SvgTileUse use)
+    {
+        (SvgNode, double, double, Affine) key = (use.Server, use.Width, use.Height, use.Content);
+        if (tiles.TryGetValue(key, out SvgTile? tile))
+        {
+            return tile;
+        }
+
+        if (!active.Add(use.Server))
+        {
+            throw new InvalidDataException($"SVG <pattern> #{use.Server.Attribute("id")} paints with itself.");
+        }
+
+        // The content inherits from the pattern that holds it, not from the shape it paints.
+        SvgStyle style = Compute(use.Children, SvgStyle.Initial, out _, out _) with { Opacity = 1 };
+        Writer.BeginTile(use.Width, use.Height);
+        if (use.Content != Affine.Identity)
+        {
+            Writer.Concatenate(use.Content);
+        }
+
+        RenderChildren(use.Children, style);
+        tile = Writer.EndTile();
+        active.Remove(use.Server);
+        tiles.Add(key, tile);
+        return tile;
     }
 
     private static SvgColor Grey(double level)
@@ -825,7 +882,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
     /// <summary>Selects what a brush paints with: its colour, or a pattern written for it in the current form.</summary>
     private SvgInk Ink(SvgBrush brush) =>
-        brush.Shading is SvgShading shading ? new SvgInk(default, Writer.Shading(shading)) : new SvgInk(brush.Color);
+        brush.Shading is SvgShading shading ? new SvgInk(default, Writer.Shading(shading))
+        : brush.Tile is SvgTileUse tile ? new SvgInk(default, Writer.TilePattern(Tile(tile), tile.Space))
+        : new SvgInk(brush.Color);
 
     private static SvgStroke Outline(SvgInk ink, SvgStyle style) =>
         new(ink, SvgNumbers.Check(style.StrokeWidth, "stroke-width"), style.LineCap, style.LineJoin, style.MiterLimit, style.DashArray, style.DashOffset);
@@ -834,10 +893,22 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
     private readonly Dictionary<(SvgNode Server, SvgColor Color), SvgGradient> gradients = [];
 
     /// <summary>
-    /// A fill or stroke resolved for one shape: a colour, or a gradient (<see cref="Shading"/>), with
-    /// the opacity it carries. A gradient whose stops vary in opacity carries them as <see cref="Opacities"/>.
+    /// A fill or stroke resolved for one shape: a colour, a gradient (<see cref="Shading"/>) or a
+    /// pattern tile (<see cref="Tile"/>), with the opacity it carries. A gradient whose stops vary in
+    /// opacity carries them as <see cref="Opacities"/>.
     /// </summary>
-    private sealed record SvgBrush(SvgColor Color, double Alpha, SvgShading? Shading = null, SvgShading? Opacities = null);
+    private sealed record SvgBrush(SvgColor Color, double Alpha, SvgShading? Shading = null, SvgShading? Opacities = null, SvgTileUse? Tile = null);
+
+    /// <summary>
+    /// A pattern as one shape uses it: the pattern, the element whose children draw the tile, the
+    /// tile's size in user units, the transformation fitting the content into the tile, and the one
+    /// placing the tile in user space.
+    /// </summary>
+    private sealed record SvgTileUse(SvgNode Server, SvgNode Children, double Width, double Height, Affine Content, Affine Space);
+
+    // Patterns read so far, and their tiles drawn so far, by pattern, size and content fit.
+    private readonly Dictionary<SvgNode, SvgPatternTile> patterns = [];
+    private readonly Dictionary<(SvgNode Server, double Width, double Height, Affine Content), SvgTile> tiles = [];
 
     private static double Length(SvgNode node, string name, double percentBase) => OptionalLength(node, name, percentBase) ?? 0;
 

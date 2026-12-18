@@ -128,7 +128,6 @@ public sealed class SvgAdversarialTests
     [InlineData("""<switch><rect width="10" height="10"/></switch>""", "<switch>")]
     [InlineData("""<svg width="10" height="10"/>""", "<svg>")]
     [InlineData("""<blink/>""", "<blink>")]
-    [InlineData("""<pattern id="p"/><rect width="10" height="10" fill="url(#p)"/>""", "<pattern>")]
     [InlineData("""<filter id="f"/><rect width="10" height="10" filter="url(#f)"/>""", "filter")]
     [InlineData("""<mask id="m"/><rect width="10" height="10" mask="url(#m)"/>""", "mask")]
     [InlineData("""<marker id="m"/><path d="M0 0L10 10" marker-end="url(#m)"/>""", "marker-end")]
