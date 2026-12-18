@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using MoretusPDF.Drawing;
@@ -232,10 +233,9 @@ internal sealed class DocumentResources
             xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer, written)} 0 R");
         }
 
-        foreach (((_, int page), (byte[] pdf, string name)) in forms)
+        if (forms.Count > 0)
         {
-            using PdfImporter importer = new(pdf, writer);
-            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
+            WriteImportedForms(writer, xobjects);
         }
 
         foreach ((Svg.SvgDrawing drawing, string name) in svgs.Values)
@@ -252,6 +252,19 @@ internal sealed class DocumentResources
 
         string extGState = states.Length == 0 ? string.Empty : $" /ExtGState <<{states} >>";
         return $"<< /ProcSet [/PDF /Text /ImageB /ImageC] /Font <<{fontEntries} >> /XObject <<{xobjects} >>{extGState} >>";
+    }
+
+    // Kept out of Write on purpose: PdfImporter names PdfPig types, and a runtime that resolves them when a
+    // method is compiled (Mono, in Blazor WebAssembly) would load PdfPig on every generation, even with no
+    // imported page. Only call this when there are forms, and keep it from being inlined.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void WriteImportedForms(PdfWriter writer, StringBuilder xobjects)
+    {
+        foreach (((_, int page), (byte[] pdf, string name)) in forms)
+        {
+            using PdfImporter importer = new(pdf, writer);
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {importer.ImportAsForm(page)} 0 R");
+        }
     }
 
     /// <summary>True when any drawn image is DeviceCMYK, which no sRGB output intent allows.</summary>

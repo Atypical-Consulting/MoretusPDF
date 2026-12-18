@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Performance
 
+- Generating a document that imports no PDF page no longer loads PdfPig: the imported-forms loop of the resource writer moved into its own method that runs only when a page is imported. This lets a Blazor WebAssembly app lazy-load PdfPig (about 1.9 MB less on a cold visit). The output bytes are unchanged, and a test renders in an isolated load context that refuses PdfPig.
 - Text layout and drawing allocate about half as much, and the output bytes are unchanged. On the benchmark's justified report, the 5-page document goes from 12,953 KB to about 6,760 KB allocated (-49 %) and the 300-paragraph one from 122,983 KB to about 62,130 KB (-49 %); Gen2 collections on the small report drop from 375 to 16 per 1,000 runs. Numbers and the content stream are written without temporary strings, and static text keeps its laid-out lines between the two layout passes.
 
 ### Fixed
