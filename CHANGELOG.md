@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A link to a `Section` that is never laid out now fails with a clearer `DocumentLayoutException` that says an empty `Section` is still a valid target. Sections with empty content (empty text, zero height, empty `Column`, `Row`, `Table`, ...) are registered and resolve to where they sit; tests now pin this. Output bytes are unchanged.
 - `Column.Spacing` and `Row.Spacing` now reject negative and non-finite values with `ArgumentOutOfRangeException`, like the `Grid`, `Inlined` and `MultiColumn` spacings. Valid input produces the same output bytes.
 
 ### Added

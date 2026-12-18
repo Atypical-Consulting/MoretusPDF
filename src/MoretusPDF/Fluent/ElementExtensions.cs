@@ -89,6 +89,8 @@ public static partial class ElementExtensions
     /// <summary>
     /// Marks the content as the named section <paramref name="sectionName"/>. A section may span several pages
     /// (a name drawn more than once covers all of them; the first occurrence is the link destination).
+    /// A section with empty content (no text, a zero-height box) is still a destination, placed where its content would
+    /// start; only a section that is never laid out, such as one hidden by <c>ShowIf(false)</c>, is missing.
     /// </summary>
     public static IContainer Section(this IContainer element, string sectionName)
     {
@@ -98,7 +100,7 @@ public static partial class ElementExtensions
 
     /// <summary>
     /// Makes the content a clickable link to the section <paramref name="sectionName"/>. The section must be
-    /// drawn somewhere in the document, or generation fails with a <see cref="Drawing.Exceptions.DocumentLayoutException"/>.
+    /// drawn somewhere in the document (a section with empty content counts), or generation fails with a <see cref="Drawing.Exceptions.DocumentLayoutException"/>.
     /// </summary>
     public static IContainer SectionLink(this IContainer element, string sectionName)
     {
