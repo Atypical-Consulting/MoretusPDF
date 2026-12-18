@@ -154,6 +154,17 @@ public sealed class ImagesToPdfTests
     }
 
     [Fact]
+    public void An_absurd_svg_size_is_reported_instead_of_breaking_the_page_size()
+    {
+        ImageInput absurd = new("absurd.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1e400\" height=\"10\"><rect width=\"1\" height=\"1\"/></svg>"u8.ToArray());
+
+        ImagesToPdfOutcome outcome = Create([absurd, Wide()], new ImagesToPdfOptions { PageSize = ImagesPageSize.FitToImage });
+
+        Assert.Equal("absurd.svg", outcome.Skipped.Single().FileName);
+        Assert.Equal(1, outcome.IncludedCount);
+    }
+
+    [Fact]
     public void When_nothing_can_be_used_it_says_why_per_file()
     {
         ImagesToPdfException exception = Assert.Throws<ImagesToPdfException>(() =>

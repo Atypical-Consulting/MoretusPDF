@@ -112,7 +112,7 @@ public static class ImagesToPdf
             float height = image.HeightPoints;
             if (options.PageSize == ImagesPageSize.FitToImage)
             {
-                float longest = Math.Max(width, height);
+                float longest = Math.Max(Math.Max(width, height), 1f);
                 float scale = Math.Min(1f, (ImagesToPdfOptions.MaxPagePoints - (2 * margin)) / longest);
                 scale = Math.Max(scale, ImagesToPdfOptions.MinPagePoints / longest);
                 pages.Add(new ImagePage(image, Round((width * scale) + (2 * margin)), Round((height * scale) + (2 * margin)), null, width > height));

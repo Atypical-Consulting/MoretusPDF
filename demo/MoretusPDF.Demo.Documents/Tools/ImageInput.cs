@@ -66,7 +66,9 @@ public sealed class ImageInput
             Image raster = Image.FromBinaryData(Data);
             return new Decoded(false, raster.Width * PointsPerPixel, raster.Height * PointsPerPixel, raster, null, null);
         }
-        catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or ArgumentException or XmlException or FormatException or IOException)
+#pragma warning disable CA1031 // Whatever a decoder throws on a hostile file is that file's reason, never a crash of the page.
+        catch (Exception exception)
+#pragma warning restore CA1031
         {
             return Failed(svg, Reason(exception));
         }
@@ -140,7 +142,7 @@ public sealed class ImageInput
             end--;
         }
 
-        if (text.EndsWith('%') || !double.TryParse(text[..end], NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || number <= 0)
+        if (text.EndsWith('%') || !double.TryParse(text[..end], NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || !(number > 0) || number > 1e7)
         {
             return null;
         }

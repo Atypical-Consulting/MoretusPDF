@@ -267,7 +267,7 @@
 
     private void Changed()
     {
-        _options.MarginMillimetres = Math.Clamp(float.IsFinite(_margin) ? _margin : 0, 0, ImagesToPdfOptions.MaxMarginMillimetres);
+        _options.MarginMillimetres = MathF.Round(Math.Clamp(float.IsFinite(_margin) ? _margin : 0, 0, ImagesToPdfOptions.MaxMarginMillimetres), 2);
         _version++;
         _code = ImagesToPdfCode.Build([.. _images.Select(entry => entry.Input)], _options);
     }
@@ -278,12 +278,19 @@
     private async Task<int> AddAsync(IReadOnlyList<ImageInput> inputs)
     {
         int added = 0;
-        foreach (ImageInput input in inputs.Take(MaxFiles - _images.Count))
+        foreach (ImageInput input in inputs)
         {
             string? url = null;
             if (input.Problem is null)
             {
                 url = await Interop.CreateObjectUrlAsync(input.Data, MediaType(input));
+            }
+
+            // Checked after the await, right before the add: another pick may have filled the list meanwhile.
+            if (_images.Count >= MaxFiles)
+            {
+                await Interop.RevokeObjectUrlAsync(url);
+                break;
             }
 
             _images.Add(new ImageEntry($"img-{++_nextId}", input, url));
@@ -313,8 +320,9 @@
 
     private async Task RemoveAsync(int index)
     {
-        await Interop.RevokeObjectUrlAsync(_images[index].Url);
-        _images.RemoveAt(index);
+        ImageEntry removed = _images[index];
+        _images.RemoveAt(index); // before the await: a second click then finds the list already changed
+        await Interop.RevokeObjectUrlAsync(removed.Url);
         _focusAfterRender = _images.Count == 0 ? null : $"{_images[Math.Min(index, _images.Count - 1)].Id}-remove";
         Changed();
     }
