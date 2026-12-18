@@ -147,6 +147,10 @@ public sealed class PageNumbersTests
 
     [Theory]
     [InlineData(PageNumberPosition.TopLeft, true, 0)]
+    [InlineData(PageNumberPosition.TopCenter, true, 1)]
+    [InlineData(PageNumberPosition.TopRight, true, 2)]
+    [InlineData(PageNumberPosition.BottomLeft, false, 0)]
+    [InlineData(PageNumberPosition.BottomCenter, false, 1)]
     [InlineData(PageNumberPosition.BottomRight, false, 2)]
     public void A_rotated_page_is_stamped_at_its_displayed_size(PageNumberPosition position, bool top, int column)
     {
@@ -243,5 +247,29 @@ public sealed class PageNumbersTests
         PdfValidation.Validate(pdf, "page-numbers-sample.pdf");
         Assert.Equal(PageNumbersSample.PageCount, PdfText.Pages(pdf).Count);
         Assert.DoesNotContain("Page ", PdfText.All(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_source_shown_stacks_the_number_with_the_header_like_Create_does()
+    {
+        string code = PageNumbers.Source(new PageNumbersOptions { Format = "{{n}} of {total}", Position = PageNumberPosition.TopCenter, HeaderText = "Draft" });
+
+        Assert.Contains("FontFamily(\"Roboto\")", code, StringComparison.Ordinal);
+        Assert.Contains("$\"{{{pageNumber}}} of {sizes.Length}\"", code, StringComparison.Ordinal);
+        int header = code.IndexOf("\"Draft\"", StringComparison.Ordinal);
+        int number = code.IndexOf("$\"{{", StringComparison.Ordinal);
+        Assert.InRange(header, 0, number - 1);
+        Assert.Equal(1, code.Split("layers.Layer().AlignTop()").Length - 1);
+        Assert.DoesNotContain("AlignBottom", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_source_shown_stacks_the_number_with_the_footer_at_the_bottom()
+    {
+        string code = PageNumbers.Source(new PageNumbersOptions { Position = PageNumberPosition.BottomRight, FooterText = "Acme" });
+
+        Assert.Contains("layers.Layer().AlignBottom()", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("AlignTop", code, StringComparison.Ordinal);
+        Assert.InRange(code.IndexOf("AlignRight", StringComparison.Ordinal), 0, code.IndexOf("\"Acme\"", StringComparison.Ordinal) - 1);
     }
 }

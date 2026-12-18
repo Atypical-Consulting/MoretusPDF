@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using MoretusPDF.Demo.Documents.Fonts;
 using MoretusPDF.Demo.Documents.Overlay;
 using MoretusPDF.Fluent;
@@ -73,7 +74,7 @@ public sealed record PageNumbersOptions
 /// Stamps page numbers, a header and a footer onto every page of an existing PDF, as vector text over the page
 /// (<see cref="PageOverlay"/>). The pages are redrawn, so the source's links, annotations and form fields are not kept.
 /// </summary>
-public static class PageNumbers
+public static partial class PageNumbers
 {
     /// <summary>The distance between the text and the edge of the page, in points.</summary>
     internal const float EdgeMargin = 24;
@@ -142,23 +143,17 @@ public static class PageNumbers
     {
         ArgumentNullException.ThrowIfNull(options);
         string format = string.IsNullOrWhiteSpace(options.Format) ? DefaultFormat : options.Format;
-        string align = options.Position switch
-        {
-            PageNumberPosition.TopLeft or PageNumberPosition.BottomLeft => "AlignLeft",
-            PageNumberPosition.TopCenter or PageNumberPosition.BottomCenter => "AlignCenter",
-            _ => "AlignRight",
-        };
-        bool top = options.Position is PageNumberPosition.TopLeft or PageNumberPosition.TopCenter or PageNumberPosition.TopRight;
+        bool atTop = options.Position is PageNumberPosition.TopLeft or PageNumberPosition.TopCenter or PageNumberPosition.TopRight;
         string size = options.FontSize.ToString("0.##", CultureInfo.InvariantCulture);
-        int firstNumbered = options.SkipFirstPage ? 2 : 1;
-        int offset = options.StartNumber - firstNumbered;
+        string margin = EdgeMargin.ToString(CultureInfo.InvariantCulture);
+        int offset = options.StartNumber - (options.SkipFirstPage ? 2 : 1);
 
         StringBuilder code = new();
         code.AppendLine("using MoretusPDF.Fluent;");
         code.AppendLine("using MoretusPDF.Helpers;");
         code.AppendLine("using MoretusPDF.Infrastructure;");
         code.AppendLine();
-        code.AppendLine("// Sizes of the source pages, read with PdfPig (see PageOverlay in the demo).");
+        code.AppendLine("// The size of every source page, read with PdfPig (see PageOverlay in the demo).");
         code.AppendLine("PageSize[] sizes = ReadPageSizes(source);");
         code.AppendLine();
         code.AppendLine("byte[] stamped = Document.Create(document =>");
@@ -170,34 +165,21 @@ public static class PageNumbers
         code.AppendLine("        {");
         code.AppendLine("            page.Size(sizes[pageNumber - 1]);");
         code.AppendLine("            page.Margin(0);");
-        code.AppendLine("            page.DefaultTextStyle(style => style.FontSize(" + size + "));");
+        code.AppendLine("            page.DefaultTextStyle(style => style.FontFamily(\"" + DemoFonts.Roboto + "\").FontSize(" + size + "));");
         code.AppendLine("            page.Content().Layers(layers =>");
         code.AppendLine("            {");
         code.AppendLine("                layers.PrimaryLayer().PdfPage(source, pageNumber);");
-        code.AppendLine();
         if (options.SkipFirstPage)
         {
             code.AppendLine("                if (pageNumber == 1)");
             code.AppendLine("                {");
             code.AppendLine("                    return; // the first page stays bare");
             code.AppendLine("                }");
-            code.AppendLine();
         }
 
-        code.AppendLine("                layers.Layer()." + (top ? "AlignTop" : "AlignBottom") + "().Padding(" + EdgeMargin.ToString(CultureInfo.InvariantCulture) + ")");
-        code.AppendLine("                    ." + align + "().Text(" + Literal(format, offset) + ");");
-        if (!string.IsNullOrWhiteSpace(options.HeaderText))
-        {
-            code.AppendLine("                layers.Layer().AlignTop().Padding(" + EdgeMargin.ToString(CultureInfo.InvariantCulture) + ").AlignCenter()");
-            code.AppendLine("                    .Text(" + Quote(options.HeaderText) + ");");
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.FooterText))
-        {
-            code.AppendLine("                layers.Layer().AlignBottom().Padding(" + EdgeMargin.ToString(CultureInfo.InvariantCulture) + ").AlignCenter()");
-            code.AppendLine("                    .Text(" + Quote(options.FooterText) + ");");
-        }
-
+        code.AppendLine();
+        AppendEdge(code, "AlignTop", options.HeaderText, atTop ? Literal(format, offset) : null, atTop ? options.Position : null, headerFirst: true, margin);
+        AppendEdge(code, "AlignBottom", options.FooterText, atTop ? null : Literal(format, offset), atTop ? null : options.Position, headerFirst: false, margin);
         code.AppendLine("            });");
         code.AppendLine("        });");
         code.AppendLine("    }");
@@ -205,16 +187,61 @@ public static class PageNumbers
         return code.ToString();
     }
 
+    private static void AppendEdge(StringBuilder code, string edge, string text, string? numberExpression, PageNumberPosition? position, bool headerFirst, string margin)
+    {
+        bool hasText = !string.IsNullOrWhiteSpace(text);
+        if (!hasText && numberExpression is null)
+        {
+            return;
+        }
+
+        string textLine = "                    column.Item().AlignCenter().Text(" + Quote(text) + ");";
+        string numberLine = numberExpression is null || position is null
+            ? string.Empty
+            : "                    column.Item()." + Align(position.Value) + "().Text(" + numberExpression + ");";
+
+        code.AppendLine("                layers.Layer()." + edge + "().Padding(" + margin + ").Column(column =>");
+        code.AppendLine("                {");
+        foreach (string line in headerFirst ? new[] { hasText ? textLine : string.Empty, numberLine } : [numberLine, hasText ? textLine : string.Empty])
+        {
+            if (line.Length > 0)
+            {
+                code.AppendLine(line);
+            }
+        }
+
+        code.AppendLine("                });");
+    }
+
+    private static string Align(PageNumberPosition position) => position switch
+    {
+        PageNumberPosition.TopLeft or PageNumberPosition.BottomLeft => "AlignLeft",
+        PageNumberPosition.TopCenter or PageNumberPosition.BottomCenter => "AlignCenter",
+        _ => "AlignRight",
+    };
+
+    /// <summary>The format as a C# interpolated string: <c>{n}</c> and <c>{total}</c> become expressions over the page number.</summary>
     private static string Literal(string format, int offset)
     {
-        // An interpolated string: {n} and {total} become C# expressions over the page number.
-        string number = offset == 0 ? "pageNumber" : "pageNumber + " + offset.ToString(CultureInfo.InvariantCulture);
-        string last = offset == 0 ? "sizes.Length" : "sizes.Length + " + offset.ToString(CultureInfo.InvariantCulture);
-        string escaped = Escape(format).Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
-        escaped = escaped.Replace("{{n}}", "{" + number + "}", StringComparison.Ordinal)
-            .Replace("{{total}}", "{" + last + "}", StringComparison.Ordinal);
-        return "$\"" + escaped + "\"";
+        string suffix = offset == 0 ? string.Empty : " + " + offset.ToString(CultureInfo.InvariantCulture);
+        StringBuilder literal = new("$\"");
+        int start = 0;
+        foreach (Match token in Tokens().Matches(format))
+        {
+            literal.Append(EscapeInterpolated(format[start..token.Index]));
+            literal.Append(token.Value == "{n}" ? "{pageNumber" + suffix + "}" : "{sizes.Length" + suffix + "}");
+            start = token.Index + token.Length;
+        }
+
+        literal.Append(EscapeInterpolated(format[start..])).Append('"');
+        return literal.ToString();
     }
+
+    private static string EscapeInterpolated(string text) =>
+        Escape(text).Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\{n\}|\{total\}")]
+    private static partial Regex Tokens();
 
     private static string Quote(string text) => "\"" + Escape(text) + "\"";
 

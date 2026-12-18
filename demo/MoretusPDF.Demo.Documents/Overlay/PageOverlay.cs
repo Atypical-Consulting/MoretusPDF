@@ -79,7 +79,7 @@ public static class PageOverlay
         {
             return (metadata is null ? document : document.WithMetadata(metadata)).GeneratePdf();
         }
-        catch (ArgumentOutOfRangeException exception) when (overlayFailure is null)
+        catch (ArgumentOutOfRangeException exception) when (overlayFailure is null && exception.ParamName == "pageNumber")
         {
             // PdfPig counted more pages than the importer can find: the file is not one this tool can read. A failure
             // of the caller's overlay is left alone.

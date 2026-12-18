@@ -174,5 +174,5 @@ public sealed class PageOverlayTests
 
     [Fact]
     public void An_exception_of_the_overlay_is_not_hidden_behind_an_unreadable_pdf_error() =>
-            Assert.Throws<ArgumentOutOfRangeException>(() => PageOverlay.Apply(MixedSizes(), (_, _, _) => throw new ArgumentOutOfRangeException("overlay")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PageOverlay.Apply(MixedSizes(), (_, _, _) => throw new ArgumentOutOfRangeException("overlay")));
 }

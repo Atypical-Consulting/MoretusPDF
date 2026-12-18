@@ -74,7 +74,7 @@
                 {
                     <div class="sm:col-span-2">
                         <FormText Label="Custom text" @bind-Value="_customFormat" @bind-Value:after="Changed" Placeholder="Page {n} of {total}"
-                                  HelperText="@("Use {n} for the page number and {total} for the last one.")" />
+                                  HelperText="@("Use {n} for the page number and {total} for the last one.")" ErrorText="@TextError(_customFormat)" />
                     </div>
                 }
                 <label class="flex flex-col gap-1 text-sm">
@@ -107,8 +107,8 @@
 
             <h3 class="mt-5 text-sm font-semibold">Header and footer</h3>
             <div class="mt-2 grid gap-3 sm:grid-cols-2">
-                <FormText Label="Header text" @bind-Value="_header" @bind-Value:after="Changed" Placeholder="e.g. Confidential" />
-                <FormText Label="Footer text" @bind-Value="_footer" @bind-Value:after="Changed" Placeholder="e.g. Acme Ltd" />
+                <FormText Label="Header text" @bind-Value="_header" @bind-Value:after="Changed" Placeholder="e.g. Confidential" ErrorText="@TextError(_header)" />
+                <FormText Label="Footer text" @bind-Value="_footer" @bind-Value:after="Changed" Placeholder="e.g. Acme Ltd" ErrorText="@TextError(_footer)" />
             </div>
 
             <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
@@ -215,22 +215,23 @@
     private string? SizeError => float.TryParse(_sizeText, NumberStyles.Float, CultureInfo.InvariantCulture, out float size)
         && size is >= PageNumbersOptions.MinFontSize and <= PageNumbersOptions.MaxFontSize ? null : "Enter a size from 6 to 48 points.";
 
-    private bool HasInputError => StartError is not null || SizeError is not null;
+    private static string? TextError(string text) => text.Length > PageNumbersOptions.MaxTextLength ? "Use at most 200 characters." : null;
+
+    private bool HasInputError => StartError is not null || SizeError is not null
+        || TextError(_customFormat) is not null || TextError(_header) is not null || TextError(_footer) is not null;
 
     private string CodeSource => PageNumbers.Source(Options());
 
     private PageNumbersOptions Options() => new()
     {
-        Format = Format,
+        Format = Format.Length > PageNumbersOptions.MaxTextLength ? string.Empty : Format,
         Position = _position,
         StartNumber = StartError is null ? int.Parse(_startText, CultureInfo.InvariantCulture) : 1,
         SkipFirstPage = _skipFirst,
         FontSize = SizeError is null ? float.Parse(_sizeText, CultureInfo.InvariantCulture) : 10,
-        HeaderText = Clip(_header),
-        FooterText = Clip(_footer),
+        HeaderText = _header.Length > PageNumbersOptions.MaxTextLength ? string.Empty : _header,
+        FooterText = _footer.Length > PageNumbersOptions.MaxTextLength ? string.Empty : _footer,
     };
-
-    private static string Clip(string text) => text.Length > PageNumbersOptions.MaxTextLength ? text[..PageNumbersOptions.MaxTextLength] : text;
 
     // A result another tool sent here ("Continue with..."): it is the PDF to number, no download needed.
     protected override void OnInitialized()
