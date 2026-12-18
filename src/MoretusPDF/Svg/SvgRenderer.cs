@@ -75,7 +75,27 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         if (displayed)
         {
-            RenderChildren(root, style);
+            Composite(style, container: true, mask: null, inner => RenderChildren(root, inner));
+        }
+    }
+
+    /// <summary>
+    /// Draws an element's content as one transparency group when it must composite as a whole: a
+    /// container with an opacity between 0 and 1 (its content then draws opaque inside the group,
+    /// which carries the opacity), or any element clipped by a soft mask. Otherwise the content
+    /// draws directly, and a shape multiplies its opacity into its fill and stroke.
+    /// </summary>
+    private void Composite(SvgStyle style, bool container, string? mask, Action<SvgStyle> draw)
+    {
+        bool translucent = container && style.Opacity is > 0 and < 1;
+        if ((translucent || mask is not null) && Writer.BeginGroup())
+        {
+            draw(style with { Opacity = 1 });
+            Writer.EndGroup(style.Opacity, mask);
+        }
+        else
+        {
+            draw(style);
         }
     }
 
@@ -136,10 +156,10 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         switch (node.Name)
         {
             case "g" or "a":
-                RenderChildren(node, style);
+                Composite(style, container: true, mask: null, inner => RenderChildren(node, inner));
                 break;
             case "use":
-                Use(node, style);
+                Composite(style, container: true, mask: null, inner => Use(node, inner));
                 break;
             case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
                 if (Geometry(node) is { Count: > 0 } path)
@@ -221,7 +241,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             Writer.Concatenate(SvgParser.ViewBoxTransform(symbol.Attribute("preserveAspectRatio"), (box[0], box[1], box[2], box[3]), width, height, flipY: false));
         }
 
-        RenderChildren(symbol, style);
+        Composite(style, container: true, mask: null, inner => RenderChildren(symbol, inner));
     }
 
     /// <summary>Intersects the clipping region with a clipPath (user space units only): the union of its shapes.</summary>
@@ -321,8 +341,8 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
     /// <summary>
     /// Applies the element's presentation attributes, then its inline style declarations (which win),
-    /// over the inherited style. Opacity is not inherited in SVG: here a group's opacity is multiplied
-    /// into every shape it contains.
+    /// over the inherited style. Opacity is not inherited in SVG: the style carries the element's own
+    /// opacity, times that of the containers above it drawn without a group of their own (see Composite).
     /// </summary>
     private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
     {

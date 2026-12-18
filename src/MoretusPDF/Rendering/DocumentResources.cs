@@ -94,15 +94,52 @@ internal sealed class DocumentResources
 
     private static int WriteSvg(PdfWriter writer, Svg.SvgDrawing drawing)
     {
+        // Soft masks first: the graphics states refer to them. The groups come inner first, so each
+        // is written after the groups it paints.
+        Dictionary<string, int> ids = new(StringComparer.Ordinal);
+        foreach (Svg.SvgForm mask in drawing.Forms.Where(form => form.IsMask))
+        {
+            ids.Add(mask.Name, writer.AddStream(NestedForm(mask, " /Resources << >>"), mask.Content));
+        }
+
         StringBuilder states = new();
         foreach (Svg.SvgAlpha alpha in drawing.Alphas)
         {
-            states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill)} /CA {Num(alpha.Stroke)} >>");
+            string softMask = alpha.Mask is string name
+                ? string.Create(CultureInfo.InvariantCulture, $" /SMask << /Type /Mask /S /Alpha /G {ids[name]} 0 R >>")
+                : string.Empty;
+            states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill)} /CA {Num(alpha.Stroke)}{softMask} >>");
         }
 
-        string resources = states.Length == 0 ? " /Resources << >>" : $" /Resources << /ExtGState <<{states} >> >>";
-        return writer.AddStream($" /Type /XObject /Subtype /Form /BBox [0 0 {Num(drawing.Width)} {Num(drawing.Height)}]{resources}", drawing.Content);
+        // A drawing without nested forms keeps its states inline; with them, every form shares one dictionary.
+        string? stateEntry = states.Length == 0 ? null
+            : drawing.Forms.Count == 0 ? $" /ExtGState <<{states} >>"
+            : string.Create(CultureInfo.InvariantCulture, $" /ExtGState {writer.Add($"<<{states} >>")} 0 R");
+
+        string Resources(IReadOnlyList<string> groups)
+        {
+            StringBuilder xobjects = new();
+            foreach (string group in groups)
+            {
+                xobjects.Append(CultureInfo.InvariantCulture, $" /{group} {ids[group]} 0 R");
+            }
+
+            string xobjectEntry = xobjects.Length == 0 ? string.Empty : $" /XObject <<{xobjects} >>";
+            return stateEntry is null && xobjectEntry.Length == 0 ? " /Resources << >>" : $" /Resources <<{stateEntry}{xobjectEntry} >>";
+        }
+
+        foreach (Svg.SvgForm group in drawing.Forms.Where(form => !form.IsMask))
+        {
+            ids.Add(group.Name, writer.AddStream(NestedForm(group, Resources(group.Forms)), group.Content));
+        }
+
+        return writer.AddStream($" /Type /XObject /Subtype /Form /BBox [0 0 {Num(drawing.Width)} {Num(drawing.Height)}]{Resources(drawing.Invoked)}", drawing.Content);
     }
+
+    /// <summary>The dictionary entries of a transparency group form nested in an SVG drawing.</summary>
+    private static string NestedForm(Svg.SvgForm form, string resources) => string.Create(
+        CultureInfo.InvariantCulture,
+        $" /Type /XObject /Subtype /Form /BBox [{Num(form.Left)} {Num(form.Bottom)} {Num(form.Right)} {Num(form.Top)}] /Group << /Type /Group /S /Transparency >>{resources}");
 
     /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
     public string Write(PdfWriter writer)
