@@ -445,6 +445,40 @@ public sealed class SvgPaintServerTests
         Assert.Contains("#p", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01"><rect width="0.005" height="0.005"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01"><rect width="0.005" height="0.005"/></pattern><rect width="100" height="100" fill="none" stroke="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" width="0.00001" height="0.00001"><rect width="1" height="1"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="scale(0.001)"><rect width="5" height="5"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01" patternTransform="skewX(89.99)"><rect width="0.005" height="0.005"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01"><rect width="0.005" height="0.005"/></pattern><line x2="100" y1="50" y2="50" stroke-width="1000" stroke="url(#p)"/>""")]
+    public void A_pattern_with_too_many_tiles_over_its_painted_bounds_is_invalid_data(string elements)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + elements + "</svg>"));
+
+        Assert.Contains("1000000 tiles", error.Message, StringComparison.Ordinal);
+        Assert.Contains("<pattern", error.Message, StringComparison.Ordinal);
+        Assert.Contains("id=\"p\"", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_pattern_with_too_many_tiles_over_text_is_invalid_data()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + """<pattern id="p" patternUnits="userSpaceOnUse" width="0.001" height="0.001"><rect width="0.0005" height="0.0005"/></pattern><text x="0" y="50" font-size="40" fill="url(#p)">Hi</text></svg>"""));
+
+        Assert.Contains("1000000 tiles", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_pattern_with_many_tiles_within_the_limit_still_paints()
+    {
+        // 800 x 800 tiles, under the limit.
+        byte[] pdf = Draw("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.125" height="0.125"><rect width="0.05" height="0.05"/></pattern><rect width="100" height="100" fill="url(#p)"/>""");
+
+        Assert.Equal(1, CountOf(Text(pdf), "/PatternType 1"));
+    }
+
     [Fact]
     public void A_pattern_in_a_PDFA_document_stays_valid()
     {
