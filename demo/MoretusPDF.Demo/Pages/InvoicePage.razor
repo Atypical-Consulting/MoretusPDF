@@ -179,6 +179,8 @@ else
                             string id = LineId(line);
                             int number = index + 1;
                             bool custom = IsCustomVat(line);
+                            string? quantityError = FieldError($"{id}-quantity");
+                            string? priceError = FieldError($"{id}-price");
                             <li @key="line" class="rounded-box border border-base-300 bg-base-100 p-3">
                                 <div class="flex items-center gap-2">
                                     <span class="w-6 shrink-0 text-right text-sm tabular-nums text-base-content/50" aria-hidden="true">@number</span>
@@ -203,12 +205,18 @@ else
                                 <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:pl-8 @(custom ? "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_5rem_minmax(0,1fr)]" : "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]")">
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
                                         Quantity
-                                        <input id="@($"{id}-quantity")" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums"
+                                        <input id="@($"{id}-quantity")" type="number" step="any" inputmode="decimal"
+                                               class="input input-sm w-full tabular-nums @(quantityError is not null ? "input-error" : null)"
+                                               aria-invalid="@(quantityError is not null ? "true" : null)"
+                                               aria-describedby="@(quantityError is not null ? $"{id}-quantity-error" : null)"
                                                value="@Number(line.Quantity)" @oninput="e => SetQuantity(line, e)" />
                                     </label>
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
                                         Unit price (@InvoiceCulture.CurrencySymbol(_invoice.Currency))
-                                        <input id="@($"{id}-price")" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums"
+                                        <input id="@($"{id}-price")" type="number" step="any" inputmode="decimal"
+                                               class="input input-sm w-full tabular-nums @(priceError is not null ? "input-error" : null)"
+                                               aria-invalid="@(priceError is not null ? "true" : null)"
+                                               aria-describedby="@(priceError is not null ? $"{id}-price-error" : null)"
                                                value="@Number(line.UnitPrice)" @oninput="e => SetUnitPrice(line, e)" />
                                     </label>
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
@@ -237,6 +245,14 @@ else
                                               aria-describedby="@($"{id}-net-label")">@culture.FormatAmount(line.Net, _invoice.Currency)</span>
                                     </div>
                                 </div>
+                                @if (quantityError is not null)
+                                {
+                                    <p id="@($"{id}-quantity-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@quantityError The last valid quantity is kept.</p>
+                                }
+                                @if (priceError is not null)
+                                {
+                                    <p id="@($"{id}-price-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@priceError The last valid price is kept.</p>
+                                }
                             </li>
                         }
                     </ol>
@@ -426,6 +442,7 @@ else
     private Invoice _invoice = new();
     private readonly Dictionary<InvoiceLine, string> _lineIds = [];
     private readonly HashSet<InvoiceLine> _customVat = [];
+    private readonly Dictionary<string, string> _fieldErrors = [];
     private int _nextLineId;
 
     private bool _loaded;
@@ -549,6 +566,7 @@ else
         _invoice = invoice;
         _lineIds.Clear();
         _customVat.Clear();
+        _fieldErrors.Clear();
         foreach (InvoiceLine line in invoice.Lines.Where(line => !VatRates.Presets.Contains(line.VatRate)))
         {
             _customVat.Add(line);
@@ -656,12 +674,20 @@ else
         // Keep the chosen payment terms: the due date moves with the issue date.
         int? terms = CurrentTerms;
         _invoice.IssueDate = date;
-        if (terms is int days)
+        if (terms is int days && TryAddDays(date, days, out DateOnly due))
         {
-            _invoice.DueDate = date.AddDays(days);
+            _invoice.DueDate = due;
         }
 
         Changed();
+    }
+
+    /// <summary>Near 9999-12-31 the due date cannot move: it is then left as it is.</summary>
+    private static bool TryAddDays(DateOnly date, int days, out DateOnly result)
+    {
+        bool fits = days <= DateOnly.MaxValue.DayNumber - date.DayNumber;
+        result = fits ? date.AddDays(days) : date;
+        return fits;
     }
 
     private void OnDueDateChanged(ChangeEventArgs e)
@@ -677,8 +703,11 @@ else
     {
         if (int.TryParse(e.Value as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out int days))
         {
-            _invoice.DueDate = _invoice.IssueDate.AddDays(days);
-            Changed();
+            if (TryAddDays(_invoice.IssueDate, days, out DateOnly due))
+            {
+                _invoice.DueDate = due;
+                Changed();
+            }
         }
         else
         {
@@ -707,9 +736,27 @@ else
         Changed();
     }
 
+    private string? FieldError(string inputId) => _fieldErrors.GetValueOrDefault(inputId);
+
+    /// <summary>
+    /// Out-of-range values (see <see cref="InvoiceLimits"/>) are refused with an inline message and the line keeps
+    /// its last valid value, so the totals never overflow and the saved draft always loads again.
+    /// </summary>
+    private bool Accept(string inputId, string? error)
+    {
+        if (error is null)
+        {
+            _fieldErrors.Remove(inputId);
+            return true;
+        }
+
+        _fieldErrors[inputId] = error;
+        return false;
+    }
+
     private void SetQuantity(InvoiceLine line, ChangeEventArgs e)
     {
-        if (TryParseNumber(e, out decimal value))
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-quantity", InvoiceLimits.QuantityError(value)))
         {
             line.Quantity = value;
             Changed();
@@ -718,7 +765,7 @@ else
 
     private void SetUnitPrice(InvoiceLine line, ChangeEventArgs e)
     {
-        if (TryParseNumber(e, out decimal value))
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-price", InvoiceLimits.UnitPriceError(value)))
         {
             line.UnitPrice = value;
             Changed();
@@ -769,6 +816,8 @@ else
         InvoiceLine line = _invoice.Lines[index];
         _invoice.Lines.RemoveAt(index);
         _customVat.Remove(line);
+        _fieldErrors.Remove($"{LineId(line)}-quantity");
+        _fieldErrors.Remove($"{LineId(line)}-price");
         _lineIds.Remove(line);
         _focusAfterRender = _invoice.Lines.Count == 0
             ? "add-line"

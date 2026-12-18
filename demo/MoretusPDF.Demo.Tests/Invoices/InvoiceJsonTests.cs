@@ -67,4 +67,42 @@ public sealed class InvoiceJsonTests
         Assert.NotNull(invoice.Client);
         Assert.NotNull(invoice.Lines);
     }
+
+    [Theory]
+    [InlineData("""{ "lines": [ { "quantity": 1000000001, "unitPrice": 1 } ] }""", "quantity")]
+    [InlineData("""{ "lines": [ { "quantity": -1000000001, "unitPrice": 1 } ] }""", "quantity")]
+    [InlineData("""{ "lines": [ { "quantity": 1, "unitPrice": 1000000000001 } ] }""", "unit price")]
+    [InlineData("""{ "lines": [ { "quantity": 79228162514264337593543950335, "unitPrice": 2 } ] }""", "quantity")]
+    [InlineData("""{ "lines": [ { "quantity": 1, "unitPrice": 1, "vatRate": 101 } ] }""", "VAT rate")]
+    [InlineData("""{ "lines": [ { "quantity": 1, "unitPrice": 1, "vatRate": -1 } ] }""", "VAT rate")]
+    public void Out_of_range_line_values_throw_a_friendly_exception(string json, string field)
+    {
+        InvoiceJsonException exception = Assert.Throws<InvoiceJsonException>(() => InvoiceJson.Deserialize(json));
+
+        Assert.StartsWith("This file is not a MoretusPDF Studio invoice", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("line 1", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(field, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Line_values_at_the_limits_are_accepted()
+    {
+        Invoice invoice = InvoiceJson.Deserialize("""{ "lines": [ { "quantity": -1000000000, "unitPrice": 1000000000000, "vatRate": 100 } ] }""");
+
+        InvoiceLine line = Assert.Single(invoice.Lines);
+        Assert.Equal(-InvoiceLimits.MaxQuantity, line.Quantity);
+        Assert.Equal(InvoiceLimits.MaxUnitPrice, line.UnitPrice);
+    }
+
+    [Fact]
+    public void A_leading_byte_order_mark_is_ignored()
+    {
+        const char ByteOrderMark = (char)0xFEFF;
+        Invoice invoice = InvoiceSamples.Create();
+        string json = InvoiceJson.Serialize(invoice);
+
+        Invoice back = InvoiceJson.Deserialize(ByteOrderMark + json);
+
+        Assert.Equal(json, InvoiceJson.Serialize(back));
+    }
 }

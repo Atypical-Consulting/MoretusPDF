@@ -23,8 +23,9 @@ public static class InvoiceJson
     }
 
     /// <summary>
-    /// Reads an invoice. Missing properties keep their defaults and null parties, lists or texts become empty ones.
-    /// Throws <see cref="InvoiceJsonException"/>, whose message can be shown as is, when the text is not an invoice.
+    /// Reads an invoice. A leading byte order mark is ignored. Missing properties keep their defaults and null
+    /// parties, lists or texts become empty ones. Throws <see cref="InvoiceJsonException"/>, whose message can be
+    /// shown as is, when the text is not an invoice or a line is outside <see cref="InvoiceLimits"/>.
     /// </summary>
     public static Invoice Deserialize(string json)
     {
@@ -32,7 +33,7 @@ public static class InvoiceJson
         Invoice? invoice;
         try
         {
-            invoice = JsonSerializer.Deserialize(json, InvoiceJsonContext.Default.Invoice);
+            invoice = JsonSerializer.Deserialize(json.TrimStart(ByteOrderMark), InvoiceJsonContext.Default.Invoice);
         }
         catch (JsonException exception)
         {
@@ -54,9 +55,17 @@ public static class InvoiceJson
         invoice.PaymentReference ??= string.Empty;
         invoice.Notes ??= string.Empty;
         invoice.Lines = [.. (invoice.Lines ?? []).OfType<InvoiceLine>()];
-        foreach (InvoiceLine line in invoice.Lines)
+        for (int index = 0; index < invoice.Lines.Count; index++)
         {
+            InvoiceLine line = invoice.Lines[index];
             line.Description ??= string.Empty;
+            string? error = InvoiceLimits.QuantityError(line.Quantity)
+                ?? InvoiceLimits.UnitPriceError(line.UnitPrice)
+                ?? InvoiceLimits.VatRateError(line.VatRate);
+            if (error is not null)
+            {
+                throw new InvoiceJsonException($"This file is not a MoretusPDF Studio invoice: line {index + 1} is out of range. {error}");
+            }
         }
 
         if (invoice.Logo is { } logo)
@@ -80,6 +89,9 @@ public static class InvoiceJson
         party.Bic ??= string.Empty;
         return party;
     }
+
+    /// <summary>U+FEFF, which some editors write at the start of a UTF-8 file.</summary>
+    private const char ByteOrderMark = (char)0xFEFF;
 }
 
 /// <summary>An imported file that is not an invoice. The message is meant for the end user.</summary>

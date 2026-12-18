@@ -292,4 +292,19 @@ public sealed class InvoiceDocumentTests
         Directory.CreateDirectory(PdfValidation.OutputDirectory);
         File.AppendAllText(Path.Combine(PdfValidation.OutputDirectory, "timings.txt"), line + Environment.NewLine);
     }
+
+    [Fact]
+    public void An_invoice_at_the_limits_renders()
+    {
+        Invoice invoice = InvoiceSamples.Create();
+        invoice.Lines =
+        [
+            new InvoiceLine { Description = "Largest", Quantity = InvoiceLimits.MaxQuantity, UnitPrice = InvoiceLimits.MaxUnitPrice, VatRate = InvoiceLimits.MaxVatRate },
+            new InvoiceLine { Description = "Credit", Quantity = -InvoiceLimits.MaxQuantity, UnitPrice = InvoiceLimits.MaxUnitPrice, VatRate = InvoiceLimits.MinVatRate },
+        ];
+
+        byte[] pdf = Generate(invoice);
+
+        PdfValidation.Validate(pdf, "invoice-limits");
+    }
 }

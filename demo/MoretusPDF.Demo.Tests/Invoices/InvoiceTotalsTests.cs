@@ -68,4 +68,30 @@ public sealed class InvoiceTotalsTests
     [Fact]
     public void Vat_presets_are_the_belgian_rates() =>
         Assert.Equal([0m, 6m, 12m, 21m], VatRates.Presets);
+
+    [Fact]
+    public void Totals_at_the_limits_do_not_overflow()
+    {
+        // A thousand lines at the largest quantity and unit price, at the highest VAT rate: 10^24 net, 10^24 VAT.
+        Invoice invoice = new()
+        {
+            Lines =
+            [
+                .. Enumerable.Range(0, 1000).Select(_ => new InvoiceLine
+                {
+                    Quantity = InvoiceLimits.MaxQuantity,
+                    UnitPrice = InvoiceLimits.MaxUnitPrice,
+                    VatRate = InvoiceLimits.MaxVatRate,
+                }),
+                new InvoiceLine { Quantity = -InvoiceLimits.MaxQuantity, UnitPrice = InvoiceLimits.MaxUnitPrice, VatRate = InvoiceLimits.MinVatRate },
+            ],
+        };
+
+        InvoiceTotals totals = InvoiceTotals.Compute(invoice);
+
+        Assert.Equal(1e21m, invoice.Lines[0].Net);
+        Assert.Equal(999e21m, totals.TotalNet);
+        Assert.Equal(1000e21m, totals.TotalVat);
+        Assert.Equal(1999e21m, totals.GrandTotal);
+    }
 }

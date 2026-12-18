@@ -115,34 +115,59 @@ public static class PdfMergeService
             }
         }
 
-        if (readable.Count == 0)
+        // Each pass either succeeds or drops at least one file, so this ends.
+        while (true)
         {
-            throw new MergeException("None of the files could be read as a PDF, so there is nothing to merge.", skipped);
-        }
+            if (readable.Count == 0)
+            {
+                throw new MergeException("None of the files could be read as a PDF, so there is nothing to merge.", skipped);
+            }
 
-        byte[] basePdf;
-        List<MergeInput> appended;
-        if (options.AddCoverPage)
-        {
-            string title = string.IsNullOrWhiteSpace(options.CoverTitle) ? MergeOptions.DefaultCoverTitle : options.CoverTitle.Trim();
-            basePdf = Cover(title, readable).GeneratePdf();
-            appended = readable;
-        }
-        else
-        {
-            basePdf = readable[0].Data;
-            appended = readable[1..];
-        }
+            byte[] basePdf;
+            List<MergeInput> appended;
+            if (options.AddCoverPage)
+            {
+                string title = string.IsNullOrWhiteSpace(options.CoverTitle) ? MergeOptions.DefaultCoverTitle : options.CoverTitle.Trim();
+                basePdf = Cover(title, readable).GeneratePdf();
+                appended = readable;
+            }
+            else
+            {
+                basePdf = readable[0].Data;
+                appended = readable[1..];
+            }
 
-        MergeResult result = PdfMerger.Merge(basePdf, appended.Select(input => new MergeGroup(null, [input.Data], input.DisplayName)));
+            MergeResult result;
+            try
+            {
+                result = PdfMerger.Merge(basePdf, appended.Select(input => new MergeGroup(null, [input.Data], input.DisplayName)));
+            }
+            catch (InvalidDataException exception) when (!options.AddCoverPage)
+            {
+                // The base document is copied with its bookmarks, named destinations and metadata, which IsReadable
+                // does not check: a file can pass it and still fail here. The next readable file becomes the base.
+                skipped.Add(new MergeSkip(readable[0].FileName, $"The file could not be used as the first document: {exception.InnerException?.Message ?? exception.Message}"));
+                readable.RemoveAt(0);
+                continue;
+            }
 
-        // IsReadable already filtered the inputs, but a file can still fail while its pages are copied.
-        foreach (SkippedDocument late in result.Skipped)
-        {
-            skipped.Add(new MergeSkip(appended[late.GroupIndex].FileName, late.Reason));
+            // IsReadable already filtered the inputs, but a file can still fail while its pages are copied.
+            HashSet<MergeInput> failed = [];
+            foreach (SkippedDocument late in result.Skipped)
+            {
+                MergeInput input = appended[late.GroupIndex];
+                skipped.Add(new MergeSkip(input.FileName, late.Reason));
+                failed.Add(input);
+            }
+
+            readable.RemoveAll(failed.Contains);
+            if (failed.Count == 0 || !options.AddCoverPage)
+            {
+                return new MergeOutcome(result.Pdf, skipped, readable.Count);
+            }
+
+            // The cover lists the files: build it again without the ones that were just skipped.
         }
-
-        return new MergeOutcome(result.Pdf, skipped, readable.Count - result.Skipped.Count);
     }
 
     private static IDocument Cover(string title, IReadOnlyList<MergeInput> files)
