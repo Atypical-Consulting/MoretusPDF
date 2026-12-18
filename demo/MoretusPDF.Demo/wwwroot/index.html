@@ -21,6 +21,9 @@
     <link rel="stylesheet" href="MoretusPDF.Demo.styles.css" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- Makes the site installable. Its URLs (start_url, scope, icons) are relative to the manifest, so they follow the
+         sub-path the site is served from without a rewrite. The publish copies this link into every route's page. -->
+    <link rel="manifest" href="manifest.webmanifest" />
     <script type="importmap"></script>
 </head>
 
