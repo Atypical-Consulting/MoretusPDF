@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - MoretusPDF Studio starts faster: on a first visit over a Fast 4G profile, it becomes usable in about 6.0 s instead of 8.7 s, and it downloads 4.8 MB instead of 7.4 MB. It renders before the fonts arrive and loads Roboto Light only for the Typography sample. It counts pages without PdfPig. PdfPig and `System.Text.Encoding.CodePages` are lazy-loaded when the Merge page opens. The published `.br` files are decoded in the browser, because GitHub Pages serves only gzip. While the app loads, the page shows its real header and a progress bar.
 - The C# code on Home and in the Gallery is syntax-highlighted by a small tokenizer written in the app. Its colours reach WCAG AA contrast in every theme, and Copy still copies the exact source. A polish pass closed the gap under the Home hero, marks code that scrolls sideways, links the footer to the commit the site was built from (`main · <sha>`) and fixes contrast and tap targets on Merge and Invoice.
 - The demo workflow now runs the browser check (`demo/docs/verify/verify.js`, Playwright) against the published site on every pull request and on `main`, before anything is deployed, and uploads its screenshots when it fails. The merge service's handling of a file that fails late in the merge is covered by tests.
+- The home page sample now lives in the documents library (`HelloSample`), and a test fails when the code shown on Home stops matching the code `Create` runs.
 
 ### Performance
 
