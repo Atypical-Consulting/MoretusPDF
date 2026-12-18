@@ -84,6 +84,7 @@ These members have the same name, parameters, return type and behaviour as in Qu
 | `DocumentSettings` | `PdfA`, `PDFUA_Conformance`, `CompressDocument`, `ImageRasterDpi`, `ImageCompressionQuality`, `ContentDirection`. | `Default` and `PDFA_Conformance` exist. Code that sets the other properties does not compile, which makes the unsupported features visible. |
 | `DocumentSettings.PDFA_Conformance` | QuestPDF 2026.x names the levels `PDFA_*` (the docs show `PDFA_3B`). | `PDFA_2B` writes PDF/A-2b: XMP metadata, an embedded sRGB output intent and transparency groups, and the output stays deterministic (QuestPDF's is not). `PDFA_3B` and any other level throw `NotSupportedException`. PDF/A mode throws `DocumentDrawingException` for a character no registered font has, a CMYK JPEG, and `PdfPage`. `PdfMerger` output is not PDF/A. |
 | `GeneratePdf(path)` | Writes the file. | Builds the PDF in memory, then writes the file. |
+| Spacing values | Not compared; QuestPDF's public documentation does not describe negative or non-finite spacing. | `Column`, `Row`, `Grid`, `Inlined` and `MultiColumn` spacing throws `ArgumentOutOfRangeException` for a negative, NaN or infinite value. Code that passed such a value to QuestPDF throws here. |
 
 ## Signature mismatches in supported members
 
