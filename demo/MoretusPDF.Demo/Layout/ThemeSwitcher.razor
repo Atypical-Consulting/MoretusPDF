@@ -1,0 +1,52 @@
+@implements IDisposable
+
+@if (Theme is not null)
+{
+    <label class="flex items-center gap-2">
+        <span class="sr-only">Colour theme</span>
+        <svg class="hidden size-5 text-base-content/70 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-7.8-9-7.8z" />
+            <circle cx="7.5" cy="11.5" r="1" />
+            <circle cx="10.5" cy="7.5" r="1" />
+            <circle cx="15" cy="7.5" r="1" />
+        </svg>
+        <select name="theme" class="select select-sm w-28 sm:w-32" @onchange="OnChanged">
+            <option value="@ThemeProvider.SystemPreference" selected="@(Theme.Preference == ThemeProvider.SystemPreference)">System</option>
+            @foreach (string theme in Theme.Themes)
+            {
+                <option value="@theme" selected="@(theme == Theme.Preference)">@ThemeDeck.DisplayName(theme)</option>
+            }
+        </select>
+    </label>
+}
+
+@code {
+    [CascadingParameter] private ThemeProvider? Theme { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Theme is not null)
+        {
+            Theme.ThemeChanged += Refresh;
+        }
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task OnChanged(ChangeEventArgs e)
+    {
+        if (Theme is not null && e.Value is string value)
+        {
+            await Theme.SetThemeAsync(value);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Theme is not null)
+        {
+            Theme.ThemeChanged -= Refresh;
+        }
+    }
+}

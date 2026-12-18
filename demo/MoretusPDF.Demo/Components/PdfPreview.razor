@@ -1,0 +1,128 @@
+@implements IAsyncDisposable
+@inject PdfInterop Interop
+
+@* Shows a PDF in an <iframe> through a blob URL. The box keeps its size whatever the state (empty, busy, ready),
+   so nothing shifts when the first PDF arrives. Phones rarely render PDFs inside a frame: below md the frame
+   gives way to an "Open preview" button that opens the same blob URL in the browser's own viewer. *@
+<div class="relative overflow-hidden rounded-box border border-base-300 bg-base-200 @HeightClass" aria-busy="@(Busy ? "true" : "false")">
+    @if (_url is null)
+    {
+        @if (Busy)
+        {
+            <div class="flex size-full items-start justify-center p-6 sm:p-10" aria-hidden="true">
+                <div class="flex aspect-[1/1.414] w-full max-w-md flex-col gap-3 rounded-sm bg-base-100 p-6 shadow-sm">
+                    <div class="skeleton h-5 w-1/2"></div>
+                    <div class="skeleton h-3 w-1/3"></div>
+                    <div class="mt-4 skeleton h-3 w-full"></div>
+                    <div class="skeleton h-3 w-full"></div>
+                    <div class="skeleton h-3 w-4/5"></div>
+                    <div class="mt-4 skeleton h-16 w-full"></div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
+                @if (EmptyContent is not null)
+                {
+                    @EmptyContent
+                }
+                else
+                {
+                    <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                    <p class="max-w-xs text-sm text-base-content/60">The PDF appears here.</p>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <iframe src="@($"{_url}#navpanes=0&view=FitH")" title="@Title" class="hidden size-full bg-base-100 md:block"></iframe>
+        <div class="flex size-full flex-col items-center justify-center gap-3 p-6 text-center md:hidden">
+            <UiIcon Name="file" Class="size-10 text-primary" StrokeWidth="1.5" />
+            <p class="font-semibold">Your PDF is ready</p>
+            <p class="max-w-xs text-sm text-base-content/60">Phone browsers seldom show a PDF inside a page. Open it in the browser's viewer instead.</p>
+            <a href="@_url" target="_blank" rel="noopener" class="btn btn-primary btn-sm gap-1.5">
+                <UiIcon Name="eye" />
+                Open preview
+            </a>
+        </div>
+    }
+
+    @if (Busy)
+    {
+        <div class="absolute inset-0 flex items-start justify-center bg-base-100/50 pt-6">
+            <div role="status" class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 px-4 py-2 text-sm shadow-sm">
+                <span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+                @BusyLabel
+            </div>
+        </div>
+    }
+</div>
+@if (_url is not null && ShowOpenLink)
+{
+    <p class="mt-1.5 hidden text-right text-xs md:block">
+        <a href="@_url" target="_blank" rel="noopener" class="link link-hover inline-flex items-center gap-1 text-base-content/70">
+            Open in a new tab
+            <UiIcon Name="external" Class="size-3.5" />
+        </a>
+    </p>
+}
+
+@code {
+    private byte[]? _shown;
+    private string? _url;
+    private bool _disposed;
+
+    /// <summary>The PDF to show; null shows the empty state.</summary>
+    [Parameter] public byte[]? Pdf { get; set; }
+
+    /// <summary>Accessible name of the frame, e.g. "Invoice preview".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string BusyLabel { get; set; } = "Generating the PDF…";
+
+    [Parameter] public RenderFragment? EmptyContent { get; set; }
+
+    [Parameter] public bool ShowOpenLink { get; set; } = true;
+
+    /// <summary>Height of the box; fixed so the layout does not move.</summary>
+    [Parameter] public string HeightClass { get; set; } = "h-72 md:h-[72vh] md:min-h-[30rem]";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(Pdf, _shown))
+        {
+            return;
+        }
+
+        string? previous = _url;
+        _shown = Pdf;
+        _url = Pdf is null ? null : await Interop.CreateObjectUrlAsync(Pdf);
+        if (_disposed)
+        {
+            await Interop.RevokeObjectUrlAsync(_url);
+            return;
+        }
+
+        // The frame now points at the new URL: the old one can go.
+        await Interop.RevokeObjectUrlAsync(previous);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        try
+        {
+            await Interop.RevokeObjectUrlAsync(_url);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is going away: the browser drops its blob URLs with it.
+        }
+
+        _url = null;
+    }
+}

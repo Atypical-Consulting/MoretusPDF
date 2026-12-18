@@ -1,0 +1,4 @@
+[*.cs]
+# xUnit needs public test classes; test names stay readable with underscores.
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1707.severity = none

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <!-- MoretusPDF Studio: a static Blazor WebAssembly app, every PDF is generated in the browser. -->
+  <PropertyGroup>
+    <RootNamespace>MoretusPDF.Demo</RootNamespace>
+    <!-- Fingerprinted framework script and import map (the .NET 11 standalone template default). -->
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- Documents format numbers and dates with their own hand-built cultures: no ICU data to download. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- Compile Styles/main.css with the Tailwind standalone CLI the DaisyBlazor package downloads (no Node). -->
+    <DaisyBlazorBuildCss>true</DaisyBlazorBuildCss>
+    <!-- BL0016 guards JS interop against a dropped Blazor Server circuit; WebAssembly has no circuit. -->
+    <NoWarn>$(NoWarn);BL0016</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DaisyBlazor.Components" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+    <ProjectReference Include="../MoretusPDF.Demo.Documents/MoretusPDF.Demo.Documents.csproj" />
+    <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The dialog host opens components reflectively (DaisyBlazor docs site does the same). -->
+    <TrimmerRootAssembly Include="DaisyBlazor.Components" />
+  </ItemGroup>
+</Project>

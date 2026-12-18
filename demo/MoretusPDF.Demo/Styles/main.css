@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/* daisyUI (vendored in the DaisyBlazor package, copied to obj/daisyblazor on every build) with a curated
+   theme set. Keep this list in sync with Layout/ThemeDeck.cs and the theme-init.js tag in wwwroot/index.html. */
+@plugin "../obj/daisyblazor/daisyui.mjs" {
+    themes: daisyblazor --default, daisyblazor-dark --prefersdark, corporate, nord, dim, business;
+    logs: false;
+}
+
+/* The two DaisyBlazor themes, the component class safelist and the component styles. */
+@import "../obj/daisyblazor/kit.css";
+
+@source "../**/*.razor";
+@source "../**/*.cs";
+
+/* The UI uses the same Roboto files the PDFs are made with (served from wwwroot/fonts, no external request). */
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/Roboto-Regular.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../fonts/Roboto-Medium.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../fonts/Roboto-Bold.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "Roboto";
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/Roboto-Italic.ttf") format("truetype");
+}
+
+@theme {
+    --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        @apply bg-base-100 text-base-content font-sans;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    table {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* FocusOnNavigate focuses the page heading for screen readers; no ring on a non-interactive heading. */
+    h1:focus {
+        outline: none;
+    }
+}
+
+/* Shown by Blazor when an unhandled error occurs. */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    inset: auto 1rem 1rem auto;
+    z-index: 1000;
+    max-width: calc(100vw - 2rem);
+}
