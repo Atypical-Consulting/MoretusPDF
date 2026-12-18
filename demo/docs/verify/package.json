@@ -1,0 +1,11 @@
+{
+  "name": "moretuspdf-demo-verify",
+  "private": true,
+  "description": "Browser check of the published MoretusPDF Studio (verify.js). CI runs it from .github/workflows/demo.yml.",
+  "scripts": {
+    "verify": "node verify.js"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

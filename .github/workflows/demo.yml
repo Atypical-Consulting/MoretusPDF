@@ -63,6 +63,49 @@ jobs:
             echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
           fi
 
+      # Drives the site exactly as GitHub Pages will serve it (under /MoretusPDF/, 404.html for deep links).
+      # It runs before any upload, so a failing check also keeps the deploy job from ever starting.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: demo/docs/verify/package-lock.json
+
+      - name: Install the browser check
+        working-directory: demo/docs/verify
+        run: npm ci
+
+      - name: Cache the Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('demo/docs/verify/package-lock.json') }}
+
+      - name: Install Chromium
+        working-directory: demo/docs/verify
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
+
+      - name: Verify the published site in a browser
+        timeout-minutes: 15
+        run: |
+          mkdir -p verify-site
+          cp -r publish/wwwroot verify-site/MoretusPDF
+          node demo/docs/verify/verify.js verify-site "$RUNNER_TEMP/verify/screenshots"
+        env:
+          CI: 'true'
+
+      - name: Upload the browser check output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-verify-output
+          path: ${{ runner.temp }}/verify
+          if-no-files-found: ignore
+
       - name: Upload the site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
