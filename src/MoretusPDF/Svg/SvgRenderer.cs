@@ -154,7 +154,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         // they stand; neither is a tspan outside a text element.
         if (!node.IsSvg || node.Name is "title" or "desc" or "metadata" or "defs" or "clipPath" or "symbol"
             or "linearGradient" or "radialGradient" or "pattern" or "filter" or "mask" or "marker" or "view" or "cursor"
-            or "tspan")
+            or "style" or "tspan")
         {
             return;
         }
@@ -536,7 +536,11 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         return opacity < 1 ? style with { Opacity = style.Opacity * opacity } : style;
     }
 
-    /// <summary>The element's presentation attributes, then its style attribute's declarations, in order.</summary>
+    /// <summary>
+    /// The element's declarations in cascade order, the last one of a property winning: its
+    /// presentation attributes, the style sheets' declarations, its style attribute's declarations,
+    /// then the style sheets' !important ones and the style attribute's !important ones.
+    /// </summary>
     internal static IEnumerable<(string Name, string Value)> Declarations(SvgNode node)
     {
         foreach ((string name, string value) in node.Attributes)
@@ -547,14 +551,22 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             }
         }
 
-        if (node.Attribute("style") is string style)
+        SvgDeclaration[] inline = node.Attribute("style") is string style ? SvgStyleSheet.Declarations(style) : [];
+        foreach (bool important in (bool[])[false, true])
         {
-            foreach (string declaration in style.Split(';'))
+            foreach (SvgDeclaration declaration in (IEnumerable<SvgDeclaration>?)node.Sheet ?? [])
             {
-                int colon = declaration.IndexOf(':', StringComparison.Ordinal);
-                if (colon > 0)
+                if (declaration.Important == important)
                 {
-                    yield return (declaration[..colon].Trim(), declaration[(colon + 1)..].Replace("!important", string.Empty, StringComparison.Ordinal));
+                    yield return (declaration.Name, declaration.Value);
+                }
+            }
+
+            foreach (SvgDeclaration declaration in inline)
+            {
+                if (declaration.Important == important)
+                {
+                    yield return (declaration.Name, declaration.Value);
                 }
             }
         }

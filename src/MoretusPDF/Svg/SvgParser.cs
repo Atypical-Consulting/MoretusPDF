@@ -24,6 +24,7 @@ internal static class SvgParser
             throw new InvalidDataException($"SVG root element is <{root.Name}>, not <svg>.");
         }
 
+        SvgStyleSheet.Apply(root);
         try
         {
             return Draw(root, ids);
@@ -346,4 +347,7 @@ internal sealed class SvgNode(string name, bool isSvg)
 
     /// <summary>The character data of a text node (<see cref="TextName"/>); null for an element.</summary>
     public string? Text { get; init; }
+
+    /// <summary>The declarations the document's style sheets give this element, in cascade order; null when none matches it.</summary>
+    public List<SvgDeclaration>? Sheet { get; set; }
 }
