@@ -106,7 +106,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'metadata', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -549,6 +549,42 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
+  // Page layout, through a deep link (page-layout.html): the sample has 5 pages, so 4-up makes 2 sheets and the
+  // booklet pads it to 8 slots (3 blank). Nothing is uploaded: the layout runs in the page.
+  await step('page layout', async () => {
+    await page.goto(`${base}/MoretusPDF/page-layout`);
+    await page.getByRole('button', { name: /sample pdf/i }).first().waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /sample pdf/i }).first().click();
+    await page.getByText(/sample-5-pages\.pdf/).first().waitFor({ timeout: 30000 });
+    await page.getByRole('button', { name: /^lay out pages/i }).first().click();
+    await page.getByText(/5 pages laid out on 2 sheets/).first().waitFor({ timeout: 30000 });
+    check('page layout 4-up lays the 5-page sample out on 2 sheets', true);
+    check('page layout says that links and forms are not kept', (await page.locator('#layout-notice').innerText()).toLowerCase().includes('links, form fields'));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-layout.png'), fullPage: true });
+    await page.getByRole('radio', { name: 'Booklet' }).check();
+    await page.getByRole('button', { name: /^lay out pages/i }).first().click();
+    await page.getByText(/5 pages laid out on 4 sides \(3 blank\), printed on 2 sheets/).first().waitFor({ timeout: 30000 });
+    check('page layout booklet pads 5 pages to 8 slots (3 blank)', true);
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /booklet\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /^download/i }).first().click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    check('page layout download is a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
+    await page.getByRole('radio', { name: 'Fit to paper' }).check();
+    await page.getByRole('button', { name: /^lay out pages/i }).first().click();
+    await page.getByText(/5 pages laid out on 5 sheets/).first().waitFor({ timeout: 30000 });
+    check('page layout fit keeps one sheet per page', true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (page layout)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'page-layout-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
   // Page numbers, through a deep link (page-numbers.html): the sample PDF is numbered, the notice about lost links
   // stays visible before and after, and the download is a PDF.
   await step('page numbers', async () => {
@@ -606,7 +642,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 4 && ['Merge PDFs', 'Inspect PDF', 'Metadata', 'Page numbers'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 5 && ['Merge PDFs', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();

@@ -40,13 +40,15 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "merge", "inspect", "metadata", "page-numbers", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "merge", "inspect", "metadata", "page-numbers", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "merge", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "merge", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
     [InlineData("merge", new[] { "merge" })]
     [InlineData("MERGE", new[] { "merge" })]
     [InlineData("combine", new[] { "merge" })]
     [InlineData("vat", new[] { "invoice" })]
     [InlineData("table", new[] { "gallery" })]
+    [InlineData("booklet", new[] { "page-layout" })]
+    [InlineData("n-up", new[] { "page-layout" })]
     [InlineData("merge book", new[] { "merge" })]
     [InlineData("merge vat", new string[0])]
     [InlineData("nothing", new string[0])]
@@ -78,8 +80,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Only_tools_that_read_pdfs_accept_them_and_load_the_pdf_reader()
     {
-        Assert.Equal(["merge", "inspect", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
-        Assert.Equal(["merge", "inspect", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
+        Assert.Equal(["merge", "inspect", "page-layout", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
+        Assert.Equal(["merge", "inspect", "page-layout", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
         Assert.Empty(ToolCatalog.Accepting("image/png"));
         Assert.All(ToolCatalog.Accepting(ToolCatalog.Pdf), tool => Assert.True(tool.NeedsPdfReader, tool.Id));
         Assert.Equal("merge", ToolCatalog.Find("merge")?.Href);

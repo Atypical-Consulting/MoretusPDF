@@ -59,6 +59,11 @@
                Description="See a PDF's title, author, keywords and dates, edit them or strip them all, without touching its pages or links. Nothing is uploaded."
                Heading="PDF metadata"
                Lead="See a PDF's title, author, keywords and dates, edit them, or strip everything. Pages, links and bookmarks stay as they are. Nothing is uploaded." />
+    <SiteRoute Include="/page-layout"
+               Title="Page layout: N-up, booklet, fit to A4 · MoretusPDF Studio"
+               Description="Lay out a PDF for printing: several pages per sheet, a folded booklet or every page fitted to A4 or Letter. Done in your browser: nothing is uploaded."
+               Heading="Page layout"
+               Lead="Lay out a PDF for printing: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. The file is read by this page only: nothing is uploaded." />
     <SiteRoute Include="/page-numbers"
                Title="Add page numbers to a PDF · MoretusPDF Studio"
                Description="Add page numbers, a header and a footer to a PDF: six positions, your format and start number. It runs in your browser: nothing is uploaded."

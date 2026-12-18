@@ -80,6 +80,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("page-layout", "Page layout", "Organize", "/page-layout", "layout",
+            "Print-ready layouts: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. Vector pages stay sharp.",
+            ["n-up", "booklet", "imposition", "print", "a4", "letter", "pages per sheet", "fit", "resize", "paper"])
+        {
+            Action = "Lay out pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("metadata", "Metadata", "Organize", "/metadata", "info",
             "Read a PDF's title, author, keywords and dates, edit them or strip them all. Pages, links and bookmarks are untouched.",
             ["author", "title", "keywords", "properties", "info", "strip", "privacy", "xmp", "producer", "clean"])
