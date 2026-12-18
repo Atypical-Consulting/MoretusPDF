@@ -6,14 +6,11 @@
 @inject FontStatus Fonts
 @inject ILogger<Merge> Logger
 
-<PageTitle>Merge PDFs · MoretusPDF Studio</PageTitle>
+<SiteHead Route="SiteRoutes.Merge" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Merge PDFs</h1>
-    <p class="mt-2 text-base-content/70">
-        Combine PDF files into one, in the order you choose, with a bookmark per file.
-        The files are read by this page only: nothing is uploaded.
-    </p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Merge.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Merge.Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

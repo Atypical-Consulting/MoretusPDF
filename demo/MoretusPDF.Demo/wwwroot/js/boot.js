@@ -25,7 +25,7 @@ async function loadBrotli(type, defaultUri, integrity) {
     return fetch(defaultUri, { integrity });
 }
 
-Blazor.start({
+await Blazor.start({
     loadBootResource(type, name, defaultUri, integrity) {
         if (skipped.has(type) || location.hostname === 'localhost') {
             return undefined;
@@ -33,3 +33,10 @@ Blazor.start({
         return loadBrotli(type, defaultUri, integrity);
     },
 });
+
+// The page's static head tags (description, canonical, og:url...) were written by the publish for the route this file
+// serves. The app now renders its own for the current route (Components/SiteHead.razor) and keeps them in step on
+// every navigation: drop the static ones, so the head never holds two canonical URLs.
+for (const tag of document.querySelectorAll('head [data-site-head]')) {
+    tag.remove();
+}

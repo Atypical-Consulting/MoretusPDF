@@ -8,13 +8,11 @@
 @inject FontStatus Fonts
 @inject ILogger<Gallery> Logger
 
-<PageTitle>@(_sample is null ? "Gallery" : _sample.Title) · MoretusPDF Studio</PageTitle>
+<SiteHead Route="SiteRoutes.Gallery" Title="@SampleTitle" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Gallery</h1>
-    <p class="mt-2 text-base-content/70">
-        Six documents, one feature each. Pick one to generate it here, then read the C# that made it.
-    </p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Gallery.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Gallery.Lead</p>
 </div>
 
 @if (_unknownId is not null)
@@ -94,6 +92,9 @@
 @code {
     private readonly Dictionary<string, GenerationResult> _cache = new(StringComparer.Ordinal);
     private ISample? _sample;
+
+    // A sample's own title in the browser tab; the gallery's when none is picked.
+    private string? SampleTitle => _sample is null ? null : $"{_sample.Title} · MoretusPDF Studio";
     private string _source = string.Empty;
     private string? _unknownId;
     private GenerationResult? _result;

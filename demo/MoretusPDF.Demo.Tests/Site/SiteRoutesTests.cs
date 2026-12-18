@@ -86,6 +86,21 @@ public sealed partial class SiteRoutesTests
             Assert.Contains($"<p class=\"{SiteFiles.Metadata(route, "LeadClass")}\">", page, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void Each_page_takes_its_head_heading_and_lead_from_the_route_list()
+    {
+        foreach (SiteRoute route in SiteFiles.Routes())
+        {
+            string page = SiteFiles.PageSource(route.Route);
+            string name = route.Route == "/" ? "Home" : char.ToUpperInvariant(route.Route[1]) + route.Route[2..];
+
+            Assert.Contains($"<SiteHead Route=\"SiteRoutes.{name}\"", page, StringComparison.Ordinal);
+            Assert.Contains($">@SiteRoutes.{name}.Heading</h1>", page, StringComparison.Ordinal);
+            Assert.Contains($">@SiteRoutes.{name}.Lead</p>", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("<PageTitle>", page, StringComparison.Ordinal);
+        }
+    }
 }
 
 /// <summary>One entry of the SiteRoute list in Site/Site.targets.</summary>
