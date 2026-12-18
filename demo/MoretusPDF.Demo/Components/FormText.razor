@@ -1,0 +1,32 @@
+@* A DaisyBlazor TextField bound to a non-nullable string (the invoice model never holds null text).
+   Errors win over hints; both are announced through the field's aria-describedby. *@
+<TextField Label="@Label" Value="@Value" ValueChanged="OnValueChanged" Lines="Lines" InputType="InputType"
+           Placeholder="@Placeholder" HelperText="@HelperText" Error="@(ErrorText is not null)" ErrorText="@ErrorText"
+           Class="@Class" autocomplete="@AutoComplete" spellcheck="@Spellcheck" />
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string Value { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public int Lines { get; set; } = 1;
+
+    [Parameter] public InputType InputType { get; set; } = InputType.Text;
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>When set, the field shows this message in the error style.</summary>
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string AutoComplete { get; set; } = "off";
+
+    [Parameter] public string? Spellcheck { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    private Task OnValueChanged(string? value) => ValueChanged.InvokeAsync(value ?? string.Empty);
+}

@@ -1,0 +1,99 @@
+name: Demo
+
+# MoretusPDF Studio, the Blazor WebAssembly demo in demo/. It is built from the library's own source
+# (ProjectReference), so it always shows main's features. The library's CI (ci.yml) does not build it.
+on:
+  pull_request:
+    paths:
+      - 'demo/**'
+      - 'src/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - '.github/workflows/demo.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  # Never cancel a run on main half-way through a deployment.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      MORETUS_REQUIRE_QPDF: '1'
+      MORETUS_TEST_OUTPUT: ${{ github.workspace }}/demo-test-output
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install qpdf
+        run: sudo apt-get update && sudo apt-get install -y qpdf
+
+      # The first build downloads the standalone Tailwind CLI (DaisyBlazor's CSS pipeline); no Node.
+      - run: dotnet build demo/MoretusPDF.Demo.slnx -c Release
+      - run: dotnet test --solution demo/MoretusPDF.Demo.slnx -c Release --no-build
+
+      - name: Publish
+        run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish
+
+      # GitHub Pages serves the site under /MoretusPDF/, and serves 404.html for any unknown path,
+      # so a reload on a deep link such as /MoretusPDF/invoice still boots the app.
+      - name: Prepare the site for GitHub Pages
+        run: |
+          site=publish/wwwroot
+          sed -i 's|<base href="/" />|<base href="/MoretusPDF/" />|' "$site/index.html"
+          grep -q '<base href="/MoretusPDF/" />' "$site/index.html" || { echo "::error::base href was not rewritten"; exit 1; }
+          rm -f "$site/index.html.br" "$site/index.html.gz"
+          cp "$site/index.html" "$site/404.html"
+          touch "$site/.nojekyll"
+          if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
+            echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
+          fi
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+
+      - name: Upload the published site (pull request)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-site
+          path: publish/wwwroot
+          retention-days: 7
+
+      - name: Upload generated PDFs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-test-output
+          path: demo-test-output
+          if-no-files-found: ignore
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,1163 @@
+@page "/invoice"
+@using System.Globalization
+@using System.Text
+@using MoretusPDF.Demo.Documents.Generation
+@using MoretusPDF.Demo.Documents.Invoices
+@using MoretusPDF.Drawing.Exceptions
+@implements IAsyncDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject ISnackbar Snackbar
+@inject ILogger<InvoicePage> Logger
+
+<PageTitle>Invoice · MoretusPDF Studio</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div class="max-w-2xl">
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Invoice</h1>
+        <p class="mt-2 text-base-content/70">Fill in the form: the PDF updates as you type. Your draft is kept in this browser and never leaves it.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2" aria-label="Draft actions">
+        <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="() => AskConfirm(ConfirmKind.LoadSample)">
+            <UiIcon Name="sparkle" />
+            Load sample
+        </button>
+        <label class="btn btn-sm btn-ghost gap-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+            <UiIcon Name="upload" />
+            Import JSON
+            <InputFile OnChange="ImportJsonAsync" accept=".json,application/json" class="sr-only" name="invoice-json" />
+        </label>
+        <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="ExportJsonAsync">
+            <UiIcon Name="download" />
+            Export JSON
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost gap-1.5 text-error" @onclick="() => AskConfirm(ConfirmKind.Reset)">
+            <UiIcon Name="trash" />
+            Reset
+        </button>
+        @* On narrow screens the preview sits below the whole form. *@
+        <button type="button" class="btn btn-sm btn-outline gap-1.5 lg:hidden" @onclick="GoToPreviewAsync">
+            <UiIcon Name="down" />
+            Preview and download
+        </button>
+    </div>
+</div>
+
+<div class="mt-4 space-y-3">
+    @if (_importError is not null)
+    {
+        <ProblemAlert Title="This file could not be imported" Message="@_importError" OnDismiss="() => _importError = null" />
+    }
+    @if (_storageWarning is not null)
+    {
+        <ProblemAlert Warning="true" Title="The draft is not saved" Message="@_storageWarning" OnDismiss="() => _storageWarning = null" />
+    }
+    @if (_showSampleNotice)
+    {
+        <div class="alert alert-soft alert-info flex items-start gap-3 text-left">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
+            <p class="flex-1 text-sm">This is a sample invoice. Replace the details with your own: every change is saved in this browser. <strong class="font-semibold">Reset</strong> clears the form.</p>
+            <button type="button" class="btn btn-ghost btn-xs btn-square -my-1" @onclick="() => _showSampleNotice = false" aria-label="Dismiss this message">
+                <UiIcon Name="x" />
+            </button>
+        </div>
+    }
+</div>
+
+@if (!_loaded)
+{
+    <div class="mt-6 grid gap-8 lg:grid-cols-2" aria-hidden="true">
+        <div class="space-y-4">
+            <div class="skeleton h-64 w-full"></div>
+            <div class="skeleton h-48 w-full"></div>
+        </div>
+        <div class="skeleton h-[32rem] w-full"></div>
+    </div>
+}
+else
+{
+    InvoiceCulture culture = InvoiceCulture.For(_invoice.Language);
+    InvoiceTotals totals = InvoiceTotals.Compute(_invoice);
+
+    <div class="mt-6 grid items-start gap-8 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        @* ---------- The form ---------- *@
+        <div class="min-w-0 space-y-6">
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Your details</legend>
+                <div class="grid gap-x-4 sm:grid-cols-2">
+                    <FormText Label="Name or company" @bind-Value="_invoice.Issuer.Name" @bind-Value:after="Changed"
+                              HelperText="@(Blank(_invoice.Issuer.Name) ? "Heads the invoice: add it before sending." : null)" AutoComplete="organization" />
+                    <FormText Label="Email" @bind-Value="_invoice.Issuer.Email" @bind-Value:after="Changed" InputType="InputType.Email"
+                              ErrorText="@EmailError(_invoice.Issuer.Email)" AutoComplete="email" />
+                    <FormText Label="Address" @bind-Value="_invoice.Issuer.AddressLines" @bind-Value:after="Changed" Lines="3"
+                              HelperText="One line per address line." Class="sm:col-span-2" AutoComplete="street-address" />
+                    <FormText Label="VAT number" @bind-Value="_invoice.Issuer.VatNumber" @bind-Value:after="Changed" Placeholder="BE0123456789" Spellcheck="false" />
+                    <div class="hidden sm:block"></div>
+                    <FormText Label="IBAN" @bind-Value="_invoice.Issuer.Iban" @bind-Value:after="Changed" Placeholder="BE68 5390 0754 7034" Spellcheck="false" />
+                    <FormText Label="BIC" @bind-Value="_invoice.Issuer.Bic" @bind-Value:after="Changed" Placeholder="GKCCBEBB" Spellcheck="false" />
+                </div>
+            </fieldset>
+
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Client</legend>
+                <div class="grid gap-x-4 sm:grid-cols-2">
+                    <FormText Label="Name or company" @bind-Value="_invoice.Client.Name" @bind-Value:after="Changed"
+                              HelperText="@(Blank(_invoice.Client.Name) ? "Who the invoice is for." : null)" />
+                    <FormText Label="Email" @bind-Value="_invoice.Client.Email" @bind-Value:after="Changed" InputType="InputType.Email"
+                              ErrorText="@EmailError(_invoice.Client.Email)" />
+                    <FormText Label="Address" @bind-Value="_invoice.Client.AddressLines" @bind-Value:after="Changed" Lines="3" Class="sm:col-span-2" />
+                    <FormText Label="VAT number" @bind-Value="_invoice.Client.VatNumber" @bind-Value:after="Changed" Spellcheck="false" />
+                </div>
+            </fieldset>
+
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Invoice</legend>
+                <div class="grid gap-x-4 sm:grid-cols-2">
+                    <FormText Label="Invoice number" @bind-Value="_invoice.Number" @bind-Value:after="Changed" Placeholder="2026-014"
+                              HelperText="@(Blank(_invoice.Number) ? "Each invoice needs a unique number." : "Also names the downloaded file.")" Spellcheck="false" />
+                    <FormText Label="Payment reference" @bind-Value="_invoice.PaymentReference" @bind-Value:after="Changed"
+                              Placeholder="+++123/4567/89012+++" Spellcheck="false" />
+
+                    <div class="fieldset">
+                        <label class="label" for="issue-date"><span class="label-text">Issue date</span></label>
+                        <input id="issue-date" type="date" class="input w-full" value="@IsoDate(_invoice.IssueDate)" @onchange="OnIssueDateChanged" />
+                    </div>
+                    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+                        <div class="fieldset">
+                            <label class="label" for="payment-terms"><span class="label-text">Terms</span></label>
+                            <select id="payment-terms" class="select w-full" @onchange="OnTermsChanged">
+                                @foreach ((int days, string label) in Terms)
+                                {
+                                    <option value="@days.ToString(CultureInfo.InvariantCulture)" selected="@(CurrentTerms == days)">@label</option>
+                                }
+                                <option value="custom" selected="@(CurrentTerms is null)">Custom</option>
+                            </select>
+                        </div>
+                        <div class="fieldset">
+                            <label class="label" for="due-date"><span class="label-text">Due date</span></label>
+                            <input id="due-date" type="date" class="input w-full @(DueBeforeIssue ? "input-error" : null)" value="@IsoDate(_invoice.DueDate)"
+                                   @onchange="OnDueDateChanged" aria-invalid="@(DueBeforeIssue ? "true" : null)" aria-describedby="@(DueBeforeIssue ? "due-date-error" : null)" />
+                        </div>
+                        @if (DueBeforeIssue)
+                        {
+                            <p id="due-date-error" class="col-span-2 -mt-1 text-xs text-error">The due date is before the issue date.</p>
+                        }
+                    </div>
+
+                    <Select T="string" Label="Currency" @bind-Value="_invoice.Currency" @bind-Value:after="Changed">
+                        @foreach (string currency in CurrencyChoices)
+                        {
+                            <SelectItem Value="@currency">@CurrencyLabel(currency)</SelectItem>
+                        }
+                    </Select>
+                    <Select T="InvoiceLanguage" Label="Document language" @bind-Value="_invoice.Language" @bind-Value:after="Changed"
+                            HelperText="Labels, numbers and dates in the PDF.">
+                        <SelectItem Value="InvoiceLanguage.English">English</SelectItem>
+                        <SelectItem Value="InvoiceLanguage.French">Français</SelectItem>
+                        <SelectItem Value="InvoiceLanguage.Dutch">Nederlands</SelectItem>
+                    </Select>
+                </div>
+            </fieldset>
+
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-5 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Lines</legend>
+
+                @if (_invoice.Lines.Count == 0)
+                {
+                    <div class="mt-2 flex flex-col items-center gap-2 rounded-box border border-dashed border-base-300 px-4 py-8 text-center">
+                        <UiIcon Name="invoice" Class="size-8 text-base-content/30" StrokeWidth="1.5" />
+                        <p class="font-medium">No lines yet</p>
+                        <p class="max-w-xs text-sm text-base-content/60">Add what you are invoicing: one line per product or service.</p>
+                    </div>
+                }
+                else
+                {
+                    <ol class="mt-2 space-y-3">
+                        @* foreach, not for: the Blazor for-loop closure analyzer crashes (AD0001) on this markup. *@
+                        @foreach ((InvoiceLine line, int index) in _invoice.Lines.Select((line, index) => (line, index)).ToList())
+                        {
+                            string id = LineId(line);
+                            int number = index + 1;
+                            bool custom = IsCustomVat(line);
+                            string? quantityError = FieldError($"{id}-quantity");
+                            string? priceError = FieldError($"{id}-price");
+                            <li @key="line" class="rounded-box border border-base-300 bg-base-100 p-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-6 shrink-0 text-right text-sm tabular-nums text-base-content/50" aria-hidden="true">@number</span>
+                                    <label for="@($"{id}-description")" class="sr-only">Description, line @number</label>
+                                    <input id="@($"{id}-description")" class="input input-sm min-w-0 flex-1" placeholder="What you are invoicing"
+                                           value="@line.Description" @oninput="e => SetDescription(line, e)" autocomplete="off" />
+                                    <div class="flex shrink-0">
+                                        <button type="button" id="@($"{id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
+                                                @onclick="() => MoveLine(index, -1)" aria-label="@($"Move line {number} up")" title="Move up">
+                                            <UiIcon Name="up" />
+                                        </button>
+                                        <button type="button" id="@($"{id}-down")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == _invoice.Lines.Count - 1)"
+                                                @onclick="() => MoveLine(index, 1)" aria-label="@($"Move line {number} down")" title="Move down">
+                                            <UiIcon Name="down" />
+                                        </button>
+                                        <button type="button" class="btn btn-ghost btn-sm btn-square hover:text-error"
+                                                @onclick="() => RemoveLine(index)" aria-label="@($"Remove line {number}")" title="Remove">
+                                            <UiIcon Name="trash" />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:pl-8 @(custom ? "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_5rem_minmax(0,1fr)]" : "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]")">
+                                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                                        Quantity
+                                        <input id="@($"{id}-quantity")" type="number" step="any" inputmode="decimal"
+                                               class="input input-sm w-full tabular-nums @(quantityError is not null ? "input-error" : null)"
+                                               aria-invalid="@(quantityError is not null ? "true" : null)"
+                                               aria-describedby="@(quantityError is not null ? $"{id}-quantity-error" : null)"
+                                               value="@Number(line.Quantity)" @oninput="e => SetQuantity(line, e)" />
+                                    </label>
+                                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                                        Unit price (@InvoiceCulture.CurrencySymbol(_invoice.Currency))
+                                        <input id="@($"{id}-price")" type="number" step="any" inputmode="decimal"
+                                               class="input input-sm w-full tabular-nums @(priceError is not null ? "input-error" : null)"
+                                               aria-invalid="@(priceError is not null ? "true" : null)"
+                                               aria-describedby="@(priceError is not null ? $"{id}-price-error" : null)"
+                                               value="@Number(line.UnitPrice)" @oninput="e => SetUnitPrice(line, e)" />
+                                    </label>
+                                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                                        VAT
+                                        <select id="@($"{id}-vat")" class="select select-sm w-full" @onchange="e => SetVatChoice(line, e)">
+                                            @foreach (decimal rate in VatRates.Presets)
+                                            {
+                                                <option value="@Number(rate)" selected="@(!custom && line.VatRate == rate)">@Number(rate) %</option>
+                                            }
+                                            <option value="custom" selected="@custom">Custom…</option>
+                                        </select>
+                                    </label>
+                                    @if (custom)
+                                    {
+                                        <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                                            Rate (%)
+                                            <input id="@($"{id}-rate")" type="number" step="any" min="0" max="100" inputmode="decimal"
+                                                   class="input input-sm w-full tabular-nums @(line.VatRate is < 0 or > 100 ? "input-error" : null)"
+                                                   value="@Number(line.VatRate)" @oninput="e => SetCustomRate(line, e)"
+                                                   aria-label="@($"Custom VAT rate for line {number}, in percent")" />
+                                        </label>
+                                    }
+                                    <div class="flex flex-col gap-1 text-xs text-base-content/70 sm:text-right">
+                                        <span id="@($"{id}-net-label")">Net</span>
+                                        <span class="flex h-8 items-center text-sm font-medium tabular-nums text-base-content sm:justify-end"
+                                              aria-describedby="@($"{id}-net-label")">@culture.FormatAmount(line.Net, _invoice.Currency)</span>
+                                    </div>
+                                </div>
+                                @if (quantityError is not null)
+                                {
+                                    <p id="@($"{id}-quantity-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@quantityError The last valid quantity is kept.</p>
+                                }
+                                @if (priceError is not null)
+                                {
+                                    <p id="@($"{id}-price-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@priceError The last valid price is kept.</p>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+
+                <button type="button" id="add-line" class="btn btn-sm btn-outline mt-3 gap-1.5" @onclick="AddLine">
+                    <UiIcon Name="plus" />
+                    Add a line
+                </button>
+
+                @if (_invoice.Lines.Count > 0)
+                {
+                    <dl class="ml-auto mt-5 w-full max-w-sm space-y-1.5 border-t border-base-300 pt-4 text-sm" aria-label="Totals">
+                        <div class="flex justify-between gap-4">
+                            <dt class="text-base-content/70">Net total</dt>
+                            <dd class="tabular-nums">@culture.FormatAmount(totals.TotalNet, _invoice.Currency)</dd>
+                        </div>
+                        @foreach (VatBreakdown vat in totals.ByRate)
+                        {
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-base-content/70">VAT @culture.FormatRate(vat.Rate) <span class="text-base-content/50">on @culture.FormatAmount(vat.NetBase, _invoice.Currency)</span></dt>
+                                <dd class="tabular-nums">@culture.FormatAmount(vat.VatAmount, _invoice.Currency)</dd>
+                            </div>
+                        }
+                        <div class="flex justify-between gap-4 border-t border-base-300 pt-2 text-base font-semibold">
+                            <dt>Total</dt>
+                            <dd class="tabular-nums">@culture.FormatAmount(totals.GrandTotal, _invoice.Currency)</dd>
+                        </div>
+                    </dl>
+                }
+            </fieldset>
+
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Notes</legend>
+                <FormText Label="Notes on the invoice" @bind-Value="_invoice.Notes" @bind-Value:after="Changed" Lines="3"
+                          Placeholder="Thank you for your business." HelperText="Payment instructions, legal mentions, a thank-you." />
+            </fieldset>
+
+            <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-5 sm:px-5">
+                <legend class="px-1.5 text-base font-semibold">Logo and archival</legend>
+                <div class="mt-2 flex flex-wrap items-center gap-4">
+                    <div class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-box border border-base-300 bg-base-200">
+                        @if (_logoDataUrl is not null)
+                        {
+                            <img src="@_logoDataUrl" alt="@($"Logo: {_invoice.Logo?.FileName}")" class="max-h-full max-w-full object-contain p-1.5" />
+                        }
+                        else
+                        {
+                            <UiIcon Name="image" Class="size-7 text-base-content/30" StrokeWidth="1.5" />
+                        }
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-2">
+                        <div class="flex flex-wrap gap-2">
+                            <label class="btn btn-sm btn-outline gap-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+                                <UiIcon Name="upload" />
+                                @(_invoice.Logo is null ? "Upload a logo" : "Replace the logo")
+                                <InputFile OnChange="UploadLogoAsync" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" class="sr-only" name="logo" />
+                            </label>
+                            @if (_invoice.Logo is not null)
+                            {
+                                <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="RemoveLogo">
+                                    <UiIcon Name="x" />
+                                    Remove
+                                </button>
+                            }
+                        </div>
+                        <p class="text-xs text-base-content/60">
+                            @if (_invoice.Logo is { } logo)
+                            {
+                                <span class="font-medium text-base-content/80">@logo.FileName</span>
+                                <span>· @(logo.IsSvg ? "SVG, drawn as vectors" : "embedded as an image") · @Formatting.Bytes(logo.Data.LongLength)</span>
+                            }
+                            else
+                            {
+                                <span>SVG (drawn as vectors, sharp at any zoom), PNG or JPEG, up to 1 MB.</span>
+                            }
+                        </p>
+                        @if (_logoError is not null)
+                        {
+                            <p class="text-sm text-error" role="alert">@_logoError</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="mt-5 border-t border-base-300 pt-4">
+                    <Switch Label="Archival PDF (PDF/A-2b)" Color="Color.Primary" @bind-Value="_invoice.Archival" @bind-Value:after="Changed"
+                            aria-describedby="archival-help" name="archival" />
+                    <p id="archival-help" class="mt-1 pl-14 text-xs text-base-content/60">
+                        For long-term storage: fonts and colour profile are embedded, and characters the fonts lack (such as emoji) are refused.
+                    </p>
+                </div>
+            </fieldset>
+        </div>
+
+        @* ---------- The preview ---------- *@
+        <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <h2 id="preview-heading" tabindex="-1" class="scroll-mt-20 text-lg font-semibold focus:outline-none">Preview</h2>
+                    <span class="badge badge-sm @StatusBadgeClass" role="status">@StatusText</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <Switch Label="Live preview" Size="Size.Small" Color="Color.Primary" @bind-Value="_live" @bind-Value:after="OnLiveChanged" Class="text-sm" name="live-preview" />
+                    @if (!_live)
+                    {
+                        <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="GenerateAsync" disabled="@(_generating || !IsStale)">
+                            <UiIcon Name="refresh" />
+                            Update
+                        </button>
+                    }
+                    <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady)">
+                        @if (_downloadAfter)
+                        {
+                            <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <UiIcon Name="download" />
+                        }
+                        Download PDF
+                    </button>
+                </div>
+            </div>
+
+            @if (_generationError is not null)
+            {
+                <ProblemAlert Title="@(_generationErrorTitle ?? "The PDF could not be generated")" Message="@_generationError">
+                    @if (_generationDetail is not null)
+                    {
+                        <p class="mt-1 text-xs opacity-80">Details: @_generationDetail</p>
+                    }
+                </ProblemAlert>
+            }
+
+            <PdfPreview Pdf="_result?.Pdf" Busy="_generating" Title="Invoice preview"
+                        HeightClass="h-72 md:h-[75vh] md:min-h-[30rem] lg:h-[calc(100dvh-16rem)]">
+                <EmptyContent>
+                    <UiIcon Name="invoice" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                    <p class="max-w-xs text-sm text-base-content/60">Your invoice appears here as soon as it is generated.</p>
+                </EmptyContent>
+            </PdfPreview>
+            <GenerationStats Result="_result" />
+        </section>
+    </div>
+}
+
+<Modal Open="_confirm is not null" OpenChanged="OnConfirmOpenChanged" AlertDialog="true"
+       Title="@(_confirm == ConfirmKind.Reset ? "Clear the invoice?" : "Replace with the sample?")">
+    <ChildContent>
+        <p class="text-sm text-base-content/80">
+            @if (_confirm == ConfirmKind.Reset)
+            {
+                @:Every field, line and the logo are removed, and so is the draft saved in this browser. Export JSON first to keep a copy.
+            }
+            else
+            {
+                @:The form is replaced by a sample invoice. Export JSON first if you want to keep your current draft.
+            }
+        </p>
+    </ChildContent>
+    <DialogActions>
+        <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">Cancel</button>
+        <button type="button" class="btn @(_confirm == ConfirmKind.Reset ? "btn-error" : "btn-primary")" @onclick="ConfirmAsync">
+            @(_confirm == ConfirmKind.Reset ? "Clear the invoice" : "Load the sample")
+        </button>
+    </DialogActions>
+</Modal>
+
+@code {
+    private const string DraftKey = "moretuspdf-studio:invoice-draft:v1";
+    private const long MaxLogoBytes = 1024 * 1024;
+    private const long MaxJsonBytes = 8 * 1024 * 1024;
+    private const int DebounceMilliseconds = 400;
+
+    private static readonly string[] Currencies = ["EUR", "USD", "GBP", "CHF"];
+
+    private static readonly (int Days, string Label)[] Terms =
+    [
+        (0, "On receipt"),
+        (14, "14 days"),
+        (30, "30 days"),
+        (60, "60 days"),
+    ];
+
+    private enum ConfirmKind { Reset, LoadSample }
+
+    private Invoice _invoice = new();
+    private readonly Dictionary<InvoiceLine, string> _lineIds = [];
+    private readonly HashSet<InvoiceLine> _customVat = [];
+    private readonly Dictionary<string, string> _fieldErrors = [];
+    private int _nextLineId;
+
+    private bool _loaded;
+    private bool _generateAfterRender;
+    private bool _showSampleNotice;
+    private bool _live = true;
+    private ConfirmKind? _confirm;
+
+    private string? _logoDataUrl;
+    private string? _logoError;
+    private string? _importError;
+    private string? _storageWarning;
+
+    private GenerationResult? _result;
+    private int _version;
+    private int _resultVersion = -1;
+    private int _attemptedVersion = -1;
+    private bool _generating;
+    private bool _pending;
+    private bool _downloadAfter;
+    private string? _generationErrorTitle;
+    private string? _generationError;
+    private string? _generationDetail;
+
+    private CancellationTokenSource? _debounce;
+    private bool _draftDirty;
+    private string? _focusAfterRender;
+    private bool _disposed;
+
+    private IEnumerable<string> CurrencyChoices =>
+        Currencies.Contains(_invoice.Currency, StringComparer.Ordinal) || Blank(_invoice.Currency)
+            ? Currencies
+            : [.. Currencies, _invoice.Currency];
+
+    private bool IsStale => _result is null || _resultVersion != _version;
+
+    private bool DueBeforeIssue => _invoice.DueDate < _invoice.IssueDate;
+
+    private int? CurrentTerms
+    {
+        get
+        {
+            int days = _invoice.DueDate.DayNumber - _invoice.IssueDate.DayNumber;
+            return Terms.Any(term => term.Days == days) ? days : null;
+        }
+    }
+
+    private string StatusText =>
+        _generating ? "Updating…"
+        : _generationError is not null && _attemptedVersion == _version ? "Not updated"
+        : _result is null ? "Waiting"
+        : IsStale ? (_live ? "Updating soon" : "Out of date")
+        : "Up to date";
+
+    private string StatusBadgeClass =>
+        _generating ? "badge-info badge-soft"
+        : _generationError is not null && _attemptedVersion == _version ? "badge-error badge-soft"
+        : IsStale ? "badge-warning badge-soft"
+        : "badge-success badge-soft";
+
+    private string PdfFileName => $"invoice-{Formatting.FileNamePart(_invoice.Number, "draft")}.pdf";
+
+    protected override async Task OnInitializedAsync()
+    {
+        string? json = null;
+        try
+        {
+            json = await Interop.StorageGetAsync(DraftKey);
+        }
+        catch (JSException exception)
+        {
+            AppLog.DraftDiscarded(Logger, exception);
+        }
+
+        Invoice? draft = null;
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                draft = InvoiceJson.Deserialize(json);
+            }
+            catch (InvoiceJsonException exception)
+            {
+                AppLog.DraftDiscarded(Logger, exception);
+            }
+        }
+
+        if (draft is null)
+        {
+            Load(InvoiceSamples.Create());
+            _showSampleNotice = true;
+        }
+        else
+        {
+            Load(draft);
+        }
+
+        _loaded = true;
+        _generateAfterRender = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRender is { } id)
+        {
+            _focusAfterRender = null;
+            await Interop.FocusAsync(id);
+        }
+
+        if (_generateAfterRender && _loaded)
+        {
+            _generateAfterRender = false;
+            await GenerateAsync();
+        }
+    }
+
+    // ---------- Editing ----------
+
+    private void Load(Invoice invoice)
+    {
+        _invoice = invoice;
+        _lineIds.Clear();
+        _customVat.Clear();
+        _fieldErrors.Clear();
+        foreach (InvoiceLine line in invoice.Lines.Where(line => !VatRates.Presets.Contains(line.VatRate)))
+        {
+            _customVat.Add(line);
+        }
+
+        _logoError = null;
+        if (invoice.Logo is { } logo && !logo.TryValidate(out string? error))
+        {
+            invoice.Logo = null;
+            _logoError = $"The saved logo was removed: {error}";
+        }
+
+        _logoDataUrl = LogoDataUrl(invoice.Logo);
+    }
+
+    /// <summary>Every edit ends here: the draft is saved and the preview regenerated once typing pauses.</summary>
+    private void Changed()
+    {
+        _version++;
+        _draftDirty = true;
+        _debounce?.Cancel();
+        _debounce?.Dispose();
+        _debounce = new CancellationTokenSource();
+        _ = DebouncedAsync(_debounce.Token);
+    }
+
+    private async Task DebouncedAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(DebounceMilliseconds, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return; // a newer change restarted the wait
+        }
+
+        await SaveDraftAsync();
+        if (_live && !_disposed)
+        {
+            await GenerateAsync();
+        }
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        if (!_draftDirty)
+        {
+            return;
+        }
+
+        _draftDirty = false;
+        bool saved;
+        try
+        {
+            saved = await Interop.StorageSetAsync(DraftKey, InvoiceJson.Serialize(_invoice));
+        }
+        catch (JSException exception)
+        {
+            AppLog.FileReadFailed(Logger, exception, DraftKey);
+            saved = false;
+        }
+
+        string? warning = saved ? null : "This browser refused to store the draft (storage full or disabled). Use Export JSON to keep a copy.";
+        if (warning != _storageWarning && !_disposed)
+        {
+            _storageWarning = warning;
+            StateHasChanged();
+        }
+    }
+
+    private static bool Blank(string? value) => string.IsNullOrWhiteSpace(value);
+
+    private static string? EmailError(string email) =>
+        Blank(email) || (email.Contains('@', StringComparison.Ordinal) && !email.Trim().Contains(' ', StringComparison.Ordinal))
+            ? null
+            : "This does not look like an email address.";
+
+    private static string IsoDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Number(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static bool TryParseNumber(ChangeEventArgs e, out decimal value) =>
+        decimal.TryParse(e.Value as string, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+
+    private static bool TryParseDate(ChangeEventArgs e, out DateOnly date) =>
+        DateOnly.TryParseExact(e.Value as string, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
+    private string CurrencyLabel(string code) => code switch
+    {
+        "EUR" => "EUR · euro (€)",
+        "USD" => "USD · US dollar ($)",
+        "GBP" => "GBP · pound sterling (£)",
+        "CHF" => "CHF · Swiss franc",
+        _ => code,
+    };
+
+    private void OnIssueDateChanged(ChangeEventArgs e)
+    {
+        if (!TryParseDate(e, out DateOnly date))
+        {
+            return;
+        }
+
+        // Keep the chosen payment terms: the due date moves with the issue date.
+        int? terms = CurrentTerms;
+        _invoice.IssueDate = date;
+        if (terms is int days && TryAddDays(date, days, out DateOnly due))
+        {
+            _invoice.DueDate = due;
+        }
+
+        Changed();
+    }
+
+    /// <summary>Near 9999-12-31 the due date cannot move: it is then left as it is.</summary>
+    private static bool TryAddDays(DateOnly date, int days, out DateOnly result)
+    {
+        bool fits = days <= DateOnly.MaxValue.DayNumber - date.DayNumber;
+        result = fits ? date.AddDays(days) : date;
+        return fits;
+    }
+
+    private void OnDueDateChanged(ChangeEventArgs e)
+    {
+        if (TryParseDate(e, out DateOnly date))
+        {
+            _invoice.DueDate = date;
+            Changed();
+        }
+    }
+
+    private void OnTermsChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out int days))
+        {
+            if (TryAddDays(_invoice.IssueDate, days, out DateOnly due))
+            {
+                _invoice.DueDate = due;
+                Changed();
+            }
+        }
+        else
+        {
+            _focusAfterRender = "due-date";
+        }
+    }
+
+    // ---------- Lines ----------
+
+    private string LineId(InvoiceLine line)
+    {
+        if (!_lineIds.TryGetValue(line, out string? id))
+        {
+            id = $"line-{++_nextLineId}";
+            _lineIds[line] = id;
+        }
+
+        return id;
+    }
+
+    private bool IsCustomVat(InvoiceLine line) => _customVat.Contains(line) || !VatRates.Presets.Contains(line.VatRate);
+
+    private void SetDescription(InvoiceLine line, ChangeEventArgs e)
+    {
+        line.Description = e.Value as string ?? string.Empty;
+        Changed();
+    }
+
+    private string? FieldError(string inputId) => _fieldErrors.GetValueOrDefault(inputId);
+
+    /// <summary>
+    /// Out-of-range values (see <see cref="InvoiceLimits"/>) are refused with an inline message and the line keeps
+    /// its last valid value, so the totals never overflow and the saved draft always loads again.
+    /// </summary>
+    private bool Accept(string inputId, string? error)
+    {
+        if (error is null)
+        {
+            _fieldErrors.Remove(inputId);
+            return true;
+        }
+
+        _fieldErrors[inputId] = error;
+        return false;
+    }
+
+    private void SetQuantity(InvoiceLine line, ChangeEventArgs e)
+    {
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-quantity", InvoiceLimits.QuantityError(value)))
+        {
+            line.Quantity = value;
+            Changed();
+        }
+    }
+
+    private void SetUnitPrice(InvoiceLine line, ChangeEventArgs e)
+    {
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-price", InvoiceLimits.UnitPriceError(value)))
+        {
+            line.UnitPrice = value;
+            Changed();
+        }
+    }
+
+    private void SetVatChoice(InvoiceLine line, ChangeEventArgs e)
+    {
+        if (e.Value as string == "custom")
+        {
+            _customVat.Add(line);
+            _focusAfterRender = $"{LineId(line)}-rate";
+            return;
+        }
+
+        if (TryParseNumber(e, out decimal rate))
+        {
+            _customVat.Remove(line);
+            line.VatRate = rate;
+            Changed();
+        }
+    }
+
+    private void SetCustomRate(InvoiceLine line, ChangeEventArgs e)
+    {
+        if (TryParseNumber(e, out decimal rate) && rate is >= 0 and <= 100)
+        {
+            line.VatRate = rate;
+            Changed();
+        }
+    }
+
+    private void AddLine()
+    {
+        InvoiceLine line = new() { VatRate = _invoice.Lines.Count > 0 ? _invoice.Lines[^1].VatRate : 21m };
+        if (!VatRates.Presets.Contains(line.VatRate))
+        {
+            _customVat.Add(line);
+        }
+
+        _invoice.Lines.Add(line);
+        _focusAfterRender = $"{LineId(line)}-description";
+        Changed();
+    }
+
+    private void RemoveLine(int index)
+    {
+        InvoiceLine line = _invoice.Lines[index];
+        _invoice.Lines.RemoveAt(index);
+        _customVat.Remove(line);
+        _fieldErrors.Remove($"{LineId(line)}-quantity");
+        _fieldErrors.Remove($"{LineId(line)}-price");
+        _lineIds.Remove(line);
+        _focusAfterRender = _invoice.Lines.Count == 0
+            ? "add-line"
+            : $"{LineId(_invoice.Lines[Math.Min(index, _invoice.Lines.Count - 1)])}-description";
+        Changed();
+    }
+
+    private void MoveLine(int index, int delta)
+    {
+        int target = index + delta;
+        if (target < 0 || target >= _invoice.Lines.Count)
+        {
+            return;
+        }
+
+        InvoiceLine line = _invoice.Lines[index];
+        (_invoice.Lines[index], _invoice.Lines[target]) = (_invoice.Lines[target], line);
+
+        // Keep the keyboard on the same button, now on the line's new row; at an edge it is disabled, so use the other one.
+        bool atEdge = target == 0 || target == _invoice.Lines.Count - 1;
+        string button = delta < 0 ? (atEdge ? "down" : "up") : (atEdge ? "up" : "down");
+        _focusAfterRender = $"{LineId(line)}-{button}";
+        Changed();
+    }
+
+    // ---------- Logo ----------
+
+    private async Task UploadLogoAsync(InputFileChangeEventArgs e)
+    {
+        IBrowserFile file = e.File;
+        _logoError = null;
+        string extension = Path.GetExtension(file.Name).ToUpperInvariant();
+        string? contentType = extension switch
+        {
+            ".SVG" => "image/svg+xml",
+            ".PNG" => "image/png",
+            ".JPG" or ".JPEG" => "image/jpeg",
+            _ => null,
+        };
+
+        if (contentType is null)
+        {
+            _logoError = $"{file.Name} is not an SVG, PNG or JPEG file.";
+            return;
+        }
+
+        if (file.Size > MaxLogoBytes)
+        {
+            _logoError = $"{file.Name} is {Formatting.Bytes(file.Size)}: a logo can be up to 1 MB.";
+            return;
+        }
+
+        byte[] data;
+        try
+        {
+            data = await ReadAsync(file, MaxLogoBytes);
+        }
+        catch (IOException exception)
+        {
+            AppLog.FileReadFailed(Logger, exception, file.Name);
+            _logoError = $"{file.Name} could not be read. Try saving it again or choose another file.";
+            return;
+        }
+
+        InvoiceLogo logo = new() { FileName = file.Name, ContentType = contentType, Data = data };
+        if (!logo.TryValidate(out string? error))
+        {
+            _logoError = error ?? $"{file.Name} cannot be drawn.";
+            return;
+        }
+
+        _invoice.Logo = logo;
+        _logoDataUrl = LogoDataUrl(logo);
+        Changed();
+    }
+
+    private void RemoveLogo()
+    {
+        _invoice.Logo = null;
+        _logoDataUrl = null;
+        _logoError = null;
+        Changed();
+    }
+
+    private static string? LogoDataUrl(InvoiceLogo? logo)
+    {
+        if (logo is null || logo.Data.Length == 0)
+        {
+            return null;
+        }
+
+        // In an <img>, an SVG never runs scripts: showing the user's own file this way is safe.
+        string mime = logo.IsSvg ? "image/svg+xml" : (Blank(logo.ContentType) ? "image/png" : logo.ContentType);
+        return $"data:{mime};base64,{Convert.ToBase64String(logo.Data)}";
+    }
+
+    private static async Task<byte[]> ReadAsync(IBrowserFile file, long maxBytes)
+    {
+        await using Stream stream = file.OpenReadStream(maxBytes);
+        using MemoryStream buffer = new((int)Math.Min(file.Size, maxBytes));
+        await stream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    // ---------- Draft actions ----------
+
+    private void AskConfirm(ConfirmKind kind) => _confirm = kind;
+
+    private async Task GoToPreviewAsync()
+    {
+        await Interop.RevealAsync("preview-heading");
+        await Interop.FocusAsync("preview-heading", preventScroll: true);
+    }
+
+    private void OnConfirmOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            _confirm = null;
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        ConfirmKind? kind = _confirm;
+        _confirm = null;
+        if (kind == ConfirmKind.Reset)
+        {
+            DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+            Load(new Invoice
+            {
+                IssueDate = today,
+                DueDate = today.AddDays(30),
+                Lines = [new InvoiceLine()],
+            });
+            _showSampleNotice = false;
+            _importError = null;
+            Changed();
+            await SaveDraftAsync();
+            Snackbar.Add("Invoice cleared", Severity.Normal, Quiet);
+        }
+        else if (kind == ConfirmKind.LoadSample)
+        {
+            Load(InvoiceSamples.Create());
+            _showSampleNotice = true;
+            _importError = null;
+            Changed();
+            Snackbar.Add("Sample invoice loaded", Severity.Normal, Quiet);
+        }
+    }
+
+    private async Task ExportJsonAsync()
+    {
+        string fileName = $"invoice-{Formatting.FileNamePart(_invoice.Number, "draft")}.json";
+        await Interop.DownloadAsync(fileName, Encoding.UTF8.GetBytes(InvoiceJson.Serialize(_invoice)), "application/json");
+    }
+
+    private async Task ImportJsonAsync(InputFileChangeEventArgs e)
+    {
+        IBrowserFile file = e.File;
+        _importError = null;
+        if (file.Size > MaxJsonBytes)
+        {
+            _importError = $"{file.Name} is {Formatting.Bytes(file.Size)}: an exported invoice is far smaller. Choose a file made with Export JSON.";
+            return;
+        }
+
+        Invoice invoice;
+        try
+        {
+            byte[] data = await ReadAsync(file, MaxJsonBytes);
+            invoice = InvoiceJson.Deserialize(Encoding.UTF8.GetString(data));
+        }
+        catch (InvoiceJsonException exception)
+        {
+            _importError = exception.Message;
+            return;
+        }
+        catch (IOException exception)
+        {
+            AppLog.FileReadFailed(Logger, exception, file.Name);
+            _importError = $"{file.Name} could not be read. Try again or choose another file.";
+            return;
+        }
+
+        Load(invoice);
+        _showSampleNotice = false;
+        Changed();
+        Snackbar.Add($"Imported {file.Name}", Severity.Success, Quiet);
+    }
+
+    private static void Quiet(SnackbarOptions options)
+    {
+        // The snackbar's own icons use a webfont this app does not load.
+        options.HideIcon = true;
+        options.ShowCloseIcon = false;
+        options.VisibleStateDuration = 3000;
+    }
+
+    // ---------- Generation ----------
+
+    private async Task OnLiveChanged()
+    {
+        if (_live && IsStale)
+        {
+            await GenerateAsync();
+        }
+    }
+
+    /// <summary>
+    /// Generates the PDF for the current form. One generation at a time: a request made meanwhile is folded into
+    /// one more run once the current one ends, so the preview always catches up with the latest edit.
+    /// </summary>
+    private async Task GenerateAsync()
+    {
+        if (_generating)
+        {
+            _pending = true;
+            return;
+        }
+
+        if (!Fonts.IsReady)
+        {
+            return;
+        }
+
+        _generating = true;
+        try
+        {
+            do
+            {
+                _pending = false;
+                Render();
+                await Task.Delay(1); // let the busy state paint: generation holds the only WebAssembly thread
+                if (_disposed)
+                {
+                    return;
+                }
+
+                GenerateNow();
+            }
+            // Also run again when a download waits for an edit made while this run was starting.
+            while ((_pending || (_downloadAfter && _attemptedVersion != _version)) && !_disposed);
+        }
+        finally
+        {
+            _generating = false;
+        }
+
+        if (_downloadAfter)
+        {
+            _downloadAfter = false;
+            await DownloadCurrentAsync();
+        }
+
+        Render();
+    }
+
+    // GenerateAsync also runs from the debounce timer, outside any event handler, so it renders explicitly.
+    private void Render() => StateHasChanged();
+
+    private void GenerateNow()
+    {
+        int version = _version;
+        _attemptedVersion = version;
+        _generationErrorTitle = null;
+        _generationError = null;
+        _generationDetail = null;
+        try
+        {
+            InvoiceDocument document = new(_invoice);
+            GenerationResult result = PdfGenerator.Generate(document);
+            _result = result;
+            _resultVersion = version;
+            AppLog.Generated(Logger, "invoice", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+        catch (InvoiceLogoException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "invoice");
+            _generationErrorTitle = "The logo cannot be drawn";
+            _generationError = $"{exception.Message} Remove it or upload another file.";
+        }
+        catch (DocumentDrawingException exception) when (_invoice.Archival)
+        {
+            AppLog.GenerationFailed(Logger, exception, "invoice");
+            _generationErrorTitle = "This invoice cannot be archival (PDF/A-2b)";
+            _generationError = "PDF/A-2b needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Archival off.";
+            _generationDetail = exception.Message;
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "invoice");
+            _generationError = "Something in this invoice stopped MoretusPDF. Your draft is safe: undo the last change, or export the JSON and report it on GitHub.";
+        }
+    }
+
+    private async Task DownloadPdfAsync()
+    {
+        // A pending debounce would only generate the same thing again.
+        _debounce?.Cancel();
+        await SaveDraftAsync();
+
+        if (_generating)
+        {
+            _downloadAfter = true;
+            return;
+        }
+
+        if (IsStale)
+        {
+            _downloadAfter = true;
+            await GenerateAsync();
+            return;
+        }
+
+        await DownloadCurrentAsync();
+    }
+
+    private async Task DownloadCurrentAsync()
+    {
+        if (_result is not null && !IsStale && _generationError is null)
+        {
+            await Interop.DownloadAsync(PdfFileName, _result.Pdf);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _debounce?.Cancel();
+        _debounce?.Dispose();
+        try
+        {
+            await SaveDraftAsync(); // an edit made less than 400 ms before leaving the page
+        }
+        catch (JSDisconnectedException)
+        {
+            // The app is shutting down.
+        }
+    }
+}
