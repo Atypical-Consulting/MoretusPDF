@@ -76,6 +76,12 @@ public static class ToolCatalog
         {
             Action = "Convert a CSV",
         },
+        new("labels", "Labels and QR codes", "Create", "/labels", "qr",
+            "Print address, product or shelf labels on A4 sheet stock, from a CSV or a list, with an optional QR code on each. Nothing is uploaded.",
+            ["label", "labels", "qr", "qr code", "avery", "herma", "sticker", "address", "shelf", "barcode", "sheet", "csv"])
+        {
+            Action = "Make labels",
+        },
         new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
             "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
             ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])

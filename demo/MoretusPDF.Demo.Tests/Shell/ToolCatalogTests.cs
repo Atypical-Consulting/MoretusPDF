@@ -40,8 +40,10 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData("qr code", new[] { "labels" })]
+    [InlineData("avery", new[] { "labels" })]
     [InlineData("rotate", new[] { "organize" })]
     [InlineData("split", new[] { "organize" })]
     [InlineData("merge", new[] { "merge" })]

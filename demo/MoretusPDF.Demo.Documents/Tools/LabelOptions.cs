@@ -10,6 +10,13 @@ public sealed record LabelData(IReadOnlyList<string> Headers, IReadOnlyList<IRea
     /// <summary>The most labels one run makes: the PDF is built on one browser thread.</summary>
     public const int MaxLabels = 1000;
 
+    /// <summary>The rows of a parsed CSV table.</summary>
+    public static LabelData FromCsv(CsvTable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return new LabelData(table.Headers, table.Rows);
+    }
+
     /// <summary>The text of a list with one label per line, as one column called "Text".</summary>
     public static LabelData FromLines(string text)
     {

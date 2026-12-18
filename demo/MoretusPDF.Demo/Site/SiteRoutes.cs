@@ -43,6 +43,8 @@ public static class SiteRoutes
 
     public static SiteRoute Organize { get; } = Read("/organize");
 
+    public static SiteRoute Labels { get; } = Read("/labels");
+
     public static SiteRoute CsvToPdf { get; } = Read("/csv-to-pdf");
 
     private static SiteRoute Read(string route) => new(
