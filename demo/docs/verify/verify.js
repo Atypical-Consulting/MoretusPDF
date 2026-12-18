@@ -409,6 +409,16 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       await p.goto(`${base}/MoretusPDF/`);
       await booted(p);
       await p.waitForFunction(() => document.documentElement.dataset.offline === 'ready', null, { timeout: 60000 });
+      // What the first visit loaded before the worker existed was handed over to it: fonts, modules, styles.
+      const handedOver = await p.evaluate(async () => {
+        const scope = (await navigator.serviceWorker.getRegistration()).scope;
+        const urls = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(scope) && !u.endsWith('.html'));
+        const missing = [];
+        for (const url of urls) if (!(await caches.match(url))) missing.push(url);
+        return { count: urls.length, missing };
+      });
+      check('the first visit\'s files are cached once the worker is ready', handedOver.count > 20 && handedOver.missing.length === 0,
+        `${handedOver.count} files, missing: ${handedOver.missing.slice(0, 3).join(' ')}`);
       const installed = await worker();
       check('the service worker controls the page, scoped to the site', installed.scope === `${base}/MoretusPDF/` && installed.state === 'activated'
         && installed.controlled && installed.caches.length === 1, JSON.stringify(installed));
@@ -418,7 +428,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       // Playwright's contexts are incognito-like, which Chrome reports as such: that one says nothing about the site.
       const installability = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito');
       const manifestErrors = (await cdp.send('Page.getAppManifest')).errors.map(e => e.message);
-      check('Chrome reports the site installable', installability.length === 0 && manifestErrors.length === 0, [...installability, ...manifestErrors].join(', '));
+      // The app's identity is the site's own path, not the origin that other GitHub Pages sites share.
+      const { appId } = await cdp.send('Page.getAppId');
+      check('Chrome reports the site installable', installability.length === 0 && manifestErrors.length === 0 && appId === `${base}/MoretusPDF/`,
+        [...installability, ...manifestErrors, appId].join(', '));
       const manifestUrl = await p.evaluate(() => document.querySelector('link[rel="manifest"]')?.href);
       const manifest = await (await offline.request.get(manifestUrl)).json();
       const icons = [];
@@ -431,9 +444,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
         && icons.every(i => i.split('=')[0].split(' ')[0] === i.split('=')[1]) && icons.some(i => i.startsWith('512x512 maskable')) && icons.some(i => i.startsWith('192x192')),
         icons.join(', '));
 
-      // Merge once, online: its lazy assemblies are cached when first used, not at install.
+      // Merge once, online: its lazy assemblies are cached when first used, not at install. And a deep link, which the
+      // server answers with 404.html and a 404 status: that answer must not be cached as the route's page.
       await p.goto(`${base}/MoretusPDF/merge`);
       await p.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
+      await p.goto(`${base}/MoretusPDF/gallery/typography`);
+      await p.locator('#sample-heading', { hasText: 'Typography' }).waitFor({ timeout: 60000 });
       pwa.hits = [];
       await p.goto(`${base}/MoretusPDF/`);
       await booted(p);
@@ -441,7 +457,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       // the SDK publishes without a content hash: like the page, it is fetched first, so the two always match.
       const framework = pwa.hits.filter(u => u.includes('/_framework/'));
       const hashed = framework.filter(u => /\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(u));
-      check('a repeat visit takes the boot files from the cache', pwa.hits.length > 0 && hashed.length === 0 && framework.every(u => u.endsWith('/blazor.webassembly.js')),
+      check('a repeat visit takes the boot files from the cache', pwa.hits.includes('/MoretusPDF/') && pwa.hits.includes('/MoretusPDF/_framework/blazor.webassembly.js')
+        && hashed.length === 0 && framework.every(u => u.endsWith('/blazor.webassembly.js')),
         `${pwa.hits.length} requests to the server, ${hashed.length} for a hashed boot file; under _framework: ${framework.join(' ')}`);
 
       // The server is gone: every route, and a deep link GitHub Pages would answer with 404.html, starts from the cache.
