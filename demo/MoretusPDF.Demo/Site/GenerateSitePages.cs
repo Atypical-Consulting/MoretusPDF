@@ -90,7 +90,8 @@ public sealed class GenerateSitePages : Task
             "<meta name=\"robots\" content=\"noindex\" />")));
 
         // robots.txt and the sitemap: the routes above, by their absolute URL. No lastmod, so the output only changes
-        // when the routes do.
+        // when the routes do. Crawlers read robots.txt at the host root only, and a GitHub Pages project site lives
+        // under /MoretusPDF/: this one is for completeness, the sitemap itself has to be submitted to search engines.
         Write("robots.txt", Lines("User-agent: *", "Allow: /", "", $"Sitemap: {SiteUrl}sitemap.xml") + "\n");
         Write("sitemap.xml", Lines(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
