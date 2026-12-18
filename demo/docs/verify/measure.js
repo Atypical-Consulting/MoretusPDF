@@ -10,7 +10,8 @@
 //   - shell:    first-contentful-paint, the first thing the visitor sees;
 //   - ready:    the home <h1> is rendered by Blazor and the "Run this code" button is enabled;
 //   - critical: bytes transferred (compressed) and decoded before "ready";
-//   - pdfpig:   whether any PdfPig or CodePages assembly was requested before "ready".
+//   - pdfpig:   whether any PdfPig or CodePages assembly was requested before "ready";
+//   - markdig:  whether the Markdown parser (lazy-loaded by /markdown-to-pdf only) was requested before "ready".
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -70,10 +71,11 @@ const kb = n => `${(n / 1024).toFixed(0)} KB`;
     if (profiles[profile]) await cdp.send('Network.emulateNetworkConditions', profiles[profile]);
     const requests = new Map();
     let ready = false;
-    let transferredBeforeReady = 0, decodedBeforeReady = 0, pdfpigBeforeReady = false, countBeforeReady = 0;
+    let transferredBeforeReady = 0, decodedBeforeReady = 0, pdfpigBeforeReady = false, markdigBeforeReady = false, countBeforeReady = 0;
     cdp.on('Network.requestWillBeSent', e => {
       requests.set(e.requestId, e.request.url);
       if (!ready && /PdfPig|CodePages/i.test(e.request.url)) pdfpigBeforeReady = true;
+      if (!ready && /Markdig/i.test(e.request.url)) markdigBeforeReady = true;
     });
     const decoded = new Map();
     cdp.on('Network.dataReceived', e => decoded.set(e.requestId, (decoded.get(e.requestId) || 0) + e.dataLength));
@@ -92,13 +94,13 @@ const kb = n => `${(n / 1024).toFixed(0)} KB`;
     }, null, { timeout: 300000, polling: 50 }).then(h => h.jsonValue());
     ready = true;
     const fcp = await page.evaluate(() => (performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0);
-    rows.push({ fcp, readyAt, transferred: transferredBeforeReady, decoded: decodedBeforeReady, requests: countBeforeReady, pdfpig: pdfpigBeforeReady });
-    console.log(`run ${i + 1}: shell ${fcp.toFixed(0)} ms, ready ${readyAt.toFixed(0)} ms, ${countBeforeReady} requests, ${kb(transferredBeforeReady)} transferred, ${kb(decodedBeforeReady)} decoded, PdfPig before ready: ${pdfpigBeforeReady}`);
+    rows.push({ fcp, readyAt, transferred: transferredBeforeReady, decoded: decodedBeforeReady, requests: countBeforeReady, pdfpig: pdfpigBeforeReady, markdig: markdigBeforeReady });
+    console.log(`run ${i + 1}: shell ${fcp.toFixed(0)} ms, ready ${readyAt.toFixed(0)} ms, ${countBeforeReady} requests, ${kb(transferredBeforeReady)} transferred, ${kb(decodedBeforeReady)} decoded, PdfPig before ready: ${pdfpigBeforeReady}, Markdig before ready: ${markdigBeforeReady}`);
     await context.close();
   }
   await browser.close();
   server.close();
   console.log(`MEDIAN (${profile}, ${runs} runs): shell ${median(rows.map(r => r.fcp)).toFixed(0)} ms | ready ${median(rows.map(r => r.readyAt)).toFixed(0)} ms | `
     + `${median(rows.map(r => r.requests))} requests | ${kb(median(rows.map(r => r.transferred)))} transferred | ${kb(median(rows.map(r => r.decoded)))} decoded | `
-    + `PdfPig before ready: ${rows.some(r => r.pdfpig)}`);
+    + `PdfPig before ready: ${rows.some(r => r.pdfpig)} | Markdig before ready: ${rows.some(r => r.markdig)}`);
 })();
