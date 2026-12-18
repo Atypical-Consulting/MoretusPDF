@@ -105,8 +105,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
-    check('sitemap lists the five routes by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+    check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -207,7 +207,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const categories = await grid.locator('h3').allInnerTexts();
     const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
     check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
-    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'gallery']), links.join(' '));
+    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'organize', 'gallery']), links.join(' '));
   });
 
   // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
@@ -221,7 +221,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Control+k');
     await dialog.waitFor({ timeout: 10000 });
     check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
-    check('the palette lists every tool before a search', (await results.count()) === 4);
+    check('the palette lists every tool before a search', (await results.count()) === 5);
     await input.fill('combine');
     const options = await results.allInnerTexts();
     check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
@@ -338,7 +338,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.getByRole('button', { name: 'Open menu' }).click();
     const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('the mobile menu lists every tool', ['invoice', 'merge', 'images-to-pdf', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    check('the mobile menu lists every tool', ['invoice', 'merge', 'organize', 'images-to-pdf', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
     await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
     await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -483,7 +483,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 1 && /Merge PDFs/.test(targets[0]), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 2 && /Merge PDFs/.test(targets[0]) && /Organize pages/.test(targets[1]), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
@@ -598,6 +598,116 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('pdf.js, its worker and its licence are served', pdfjsRequests.includes('pdf.min.mjs') && pdfjsRequests.includes('pdf.worker.min.mjs'), [...new Set(pdfjsRequests)].join(', '));
     const licence = await page.request.get(`${base}/MoretusPDF/js/pdfjs/LICENSE.txt`);
     check('pdf.js licence ships next to it', licence.status() === 200 && /Apache License/.test(await licence.text()));
+  });
+
+  // Organize (/organize): a deep link loads PdfPig, and pdf.js waits for the first file. With the samples (a handbook
+  // with links and bookmarks, a budget, a damaged scan) the thumbnails render, a page moves with the keyboard alone,
+  // one turns and one goes; each export is read back with pdf.js (order, /Rotate, bookmarks), the split is a ZIP.
+  const readPdf = file => page.evaluate(async bytes => {
+    const pdfjs = await import('./js/pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./js/pdfjs/pdf.worker.min.mjs', document.baseURI).href;
+    const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false });
+    const doc = await task.promise;
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const p = await doc.getPage(n);
+      pages.push({ rotate: p.rotate, text: (await p.getTextContent()).items.map(i => i.str).join(' ').slice(0, 60) });
+    }
+    const outline = ((await doc.getOutline()) || []).map(o => o.title);
+    await task.destroy();
+    return { pages, outline };
+  }, [...fs.readFileSync(file)]);
+  // The names in a ZIP's central directory (signature PK\1\2; name length at +28, name at +46).
+  const zipNames = buffer => {
+    const names = [];
+    for (let i = buffer.indexOf('PK\x01\x02', 0, 'latin1'); i >= 0; i = buffer.indexOf('PK\x01\x02', i + 4, 'latin1')) {
+      names.push(buffer.toString('latin1', i + 46, i + 46 + buffer.readUInt16LE(i + 28)));
+    }
+    return names;
+  };
+  const saveDownload = async (name, click) => {
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000, predicate: d => name.test(d.suggestedFilename()) }), click()]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    return file;
+  };
+  await step('organize', async () => {
+    const lazyBefore = lazy.length;
+    const pdfjsBefore = pdfjsRequests.length;
+    await page.goto(`${base}/MoretusPDF/organize`);
+    await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('button[disabled]')?.textContent.includes('sample files'), null, { timeout: 60000 });
+    check('organize loads PdfPig and not pdf.js before a file is added', lazy.length > lazyBefore && pdfjsRequests.length === pdfjsBefore,
+      `${lazy.length - lazyBefore} PdfPig/CodePages requests, ${pdfjsRequests.length - pdfjsBefore} pdf.js requests`);
+    await page.getByRole('button', { name: /sample files/i }).first().click();
+    const options = page.locator('#organize-pages [role="option"]');
+    await options.nth(7).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => document.querySelectorAll('#organize-pages img[data-rendered="true"]').length >= 4, null, { timeout: 30000 });
+    const order = () => options.evaluateAll(os => os.map(o => Number(o.querySelector('img').dataset.sourcePage)));
+    check('organize shows a thumbnail per page of the readable samples', (await options.count()) === 8 && pdfjsRequests.length > pdfjsBefore,
+      `${await options.count()} pages, ${await page.locator('#organize-pages img[data-rendered="true"]').count()} drawn`);
+    check('organize reports the damaged sample and keeps the others', await page.locator('.alert-warning', { hasText: 'scan-damaged.pdf' }).isVisible()
+      && (await page.locator('ul[aria-label="Files"] > li').count()) === 2);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(shots, 'organize.png'), fullPage: true });
+
+    // Keyboard only: focus the first page, Alt+Right moves it after the second, R turns it, End then Delete drops the last.
+    await options.first().focus();
+    await page.keyboard.press('Alt+ArrowRight');
+    await page.waitForFunction(() => document.querySelector('#organize-pages [role="option"] img').dataset.sourcePage === '2');
+    const moved = await order();
+    const focused = await page.evaluate(() => document.activeElement?.querySelector('img')?.dataset.sourcePage);
+    check('organize: Alt+arrow moves the focused page, and the focus follows it', JSON.stringify(moved) === '[2,1,3,4,5,6,7,8]' && focused === '1', `${moved} focus on ${focused}`);
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => /rotate\(90deg\)/.test(document.querySelectorAll('#organize-pages [role="option"] img')[1].getAttribute('style')));
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => document.activeElement?.querySelector('img')?.dataset.sourcePage === '8');
+    await page.keyboard.press('Delete');
+    await page.waitForFunction(() => document.querySelectorAll('#organize-pages [role="option"]').length === 7);
+    check('organize: R turns the page and Delete removes one', JSON.stringify(await order()) === '[2,1,3,4,5,6,7]', JSON.stringify(await order()));
+
+    await page.getByRole('button', { name: /^export$/i }).click();
+    await page.getByText(/7 pages in handbook-organized\.pdf/).waitFor({ timeout: 30000 });
+    const all = await readPdf(await saveDownload(/^handbook-organized\.pdf$/, () => page.getByRole('button', { name: /^download handbook-organized/i }).click()));
+    check('organize export honours order, rotation and deletion', all.pages.length === 7 && /Working hours/.test(all.pages[0].text)
+      && /Staff handbook/.test(all.pages[1].text) && all.pages[1].rotate === 90 && all.pages.filter(p => p.rotate !== 0).length === 1 && /Budget 2027/.test(all.pages[6].text),
+      all.pages.map(p => `${p.text.split(' ').slice(0, 2).join(' ')}@${p.rotate}`).join(', '));
+    check('organize export keeps the bookmarks', JSON.stringify(all.outline) === '["Appendix A","Appendix B"]', all.outline.join(', '));
+
+    // The selection: click the third page, Shift+click the fifth; "Selected pages" exports those three, in order.
+    await options.nth(2).click();
+    await options.nth(4).click({ modifiers: ['Shift'] });
+    await page.getByRole('radio', { name: /^Selected pages/ }).check();
+    await page.getByRole('button', { name: /^export$/i }).click();
+    await page.getByText(/3 pages in handbook-selection\.pdf/).waitFor({ timeout: 30000 });
+    const selected = await readPdf(await saveDownload(/^handbook-selection\.pdf$/, () => page.getByRole('button', { name: /^download handbook-selection/i }).click()));
+    check('organize exports exactly the selected pages', selected.pages.length === 3 && /Leave/.test(selected.pages[0].text) && /Appendix A/.test(selected.pages[2].text),
+      selected.pages.map(p => p.text.split(' ').slice(0, 2).join(' ')).join(', '));
+
+    // Split by ranges: a ZIP of two PDFs; a range past the end is refused before any export.
+    await page.getByRole('radio', { name: /^Split into several/ }).check();
+    await page.getByRole('radio', { name: 'By ranges' }).check();
+    await page.getByLabel(/^Page ranges/).fill('1-9');
+    check('organize explains a bad range', await page.getByText('There are only 7 pages.').isVisible() && await page.getByRole('button', { name: /^export$/i }).isDisabled());
+    await page.getByLabel(/^Page ranges/).fill('1-3, 4-7');
+    await page.getByRole('button', { name: /^export$/i }).click();
+    await page.getByText(/2 PDFs in handbook-split\.zip/).waitFor({ timeout: 30000 });
+    const zip = fs.readFileSync(await saveDownload(/^handbook-split\.zip$/, () => page.getByRole('button', { name: /^download handbook-split/i }).click()));
+    check('organize split is a ZIP of the ranges', zip.subarray(0, 4).toString('latin1') === 'PK\x03\x04'
+      && JSON.stringify(zipNames(zip)) === '["handbook-part-1.pdf","handbook-part-2.pdf"]', zipNames(zip).join(', '));
+    await options.first().focus();
+    await page.keyboard.press('r');
+    check('organize: a change marks the export stale', await page.getByText(/export again/i).isVisible());
+    const code = await page.locator('section[aria-labelledby="code-heading"] code').innerText();
+    check('organize shows the PdfMerger calls for the pages', /PdfMerger\.Merge\(handbook/.test(code) && /PageSelection\.Parse/.test(code), code.split('\n').slice(0, 3).join(' '));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (organize)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'organize-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
   // Installable and offline. A visitor's first visit installs the worker; the next one takes its boot files from the

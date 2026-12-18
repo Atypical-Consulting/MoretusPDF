@@ -72,6 +72,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("organize", "Organize pages", "Organize", "/organize", "files",
+            "Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.",
+            ["reorder", "rotate", "delete", "remove", "extract", "split", "pages", "sort", "zip", "thumbnails"])
+        {
+            Action = "Organize pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])
