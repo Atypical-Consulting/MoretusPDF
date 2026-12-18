@@ -10,6 +10,11 @@ namespace MoretusPDF.Demo.Tests.Tools;
 
 public sealed class MetadataEditorTests
 {
+    private sealed class FixedTime : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 18, 9, 30, 0, TimeSpan.Zero);
+    }
+
     /// <summary>Two pages, one link, non-ASCII Info fields, optionally PDF/A-2b (which carries XMP), plus one bookmark.</summary>
     private static byte[] Fixture(bool archival = false)
     {
@@ -28,7 +33,7 @@ public sealed class MetadataEditorTests
                 });
                 container.Page(p => p.Content().Text("Second").FontFamily(DemoFonts.Roboto));
             })
-            .WithMetadata(new DocumentMetadata { Title = "Café œuvre", Author = "Zoë Müller", Subject = "Sujet", Keywords = "a, b", Creator = "Tests" })
+            .WithMetadata(new DocumentMetadata { Title = "Café œuvre", Author = "Zoë Müller", Subject = "Sujet", Keywords = "a, b", Creator = "Tests", TimeProvider = new FixedTime() })
             .WithSettings(new DocumentSettings { PDFA_Conformance = archival ? PDFA_Conformance.PDFA_2B : PDFA_Conformance.None })
             .GeneratePdf();
         return archival ? page : PdfMerger.Merge(page, [new MergeGroup(null, [page], "Again")]).Pdf;
@@ -72,6 +77,17 @@ public sealed class MetadataEditorTests
     }
 
     [Fact]
+    public void Applying_the_fields_as_they_are_keeps_everything()
+    {
+        byte[] pdf = Fixture();
+        MetadataView before = MetadataEditor.Read(pdf);
+
+        MetadataView after = MetadataEditor.Read(MetadataEditor.Apply(pdf, before.Fields with { Author = "  Zoë Müller " }));
+
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
     public void Clearing_a_field_removes_it()
     {
         byte[] pdf = Fixture();
@@ -90,6 +106,7 @@ public sealed class MetadataEditorTests
         byte[] pdf = Fixture();
         MetadataView before = MetadataEditor.Read(pdf);
 
+        Assert.NotNull(before.Created);
         MetadataView after = MetadataEditor.Read(MetadataEditor.Apply(pdf, before.Fields with { Title = "x" }));
 
         Assert.Equal(before.Created, after.Created);

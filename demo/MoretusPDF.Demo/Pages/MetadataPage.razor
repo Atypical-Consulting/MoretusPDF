@@ -54,7 +54,7 @@
                         <div>
                             <label for="@id" class="text-sm font-medium">@name</label>
                             <input id="@id" class="input input-sm mt-1 w-full" value="@_values[name]" autocomplete="off" spellcheck="false"
-                                   @oninput="e => _values[name] = e.Value?.ToString() ?? string.Empty" />
+                                   @oninput="e => Edit(name, e.Value?.ToString())" />
                         </div>
                     }
 
@@ -68,7 +68,7 @@
 
                     @if (_view.PdfAClaim is not null)
                     {
-                        <p class="flex items-start gap-2 text-xs text-warning-content">
+                        <p class="flex items-start gap-2 text-xs text-base-content/70">
                             <UiIcon Name="warning" Class="mt-0.5 size-4 shrink-0 text-warning" />
                             <span>This file claims @_view.PdfAClaim in its XMP metadata. A rewrite drops that packet, so the result no longer claims it.</span>
                         </p>
@@ -226,6 +226,14 @@
         _revealAfterRender = true;
     }
 
+    /// <summary>A typed change makes the shown result and the C# of a strip stale: both go until the next save.</summary>
+    private void Edit(string name, string? value)
+    {
+        _values[name] = value ?? string.Empty;
+        _result = null;
+        _stripped = false;
+    }
+
     private Task SaveAsync() => RunAsync(strip: false);
 
     private Task StripAsync() => RunAsync(strip: true);
@@ -244,16 +252,19 @@
                 : "Saved: the changed fields are written, the others are as they were.";
             if (strip)
             {
+                // The stripped file is the file now: a later save is measured against it, not against the source.
+                _original = _result;
+                _view = MetadataEditor.Read(_result);
                 foreach (string name in FieldNames)
                 {
                     _values[name] = string.Empty;
                 }
             }
         }
-        catch (PdfInspectException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _result = null;
-            _error = exception.Message;
+            _error = exception is PdfInspectException ? exception.Message : $"The file could not be rewritten: {exception.Message}";
         }
         finally
         {
