@@ -2,7 +2,8 @@
 // serves it: gzip negotiated on the fly for text and wasm, no Brotli negotiation, 404.html for unknown paths.
 // Usage: node measure.js <site-root-containing-MoretusPDF> [runs=3] [profile=fast4g|none]
 //
-// Every run is a fresh browser context (empty HTTP cache and empty Cache Storage), with the network
+// Every run is a fresh browser context (an empty but enabled HTTP cache, as for a first visit, and empty
+// Cache Storage), with the network
 // throttled through the Chrome DevTools Protocol. "fast4g" is Chrome DevTools' "Fast 4G" preset:
 // 9 Mbps down and 1.5 Mbps up, each multiplied by 0.9, and 60 ms RTT multiplied by 2.75 (165 ms).
 // Reported per run, then as the median:
@@ -65,7 +66,6 @@ const kb = n => `${(n / 1024).toFixed(0)} KB`;
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
-    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     if (profiles[profile]) await cdp.send('Network.emulateNetworkConditions', profiles[profile]);
     const requests = new Map();
     let ready = false;
