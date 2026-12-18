@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+@* The navbar's Tools menu (desktop), generated from ToolCatalog. A native popover: the browser opens it from the button,
+   reports it as expanded, closes it on Escape or a click outside, and puts it next in the Tab order. wwwroot/index.html
+   has the same markup for the loading shell, filled by the publish (Site/GenerateSitePages.cs). *@
+<ul class="menu menu-horizontal px-1">
+    <li>
+        <button type="button" popovertarget="tools-menu" class="@($"flex items-center gap-1 {(OnATool ? "menu-active" : null)}")">
+            Tools
+            <UiIcon Name="chevron-down" Class="size-4 shrink-0 opacity-70" />
+        </button>
+    </li>
+</ul>
+@* A new element after each navigation: the menu a tool link was clicked in is closed. *@
+<div id="tools-menu" popover @key="_navigations"
+     class="fixed inset-auto top-[4.5rem] left-1/2 m-0 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 rounded-box border border-base-300 bg-base-100 p-3 text-base-content shadow-xl">
+    <div class="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+        @foreach (IGrouping<string, ToolInfo> group in ToolCatalog.ByCategory())
+        {
+            <section aria-label="@group.Key">
+                <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-base-content/50" aria-hidden="true">@group.Key</p>
+                <ul class="space-y-0.5">
+                    @foreach (ToolInfo tool in group)
+                    {
+                        <li>
+                            <a href="@tool.Href" aria-current="@(IsCurrent(tool) ? "page" : null)"
+                               class="flex items-start gap-3 rounded-field px-3 py-2 hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary aria-[current=page]:bg-primary/10">
+                                <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-field bg-primary/10 text-primary">
+                                    <UiIcon Name="@tool.Icon" />
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="block font-medium">@tool.Title</span>
+                                    <span class="line-clamp-2 text-xs leading-relaxed text-base-content/60">@tool.Description</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private int _navigations;
+
+    private bool OnATool => ToolCatalog.All.Any(IsCurrent);
+
+    // The tool's page or one under it (gallery/svg-vectors).
+    private bool IsCurrent(ToolInfo tool)
+    {
+        string path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return path.Equals(tool.Href, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(tool.Href + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _navigations++;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

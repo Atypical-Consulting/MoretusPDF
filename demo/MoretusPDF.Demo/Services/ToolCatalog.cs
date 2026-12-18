@@ -1,0 +1,143 @@
+namespace MoretusPDF.Demo.Services;
+
+/// <summary>A tool of MoretusPDF Studio, as the Home grid, the navbar's Tools menu and the search palette show it.</summary>
+/// <param name="Id">Stable identifier, e.g. "merge": what <see cref="Workspace"/> addresses files to.</param>
+/// <param name="Title">Short name, e.g. "Merge PDFs".</param>
+/// <param name="Category">The group the tool is listed under; groups appear in the order of their first tool.</param>
+/// <param name="Route">The page's route as written in Site/Site.targets, e.g. "/merge".</param>
+/// <param name="Icon">A <c>UiIcon</c> name.</param>
+/// <param name="Description">One or two sentences for the Home card and the palette.</param>
+/// <param name="Keywords">Other words a visitor may type in the palette to find the tool (lower case).</param>
+public sealed record ToolInfo(
+    string Id,
+    string Title,
+    string Category,
+    string Route,
+    string Icon,
+    string Description,
+    IReadOnlyList<string> Keywords)
+{
+    /// <summary>The link text of the Home card, e.g. "Merge files".</summary>
+    public string Action { get; init; } = "Open";
+
+    /// <summary>
+    /// Media types the tool takes as input from another tool's result ("Continue with..."), e.g. "application/pdf".
+    /// Empty: the tool takes no file.
+    /// </summary>
+    public IReadOnlyList<string> Accepts { get; init; } = [];
+
+    /// <summary>
+    /// The page reads PDFs with PdfPig: the router loads PdfPig (lazily, see App.razor) before showing it, so no
+    /// other page pays for the download.
+    /// </summary>
+    public bool NeedsPdfReader { get; init; }
+
+    /// <summary>The route relative to the base href, for a link: "merge".</summary>
+    public string Href => Route.TrimStart('/');
+
+    /// <summary>True when the tool takes a file of this media type.</summary>
+    public bool AcceptsMediaType(string mediaType) => Accepts.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Every tool of the Studio, in one place: the Home tools grid, the navbar's Tools menu, the Ctrl+K palette, the
+/// "Continue with..." menu and the router's lazy loading all read this list. Adding a tool is one entry here, its
+/// page, and its route in Site/Site.targets (a test checks the two lists agree).
+/// </summary>
+public static class ToolCatalog
+{
+    /// <summary>The media type of a PDF file.</summary>
+    public const string Pdf = "application/pdf";
+
+    /// <summary>Every tool, in display order.</summary>
+    public static IReadOnlyList<ToolInfo> All { get; } =
+    [
+        new("invoice", "Invoice", "Create", "/invoice", "invoice",
+            "Fill in a form and watch the PDF update as you type. VAT per rate, three languages, your logo. The draft stays in this browser.",
+            ["bill", "receipt", "quote", "vat", "form", "logo", "billing"])
+        {
+            Action = "Create an invoice",
+        },
+        new("merge", "Merge PDFs", "Organize", "/merge", "merge",
+            "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
+            ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])
+        {
+            Action = "Merge files",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("gallery", "Gallery", "Learn", "/gallery", "gallery",
+            "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
+            ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])
+        {
+            Action = "See the samples",
+        },
+    ];
+
+    /// <summary>The tools grouped by category, the groups in the order of their first tool.</summary>
+    public static IEnumerable<IGrouping<string, ToolInfo>> ByCategory() => All.GroupBy(tool => tool.Category, StringComparer.Ordinal);
+
+    /// <summary>The tool with this id, or null.</summary>
+    public static ToolInfo? Find(string id) => All.FirstOrDefault(tool => string.Equals(tool.Id, id, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The tool whose page is at <paramref name="path"/>, a path relative to the base href ("merge", "/merge/",
+    /// "merge?x=1"), or null.
+    /// </summary>
+    public static ToolInfo? FindByPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string route = path.Split('?', '#')[0].Trim('/');
+        return All.FirstOrDefault(tool => string.Equals(tool.Href, route, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The tools that take a file of this media type, in display order.</summary>
+    public static IReadOnlyList<ToolInfo> Accepting(string mediaType) => [.. All.Where(tool => tool.AcceptsMediaType(mediaType))];
+
+    /// <summary>
+    /// The tools matching <paramref name="query"/>, best first: every word of the query must start a word of the
+    /// title or of a keyword, or appear in the title. A match in the title ranks above a match in the keywords; ties
+    /// keep display order. An empty query returns every tool.
+    /// </summary>
+    public static IReadOnlyList<ToolInfo> Search(string? query)
+    {
+        string[] terms = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (terms.Length == 0)
+        {
+            return All;
+        }
+
+        return
+        [
+            .. All
+                .Select(tool => (Tool: tool, Scores: terms.Select(term => Score(tool, term)).ToArray()))
+                .Where(match => match.Scores.All(score => score > 0))
+                .OrderByDescending(match => match.Scores.Sum())
+                .Select(match => match.Tool),
+        ];
+    }
+
+    private static int Score(ToolInfo tool, string term)
+    {
+        if (tool.Title.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+        {
+            return 4;
+        }
+
+        if (StartsAWord(tool.Title, term))
+        {
+            return 3;
+        }
+
+        if (tool.Keywords.Any(keyword => StartsAWord(keyword, term)))
+        {
+            return 2;
+        }
+
+        return tool.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+    }
+
+    private static bool StartsAWord(string text, string term) =>
+        text.Split(' ', '/', '-').Any(word => word.StartsWith(term, StringComparison.OrdinalIgnoreCase))
+        || text.StartsWith(term, StringComparison.OrdinalIgnoreCase);
+}

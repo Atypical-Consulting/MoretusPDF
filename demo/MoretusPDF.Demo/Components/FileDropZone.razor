@@ -1,0 +1,183 @@
+@inject ILogger<FileDropZone> Logger
+
+@* Drop files here, or press it (Enter or Space) to pick them: a file input stretched over the zone, so the browser's own
+   picker and drop handling do the work. Checks the type (Accept) and size of each file, reads the good ones into
+   memory and hands them over as WorkFiles; the others are named in a ProblemAlert, with the reason. *@
+<div class="@Class">
+    <label class="@($"relative flex cursor-pointer flex-col items-center gap-3 rounded-box border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {(_dragging ? "border-primary bg-primary/5" : "border-base-300 bg-base-100 hover:border-primary/50")}")"
+           @ondragenter="() => _dragging = true" @ondragleave="() => _dragging = false" @ondrop="() => _dragging = false">
+        <UiIcon Name="@Icon" Class="size-10 text-primary" StrokeWidth="1.5" />
+        <span class="text-base font-semibold">@Title</span>
+        <span class="text-sm text-base-content/60">or</span>
+        <span class="btn btn-primary btn-sm pointer-events-none gap-1.5" aria-hidden="true">
+            <UiIcon Name="upload" />
+            @ButtonLabel
+        </span>
+        <span class="text-xs text-base-content/60">@(Hint ?? DefaultHint)</span>
+        @* Disabled while a pick is read: the room left is counted when a pick starts. *@
+        <InputFile OnChange="AddFilesAsync" multiple="@Multiple" accept="@Accept" name="@Name" disabled="@_reading"
+                   class="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="@AriaLabel" />
+    </label>
+
+    <div aria-live="polite">
+        @if (_added.Count > 0)
+        {
+            <p class="mt-2 text-xs text-base-content/70" data-testid="drop-zone-added">
+                Added @string.Join(", ", _added.Select(file => $"{file.Name} ({Formatting.Bytes(file.Size)})")).
+            </p>
+        }
+    </div>
+
+    @if (_rejections.Count > 0)
+    {
+        <ProblemAlert Warning="true" Class="mt-3" OnDismiss="() => _rejections.Clear()"
+                      Title="@(_rejections.Count == 1 ? "One file was not added" : $"{_rejections.Count} files were not added")">
+            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+                @foreach (string rejection in _rejections)
+                {
+                    <li>@rejection</li>
+                }
+            </ul>
+        </ProblemAlert>
+    }
+</div>
+
+@code {
+    private readonly List<string> _rejections = [];
+    private IReadOnlyList<WorkFile> _added = [];
+    private bool _dragging;
+    private bool _reading;
+
+    /// <summary>
+    /// The accepted types, as for an input's accept attribute: extensions (".pdf") and media types
+    /// ("application/pdf", "image/*"), comma-separated. A file passes when its name or its type matches one.
+    /// </summary>
+    [Parameter, EditorRequired] public string Accept { get; set; } = string.Empty;
+
+    /// <summary>Called with the files that passed the checks, in the order they were picked.</summary>
+    [Parameter, EditorRequired] public EventCallback<IReadOnlyList<WorkFile>> OnFilesAdded { get; set; }
+
+    /// <summary>The accessible name of the file input, e.g. "Choose PDF files to merge".</summary>
+    [Parameter, EditorRequired] public string AriaLabel { get; set; } = string.Empty;
+
+    [Parameter] public string Title { get; set; } = "Drop files here";
+
+    [Parameter] public string ButtonLabel { get; set; } = "Choose files";
+
+    /// <summary>The limits line under the button; by default "Up to N files, X MB each."</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public string Icon { get; set; } = "files";
+
+    [Parameter] public bool Multiple { get; set; } = true;
+
+    /// <summary>The most files the page holds; with <see cref="FileCount"/>, how many more this pick may add.</summary>
+    [Parameter] public int MaxFiles { get; set; } = 30;
+
+    /// <summary>How many files the page already holds.</summary>
+    [Parameter] public int FileCount { get; set; }
+
+    [Parameter] public long MaxFileBytes { get; set; } = 25L * 1024 * 1024;
+
+    /// <summary>The input's name attribute.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    private string DefaultHint => Multiple
+        ? $"Up to {MaxFiles} files, {Formatting.Bytes(MaxFileBytes)} each."
+        : $"Up to {Formatting.Bytes(MaxFileBytes)}.";
+
+    private string[] AcceptTokens => Accept.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // A file whose browser-reported type is missing or generic gets the first media type listed in Accept.
+    private string FallbackMediaType => AcceptTokens.FirstOrDefault(token => !token.StartsWith('.') && !token.EndsWith("/*", StringComparison.Ordinal))
+        ?? "application/octet-stream";
+
+    private bool IsAccepted(IBrowserFile file) => AcceptTokens.Any(token =>
+        token.StartsWith('.') ? file.Name.EndsWith(token, StringComparison.OrdinalIgnoreCase)
+        : token.EndsWith("/*", StringComparison.Ordinal) ? file.ContentType.StartsWith(token[..^1], StringComparison.OrdinalIgnoreCase)
+        : string.Equals(file.ContentType, token, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Removes the "not added" and "Added" messages, e.g. when the page clears its files.</summary>
+    public void ClearMessages()
+    {
+        _rejections.Clear();
+        _added = [];
+        StateHasChanged();
+    }
+
+    private async Task AddFilesAsync(InputFileChangeEventArgs e)
+    {
+        _dragging = false;
+        _reading = true;
+        try
+        {
+            await ReadPickAsync(e);
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    private async Task ReadPickAsync(InputFileChangeEventArgs e)
+    {
+        _rejections.Clear();
+        List<WorkFile> added = [];
+        int room = Math.Max(0, MaxFiles - FileCount);
+        int leftOut = 0;
+        // Ask for every file, so that extra ones can be named in the message instead of throwing.
+        foreach (IBrowserFile file in e.GetMultipleFiles(int.MaxValue))
+        {
+            if (added.Count >= room)
+            {
+                leftOut++;
+            }
+            else if (!IsAccepted(file))
+            {
+                _rejections.Add($"{file.Name} is not a {TypeName} file.");
+            }
+            else if (file.Size > MaxFileBytes)
+            {
+                _rejections.Add($"{file.Name} is {Formatting.Bytes(file.Size)}: the limit is {Formatting.Bytes(MaxFileBytes)} per file.");
+            }
+            else if (await ReadAsync(file) is byte[] bytes)
+            {
+                bool generic = string.IsNullOrEmpty(file.ContentType) || file.ContentType == "application/octet-stream";
+                added.Add(new WorkFile(file.Name, bytes, generic ? FallbackMediaType : file.ContentType));
+            }
+        }
+
+        if (leftOut > 0)
+        {
+            _rejections.Add($"{leftOut} more {(leftOut == 1 ? "file was" : "files were")} left out: up to {MaxFiles} files at once.");
+        }
+
+        _added = added;
+        if (added.Count > 0)
+        {
+            await OnFilesAdded.InvokeAsync(added);
+        }
+    }
+
+    // "PDF" for ".pdf,application/pdf": the first extension, as people name file types.
+    private string TypeName => AcceptTokens.FirstOrDefault(token => token.StartsWith('.'))?[1..].ToUpperInvariant() ?? "supported";
+
+    private async Task<byte[]?> ReadAsync(IBrowserFile file)
+    {
+        try
+        {
+            await using Stream stream = file.OpenReadStream(MaxFileBytes);
+            using MemoryStream buffer = new((int)file.Size);
+            await stream.CopyToAsync(buffer);
+            return buffer.ToArray();
+        }
+        catch (IOException exception)
+        {
+            AppLog.FileReadFailed(Logger, exception, file.Name);
+            _rejections.Add($"{file.Name} could not be read by the browser.");
+            return null;
+        }
+    }
+}

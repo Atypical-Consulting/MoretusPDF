@@ -46,18 +46,39 @@
                         </a>
                     </div>
                     <div class="navbar-center">
-                        <nav aria-label="Main" class="hidden lg:block">
+                        <nav aria-label="Main" class="hidden items-center lg:flex">
                             <ul class="menu menu-horizontal gap-1 px-1">
                                 <li><a href="" class="flex items-center gap-2">Home</a></li>
-                                <li><a href="invoice" class="flex items-center gap-2">Invoice</a></li>
-                                <li><a href="merge" class="flex items-center gap-2">Merge</a></li>
-                                <li><a href="gallery" class="flex items-center gap-2">Gallery</a></li>
                             </ul>
+                            <!-- Layout/ToolsMenu.razor's popover, which opens without JavaScript too. The publish lists
+                                 every route in it (Site/GenerateSitePages.cs). -->
+                            <ul class="menu menu-horizontal px-1">
+                                <li>
+                                    <button type="button" popovertarget="tools-menu" class="flex items-center gap-1">
+                                        Tools
+                                        <svg class="size-4 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                                    </button>
+                                </li>
+                            </ul>
+                            <div id="tools-menu" popover
+                                 class="fixed inset-auto top-[4.5rem] left-1/2 m-0 w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 rounded-box border border-base-300 bg-base-100 p-3 text-base-content shadow-xl">
+                                <ul class="grid gap-1 sm:grid-cols-2">
+                                    <!-- site:tools -->
+                                    <!-- /site:tools -->
+                                </ul>
+                            </div>
                         </nav>
                     </div>
                     <div class="navbar-end">
                         <div class="flex items-center gap-1 sm:gap-2">
-                            <!-- Stand-ins for the theme picker and the menu button, which need the app to work. -->
+                            <!-- Stand-ins for the search button, the theme picker and the menu button, which need the app to work. -->
+                            <span class="btn btn-ghost btn-sm gap-2 px-2 md:px-3" aria-hidden="true">
+                                <svg class="size-5 shrink-0 md:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+                                <span class="hidden md:inline">Search</span>
+                                <kbd class="kbd kbd-xs hidden md:inline-flex">Ctrl K</kbd>
+                            </span>
                             <span class="flex items-center gap-2" aria-hidden="true">
                                 <svg class="hidden size-5 text-base-content/70 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">

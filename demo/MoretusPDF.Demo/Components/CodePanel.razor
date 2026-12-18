@@ -1,0 +1,42 @@
+@* The C# behind a tool: a file-name bar with a Copy button over a highlighted CodeBlock (CSharpTokenizer). The text
+   shown is exactly Source, so what is copied is what is read. Tools pass the code for their current settings and it
+   follows them; ChildContent goes in a footer bar under the code (e.g. a Run button). *@
+<div class="@($"overflow-hidden rounded-box border border-base-300 bg-base-200 {Class}")">
+    <div class="flex items-center justify-between gap-2 border-b border-base-300 px-4 py-2">
+        <span class="flex min-w-0 items-center gap-2 font-mono text-xs text-base-content/70">
+            <UiIcon Name="code" Class="size-4 shrink-0 text-base-content/50" />
+            <span class="truncate">@FileName</span>
+        </span>
+        <CopyButton Text="@Source" Label="Copy" AriaLabel="@CopyLabel" Class="btn btn-ghost btn-xs gap-1.5" />
+    </div>
+    @* Long lines scroll sideways, with an edge shadow (.code-scroll). *@
+    <CodeBlock Source="@Source" AriaLabel="@AriaLabel" Class="@($"code-scroll overflow-x-auto p-4 text-[0.8125rem] leading-normal {CodeClass}")" />
+    @if (ChildContent is not null)
+    {
+        <div class="flex flex-wrap items-center gap-3 border-t border-base-300 bg-base-100/60 px-4 py-3">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The C# source to show and copy.</summary>
+    [Parameter, EditorRequired] public string Source { get; set; } = string.Empty;
+
+    /// <summary>The name in the bar, e.g. "Hello.cs".</summary>
+    [Parameter] public string FileName { get; set; } = "Program.cs";
+
+    /// <summary>The accessible name of the code block, e.g. "Example C# code".</summary>
+    [Parameter] public string AriaLabel { get; set; } = "C# code";
+
+    /// <summary>The accessible name of the Copy button, e.g. "Copy the example code".</summary>
+    [Parameter] public string CopyLabel { get; set; } = "Copy the C# code";
+
+    /// <summary>Extra classes of the code block, e.g. a max height.</summary>
+    [Parameter] public string? CodeClass { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>A footer bar under the code.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

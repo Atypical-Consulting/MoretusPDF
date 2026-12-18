@@ -366,6 +366,7 @@ else
                         </button>
                     }
                     <FontLoadingHint />
+                    <ContinueWithMenu From="invoice" File="@(_result is null || IsStale || _generationError is not null ? null : new WorkFile(PdfFileName, _result.Pdf, ToolCatalog.Pdf))" />
                     <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady)">
                         @if (_downloadAfter)
                         {

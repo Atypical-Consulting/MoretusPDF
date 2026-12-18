@@ -1,0 +1,67 @@
+@inject Workspace Workspace
+@inject NavigationManager Navigation
+
+@* "Continue with...": sends a result to another tool through the Workspace, without a download. Lists only the tools
+   that accept the file's media type (ToolCatalog.Accepts), so it shows up by itself once a tool takes this kind of
+   file, and renders nothing while none does. A <details> disclosure: keyboard and screen reader ready without script. *@
+@if (_targets.Count > 0)
+{
+    <details class="dropdown dropdown-end @Class">
+        <summary class="@($"btn btn-sm gap-1.5 {(File is null ? "btn-disabled" : "btn-outline")}")" aria-disabled="@(File is null ? "true" : null)"
+                 @onclick:preventDefault="File is null">
+            <UiIcon Name="arrow-right" />
+            Continue with&hellip;
+        </summary>
+        <ul class="dropdown-content menu z-30 mt-2 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+            <li class="menu-title">Open in</li>
+            @foreach (ToolInfo tool in _targets)
+            {
+                <li>
+                    <button type="button" class="flex items-center gap-3" @onclick="() => Send(tool)">
+                        <UiIcon Name="@tool.Icon" Class="size-4 shrink-0 text-primary" />
+                        <span>@tool.Title</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </details>
+    @if (_problem is not null)
+    {
+        <ProblemAlert Warning="true" Title="The file was not sent" Message="@_problem" OnDismiss="() => _problem = null" Class="mt-2" />
+    }
+}
+
+@code {
+    private IReadOnlyList<ToolInfo> _targets = [];
+    private string? _problem;
+
+    /// <summary>The result to send; null while there is none (the menu shows disabled).</summary>
+    [Parameter, EditorRequired] public WorkFile? File { get; set; }
+
+    /// <summary>The media type of the results this page makes, which decides the tools listed.</summary>
+    [Parameter] public string MediaType { get; set; } = ToolCatalog.Pdf;
+
+    /// <summary>The id of the tool this menu is on: it is not offered to itself.</summary>
+    [Parameter, EditorRequired] public string From { get; set; } = string.Empty;
+
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnParametersSet() =>
+        _targets = [.. ToolCatalog.Accepting(File?.MediaType ?? MediaType).Where(tool => tool.Id != From)];
+
+    private void Send(ToolInfo tool)
+    {
+        if (File is null)
+        {
+            return;
+        }
+
+        if (!Workspace.Send(File, tool))
+        {
+            _problem = $"{File.Name} is {Formatting.Bytes(File.Size)}: more than the {Formatting.Bytes(Workspace.Capacity)} this page can hand to another tool. Download it instead.";
+            return;
+        }
+
+        Navigation.NavigateTo(tool.Href);
+    }
+}

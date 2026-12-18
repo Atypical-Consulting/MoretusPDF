@@ -93,7 +93,10 @@ public sealed partial class SiteRoutesTests
         foreach (SiteRoute route in SiteFiles.Routes())
         {
             string page = SiteFiles.PageSource(route.Route);
-            string name = route.Route == "/" ? "Home" : char.ToUpperInvariant(route.Route[1]) + route.Route[2..];
+            // The SiteRoutes property: "/" is Home, "/page-numbers" is PageNumbers.
+            string name = route.Route == "/"
+                ? "Home"
+                : string.Concat(route.Route.TrimStart('/').Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
             Assert.Contains($"<SiteHead Route=\"SiteRoutes.{name}\"", page, StringComparison.Ordinal);
             Assert.Contains($">@SiteRoutes.{name}.Heading</h1>", page, StringComparison.Ordinal);

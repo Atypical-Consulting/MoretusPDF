@@ -23,8 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Only the Merge page reads PDFs with PdfPig (CodePages is used by PdfPig alone): App.razor loads these
-         when the router goes to /merge, so they are not part of the boot download. Webcil names (.wasm). -->
+    <!-- Only the tools that read PDFs use PdfPig (CodePages is used by PdfPig alone): App.razor loads these when
+         the router goes to a tool whose ToolCatalog entry sets NeedsPdfReader, so they are not part of the boot
+         download. Webcil names (.wasm). -->
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.wasm" />
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Core.wasm" />
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Fonts.wasm" />
