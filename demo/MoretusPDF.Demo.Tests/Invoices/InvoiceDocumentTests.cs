@@ -251,8 +251,8 @@ public sealed class InvoiceDocumentTests
     {
         InvoiceLogo logo = new()
         {
-            FileName = "words.svg",
-            Data = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text x="0" y="9">Hi</text></svg>"""u8.ToArray(),
+            FileName = "html.svg",
+            Data = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><foreignObject width="10" height="10"/></svg>"""u8.ToArray(),
         };
 
         Assert.False(logo.TryValidate(out string? error));

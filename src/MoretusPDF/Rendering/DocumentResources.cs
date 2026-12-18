@@ -85,15 +85,52 @@ internal sealed class DocumentResources
     {
         if (!svgs.TryGetValue(drawing.Hash, out (Svg.SvgDrawing Drawing, string Name) entry))
         {
-            entry = (drawing, string.Create(CultureInfo.InvariantCulture, $"Sv{svgs.Count + 1}"));
+            entry = (drawing.Runs.Count == 0 ? drawing : Show(drawing), string.Create(CultureInfo.InvariantCulture, $"Sv{svgs.Count + 1}"));
             svgs.Add(drawing.Hash, entry);
         }
 
         return entry.Name;
     }
 
-    private static int WriteSvg(PdfWriter writer, Svg.SvgDrawing drawing)
+    /// <summary>
+    /// Encodes the glyph runs of a drawing's text with this document's fonts, as the text engine
+    /// does (kerning as TJ adjustments, subsetting, ToUnicode, the .notdef record), in run order.
+    /// </summary>
+    private Svg.SvgDrawing Show(Svg.SvgDrawing drawing)
     {
+        string[] arrays = new string[drawing.Runs.Count];
+        StringBuilder text = new();
+        for (int i = 0; i < arrays.Length; i++)
+        {
+            Svg.SvgGlyphRun run = drawing.Runs[i];
+            OpenTypeFont font = drawing.Fonts[run.Font];
+            FontUsage usage = Font(font);
+            double toThousandths = 1000.0 / font.UnitsPerEm;
+            text.Clear().Append('<');
+            for (int j = 0; j < run.Glyphs.Length; j++)
+            {
+                if (run.Glyphs[j].Kern != 0 && j > 0)
+                {
+                    text.Append("> ");
+                    AppendNum(text, -run.Glyphs[j].Kern * toThousandths);
+                    text.Append(" <");
+                }
+
+                usage.Encode(run.Glyphs[j], text);
+            }
+
+            arrays[i] = text.Append('>').ToString();
+        }
+
+        return drawing.Show(arrays);
+    }
+
+    private static int WriteSvg(PdfWriter writer, Svg.SvgDrawing drawing, Dictionary<OpenTypeFont, int> fontIds)
+    {
+        // The drawing's own names for the document's fonts its text shows, in every form that may show it.
+        string? fontEntry = drawing.Fonts.Count == 0 ? null
+            : $" /Font <<{string.Concat(drawing.Fonts.Select((font, index) => string.Create(CultureInfo.InvariantCulture, $" /T{index + 1} {fontIds[font]} 0 R")))} >>";
+
         // Patterns are written last (a tile paints groups, and other patterns), under ids reserved
         // first so that everything can name them. A drawing without patterns reserves nothing.
         Dictionary<string, int> ids = new(StringComparer.Ordinal);
@@ -115,7 +152,8 @@ internal sealed class DocumentResources
         HashSet<string> luminosity = new(StringComparer.Ordinal);
         foreach (Svg.SvgForm mask in drawing.Forms.Where(form => form.IsMask))
         {
-            string resources = mask.Luminosity && patternEntry is not null ? $" /Resources <<{patternEntry} >>" : " /Resources << >>";
+            string entries = mask.Luminosity ? $"{patternEntry}{fontEntry}" : string.Empty;
+            string resources = entries.Length > 0 ? $" /Resources <<{entries} >>" : " /Resources << >>";
             ids.Add(mask.Name, writer.AddStream(NestedForm(mask, resources), mask.Content));
             if (mask.Luminosity)
             {
@@ -146,9 +184,9 @@ internal sealed class DocumentResources
             }
 
             string xobjectEntry = xobjects.Length == 0 ? string.Empty : $" /XObject <<{xobjects} >>";
-            return stateEntry is null && patternEntry is null && xobjectEntry.Length == 0
+            return stateEntry is null && patternEntry is null && fontEntry is null && xobjectEntry.Length == 0
                 ? " /Resources << >>"
-                : $" /Resources <<{stateEntry}{patternEntry}{xobjectEntry} >>";
+                : $" /Resources <<{stateEntry}{patternEntry}{fontEntry}{xobjectEntry} >>";
         }
 
         foreach (Svg.SvgForm group in drawing.Forms.Where(form => !form.IsMask))
@@ -180,9 +218,11 @@ internal sealed class DocumentResources
     public string Write(PdfWriter writer)
     {
         StringBuilder fontEntries = new();
-        foreach (FontUsage usage in fonts.Values)
+        Dictionary<OpenTypeFont, int> fontIds = [];
+        foreach ((OpenTypeFont font, FontUsage usage) in fonts)
         {
-            fontEntries.Append(CultureInfo.InvariantCulture, $" /{usage.Name} {usage.Write(writer)} 0 R");
+            fontIds.Add(font, usage.Write(writer));
+            fontEntries.Append(CultureInfo.InvariantCulture, $" /{usage.Name} {fontIds[font]} 0 R");
         }
 
         StringBuilder xobjects = new();
@@ -200,7 +240,7 @@ internal sealed class DocumentResources
 
         foreach ((Svg.SvgDrawing drawing, string name) in svgs.Values)
         {
-            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {WriteSvg(writer, drawing)} 0 R");
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {WriteSvg(writer, drawing, fontIds)} 0 R");
         }
 
         StringBuilder states = new();

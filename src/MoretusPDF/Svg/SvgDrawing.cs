@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using MoretusPDF.Drawing;
+using MoretusPDF.Fonts;
 
 namespace MoretusPDF.Svg;
 
@@ -10,7 +12,7 @@ namespace MoretusPDF.Svg;
 /// </summary>
 internal sealed class SvgDrawing
 {
-    public SvgDrawing(float width, float height, byte[] content, IReadOnlyList<SvgAlpha> alphas, IReadOnlyList<SvgForm> forms, IReadOnlyList<string> invoked, IReadOnlyList<SvgPattern> patterns)
+    public SvgDrawing(float width, float height, byte[] content, IReadOnlyList<SvgAlpha> alphas, IReadOnlyList<SvgForm> forms, IReadOnlyList<string> invoked, IReadOnlyList<SvgPattern> patterns, IReadOnlyList<OpenTypeFont> fonts, IReadOnlyList<SvgGlyphRun> runs)
     {
         Width = width;
         Height = height;
@@ -19,6 +21,8 @@ internal sealed class SvgDrawing
         Forms = forms;
         Invoked = invoked;
         Patterns = patterns;
+        Fonts = fonts;
+        Runs = runs;
 
         // Identical drawings loaded separately share one XObject: the hash covers everything written.
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -53,8 +57,87 @@ internal sealed class SvgDrawing
             hash.AppendData(pattern.Content ?? []);
         }
 
+        // Text: each font by its name and size, and each run by its font and glyphs.
+        foreach (OpenTypeFont font in fonts)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(font.PostScriptName + "\n" + font.FamilyName + "\n"));
+            hash.AppendData(BitConverter.GetBytes(font.GlyphCount));
+            hash.AppendData(BitConverter.GetBytes(font.Weight));
+        }
+
+        foreach (SvgGlyphRun run in runs)
+        {
+            hash.AppendData(BitConverter.GetBytes(run.Font));
+            hash.AppendData(BitConverter.GetBytes(run.Glyphs.Length));
+            foreach (ShapedGlyph glyph in run.Glyphs)
+            {
+                hash.AppendData(BitConverter.GetBytes(glyph.Id));
+                hash.AppendData(BitConverter.GetBytes(glyph.CodePoint));
+                hash.AppendData(BitConverter.GetBytes(glyph.Kern));
+            }
+        }
+
         hash.AppendData(content);
         Hash = Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    /// <summary>The fonts the text of the drawing shows, named T1, T2, ... in the content, in that order.</summary>
+    public IReadOnlyList<OpenTypeFont> Fonts { get; }
+
+    /// <summary>
+    /// The glyph runs of the drawing's text. Glyph codes depend on the document the drawing is shown
+    /// in, so each content stream holds the marker <see cref="RunMarker"/>, the run's index and the
+    /// marker again where a run's TJ array goes; <see cref="Show"/> writes the arrays in.
+    /// </summary>
+    public IReadOnlyList<SvgGlyphRun> Runs { get; }
+
+    /// <summary>The byte that brackets the index of a glyph run in a content stream until it is shown.</summary>
+    public const byte RunMarker = 1;
+
+    /// <summary>
+    /// The drawing with the TJ array of every run (<paramref name="arrays"/>, by run index) written
+    /// in place of its marker, in the content and in every nested form and pattern tile.
+    /// </summary>
+    public SvgDrawing Show(IReadOnlyList<string> arrays)
+    {
+        byte[] Fill(byte[] content)
+        {
+            if (Array.IndexOf(content, RunMarker) < 0)
+            {
+                return content;
+            }
+
+            List<byte> shown = new(content.Length);
+            int at = 0;
+            while (at < content.Length)
+            {
+                int start = Array.IndexOf(content, RunMarker, at);
+                if (start < 0)
+                {
+                    shown.AddRange(content.AsSpan(at));
+                    break;
+                }
+
+                int end = Array.IndexOf(content, RunMarker, start + 1);
+                shown.AddRange(content.AsSpan(at, start - at));
+                int run = int.Parse(Encoding.ASCII.GetString(content, start + 1, end - start - 1), System.Globalization.CultureInfo.InvariantCulture);
+                shown.AddRange(Encoding.ASCII.GetBytes(arrays[run]));
+                at = end + 1;
+            }
+
+            return [.. shown];
+        }
+
+        return new SvgDrawing(
+            Width,
+            Height,
+            Fill(Content),
+            Alphas,
+            [.. Forms.Select(form => form with { Content = Fill(form.Content) })],
+            Invoked,
+            [.. Patterns.Select(pattern => pattern.Content is byte[] tile ? pattern with { Content = Fill(tile) } : pattern)],
+            Fonts,
+            []);
     }
 
     /// <summary>The patterns (gradients and tiles) the content and nested forms paint with, in name order.</summary>

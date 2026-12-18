@@ -121,8 +121,6 @@ public sealed class SvgAdversarialTests
     }
 
     [Theory]
-    [InlineData("""<text x="10" y="10">Hello</text>""", "<text>")]
-    [InlineData("""<g><tspan>Hello</tspan></g>""", "<tspan>")]
     [InlineData("""<image href="logo.png" width="10" height="10"/>""", "<image>")]
     [InlineData("""<foreignObject width="10" height="10"/>""", "<foreignObject>")]
     [InlineData("""<switch><rect width="10" height="10"/></switch>""", "<switch>")]
@@ -131,7 +129,7 @@ public sealed class SvgAdversarialTests
     [InlineData("""<filter id="f"/><rect width="10" height="10" filter="url(#f)"/>""", "filter")]
     [InlineData("""<mask id="m"/><rect width="10" height="10" mask="url(#m)"/>""", "mask")]
     [InlineData("""<marker id="m"/><path d="M0 0L10 10" marker-end="url(#m)"/>""", "marker-end")]
-    [InlineData("""<style>rect { fill: red }</style><rect class="x" width="10" height="10"/>""", "<style>")]
+    [InlineData("""<style>g rect { fill: red }</style><rect class="x" width="10" height="10"/>""", "g rect")]
     [InlineData("""<rect width="10" height="10"><animate attributeName="x" to="5"/></rect>""", "<animate>")]
     [InlineData("""<script>alert(1)</script>""", "<script>")]
     public void Unsupported_features_throw_not_supported_naming_them(string elements, string feature)
