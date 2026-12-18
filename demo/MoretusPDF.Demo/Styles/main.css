@@ -168,3 +168,31 @@
         animation-duration: 0s;
     }
 }
+
+/* C# syntax highlighting (Components/CodeBlock.razor). Each colour is a theme colour mixed toward the text colour,
+   just enough to keep at least 4.5:1 (WCAG AA) against the code panel (bg-base-200) in every theme of ThemeDeck,
+   the worst being nord (light) and business (dark). Re-measure these ratios when a theme is added. */
+.code-highlight .tok-keyword {
+    color: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-content));
+}
+
+.code-highlight .tok-type {
+    color: color-mix(in oklab, var(--color-secondary) 46%, var(--color-base-content));
+}
+
+.code-highlight .tok-method {
+    color: color-mix(in oklab, var(--color-info) 48%, var(--color-base-content));
+}
+
+.code-highlight .tok-string {
+    color: color-mix(in oklab, var(--color-success) 38%, var(--color-base-content));
+}
+
+.code-highlight .tok-number {
+    color: color-mix(in oklab, var(--color-error) 58%, var(--color-base-content));
+}
+
+.code-highlight .tok-comment {
+    color: color-mix(in oklab, var(--color-base-content) 74%, var(--color-base-200));
+    font-style: italic;
+}

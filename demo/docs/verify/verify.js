@@ -31,7 +31,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   await new Promise(r => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ channel: 'chromium' }); // full Chromium: its PDF viewer renders the preview iframes
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+  // Clipboard access lets the highlighting check read what the Copy buttons copy.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await context.newPage();
   const consoleErrors = [];
   const external = [];
@@ -50,6 +51,19 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   const lazy = [];
   page.on('request', r => { if (/\/_framework\/(UglyToad\.PdfPig|System\.Text\.Encoding\.CodePages)/.test(r.url())) lazy.push(path.basename(r.url())); });
   const settle = () => page.waitForTimeout(600);
+  // A highlighted code block: its text content must be exactly what its Copy button copies (the raw source), and
+  // the tokenizer must have produced spans of several kinds.
+  const checkHighlighted = async (name, block, copy) => {
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await copy.click();
+    await page.waitForFunction(() => navigator.clipboard.readText().then(text => text.length > 0), null, { timeout: 10000 });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const shown = await block.locator('code').evaluate(code => code.textContent);
+    const kinds = await block.locator('code span').evaluateAll(spans => [...new Set(spans.map(span => span.className))]);
+    const spans = await block.locator('code span').count();
+    check(`${name}: highlighted text equals the copied source`, shown === copied && copied.length > 100, `${copied.length} chars, ${spans} token spans`);
+    check(`${name}: tokens of several kinds`, spans >= 20 && kinds.length >= 5, kinds.sort().join(' '));
+  };
   const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message.split('\n')[0]); } };
 
   // Home
@@ -59,6 +73,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'home.png'), fullPage: true });
     check('home loads', true, await page.getByRole('heading', { level: 1 }).first().innerText());
+    await checkHighlighted('home Hello.cs', page.locator('pre[aria-label="Example C# code"]'), page.getByRole('button', { name: 'Copy the example code' }));
     await page.getByRole('button', { name: /run this code/i }).click({ timeout: 60000 });
     const stats = page.locator('[data-testid="generation-stats"]').first();
     await stats.waitFor({ timeout: 30000 });
@@ -101,6 +116,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.waitForTimeout(1500);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'gallery-sample.png'), fullPage: true });
     check('gallery sample previews', (await page.locator('iframe').count()) > 0);
+    await page.getByRole('tab', { name: 'C# source' }).click();
+    await checkHighlighted('gallery C# source', page.locator('pre[aria-label^="C# source of"]'), page.getByRole('button', { name: "Copy the sample's C# source" }));
+    await page.getByRole('tab', { name: 'Preview' }).click();
 
     const samples = page.locator('nav[aria-label="Samples"] a');
     const count = await samples.count();
