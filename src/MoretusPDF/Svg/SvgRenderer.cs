@@ -75,27 +75,27 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         if (displayed)
         {
-            Composite(style, container: true, mask: null, inner => RenderChildren(root, inner));
+            bool grouped = BeginComposite(style, container: true, mask: null);
+            RenderChildren(root, grouped ? style with { Opacity = 1 } : style);
+            EndComposite(grouped, style, mask: null);
         }
     }
 
     /// <summary>
-    /// Draws an element's content as one transparency group when it must composite as a whole: a
-    /// container with an opacity between 0 and 1 (its content then draws opaque inside the group,
-    /// which carries the opacity), or any element clipped by a soft mask. Otherwise the content
-    /// draws directly, and a shape multiplies its opacity into its fill and stroke.
+    /// Starts a transparency group when an element's content must composite as a whole: a container
+    /// with an opacity between 0 and 1, or any element clipped by a soft mask. When it returns true,
+    /// the content draws with an opacity of 1 and <see cref="EndComposite"/> paints the group with
+    /// the element's opacity; otherwise the content draws directly, and a shape multiplies its
+    /// opacity into its fill and stroke.
     /// </summary>
-    private void Composite(SvgStyle style, bool container, string? mask, Action<SvgStyle> draw)
+    private bool BeginComposite(SvgStyle style, bool container, string? mask) =>
+        ((container && style.Opacity is > 0 and < 1) || mask is not null) && Writer.BeginGroup();
+
+    private void EndComposite(bool grouped, SvgStyle style, string? mask)
     {
-        bool translucent = container && style.Opacity is > 0 and < 1;
-        if ((translucent || mask is not null) && Writer.BeginGroup())
+        if (grouped)
         {
-            draw(style with { Opacity = 1 });
             Writer.EndGroup(style.Opacity, mask);
-        }
-        else
-        {
-            draw(style);
         }
     }
 
@@ -157,24 +157,33 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         }
 
         string? mask = clipPath is not null ? Clip(clipPath) : null;
+        List<SvgSegment>? path = node.Name is "g" or "a" or "use" ? null : Geometry(node);
+        if (path is { Count: 0 })
+        {
+            path = null;
+        }
+
+        bool grouped = (path is not null || node.Name is "g" or "a" or "use")
+            && BeginComposite(style, container: path is null, mask);
+        SvgStyle inner = grouped ? style with { Opacity = 1 } : style;
         switch (node.Name)
         {
             case "g" or "a":
-                Composite(style, container: true, mask, inner => RenderChildren(node, inner));
+                RenderChildren(node, inner);
                 break;
             case "use":
-                Composite(style, container: true, mask, inner => Use(node, inner));
+                Use(node, inner);
                 break;
-            case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
-                if (Geometry(node) is { Count: > 0 } path)
+            default:
+                if (path is not null)
                 {
-                    Composite(style, container: false, mask, inner => Shape(path, inner, fillable: node.Name != "line"));
+                    Shape(path, inner, fillable: node.Name != "line");
                 }
 
                 break;
-            default:
-                break;
         }
+
+        EndComposite(grouped, style, mask);
 
         if (scoped)
         {
@@ -253,7 +262,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             Writer.Concatenate(SvgParser.ViewBoxTransform(symbol.Attribute("preserveAspectRatio"), (box[0], box[1], box[2], box[3]), width, height, flipY: false));
         }
 
-        Composite(style, container: true, mask: null, inner => RenderChildren(symbol, inner));
+        bool grouped = BeginComposite(style, container: true, mask: null);
+        RenderChildren(symbol, grouped ? style with { Opacity = 1 } : style);
+        EndComposite(grouped, style, mask: null);
     }
 
     /// <summary>
@@ -403,7 +414,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
     /// <summary>
     /// Applies the element's presentation attributes, then its inline style declarations (which win),
     /// over the inherited style. Opacity is not inherited in SVG: the style carries the element's own
-    /// opacity, times that of the containers above it drawn without a group of their own (see Composite).
+    /// opacity, times that of the containers above it drawn without a group of their own (see BeginComposite).
     /// </summary>
     private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
     {
