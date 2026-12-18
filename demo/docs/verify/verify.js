@@ -708,6 +708,21 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(shots, 'organize-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
+
+    // Files added later go at the end and leave the arrangement alone; removing a file takes out its pages only.
+    const arranged = await order();
+    await page.getByRole('button', { name: /sample files/i }).first().click();
+    await options.nth(14).waitFor({ timeout: 30000 });
+    const appended = await order();
+    check('organize: files added later go at the end, the arrangement stays',
+      JSON.stringify(appended.slice(0, 7)) === JSON.stringify(arranged) && appended.slice(7).join() === '9,10,11,12,13,14,15,16', appended.join(','));
+    await page.locator('#file-1-remove').click();
+    const files = page.locator('ul[aria-label="Files"] > li');
+    await page.waitForFunction(() => document.querySelectorAll('#organize-pages [role="option"]').length === 14, null, { timeout: 10000 });
+    const left = await order();
+    const names = await files.locator('span[title]').evaluateAll(spans => spans.map(span => span.title).join());
+    check('organize: removing a file takes out its pages only',
+      left.length === 14 && !left.includes(7) && !left.includes(8) && names === 'handbook.pdf,handbook.pdf,budget-2027.pdf', `${left.join(',')} · ${names}`);
   });
 
   // Installable and offline. A visitor's first visit installs the worker; the next one takes its boot files from the
