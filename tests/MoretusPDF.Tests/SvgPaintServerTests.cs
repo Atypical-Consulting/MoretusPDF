@@ -456,6 +456,86 @@ public sealed class SvgPaintServerTests
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
 
+    [Theory]
+    [InlineData("""fill="url(#missing)" """, null)]
+    [InlineData("""fill="url(#missing) red" """, "1 0 0 rg")]
+    [InlineData("""fill="url(#clip) currentColor" color="lime" """, "0 1 0 rg")]
+    [InlineData("""fill="url(other.svg#g) blue" """, "0 0 1 rg")]
+    [InlineData("""fill="url(#missing) none" """, null)]
+    [InlineData("""style="fill: url('#missing') #00f" """, "0 0 1 rg")]
+    public void A_reference_to_no_paint_server_paints_its_fallback_or_nothing(string paint, string? colour)
+    {
+        byte[] pdf = Draw($"""<clipPath id="clip"><rect width="5" height="5"/></clipPath><rect width="100" height="100" {paint}/>""");
+
+        Assert.DoesNotContain("/Pattern", Text(pdf), StringComparison.Ordinal);
+        if (colour is null)
+        {
+            Assert.DoesNotContain("\nf\n", Contents(pdf), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains(colour, Contents(pdf), StringComparison.Ordinal);
+            Assert.Contains("\nf\n", Contents(pdf), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_fallback_is_not_used_when_the_reference_resolves()
+    {
+        byte[] pdf = Draw(RedToBlue + """<rect width="100" height="100" fill="url(#g) lime"/>""");
+
+        Assert.Contains("/PatternType 2", Text(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("0 1 0 rg", Contents(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_paint_naming_two_references_is_invalid_data()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + """<rect id="r" width="10" height="10" fill="url(#a) url(#b)"/></svg>"""));
+
+        Assert.Contains("url(#a) url(#b)", error.Message, StringComparison.Ordinal);
+        Assert.Contains("<rect id=\"r\">", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_broken_gradient_names_itself_in_the_error()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + """<linearGradient id="g"><stop offset="half"/></linearGradient><rect width="10" height="10" fill="url(#g)"/></svg>"""));
+
+        Assert.Contains("half", error.Message, StringComparison.Ordinal);
+        Assert.Contains("<stop>", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Gradients_and_patterns_match_their_golden()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(200).Svg(Open +
+            """
+            <defs>
+              <linearGradient id="sunset" x2="0" y2="1">
+                <stop offset="0" stop-color="#1f77b4"/><stop offset="0.6" stop-color="#ff7f0e"/><stop offset="1" stop-color="#d62728"/>
+              </linearGradient>
+              <radialGradient id="glow" fx="0.35" fy="0.35">
+                <stop offset="0" stop-color="white"/><stop offset="1" stop-color="#2ca02c"/>
+              </radialGradient>
+              <linearGradient id="fade" gradientTransform="rotate(45 0.5 0.5)">
+                <stop offset="0" stop-color="#9467bd"/><stop offset="1" stop-color="#9467bd" stop-opacity="0"/>
+              </linearGradient>
+              <pattern id="dots" patternUnits="userSpaceOnUse" width="8" height="8">
+                <circle cx="4" cy="4" r="2" fill="#8c564b"/>
+              </pattern>
+            </defs>
+            <rect x="5" y="5" width="40" height="40" fill="url(#sunset)"/>
+            <circle cx="75" cy="25" r="20" fill="url(#glow)"/>
+            <rect x="5" y="55" width="40" height="40" fill="url(#dots)" stroke="url(#sunset)" stroke-width="3"/>
+            <rect x="55" y="55" width="40" height="40" fill="url(#fade)"/>
+            </svg>
+            """));
+        Visual.AssertMatchesGolden("svg-paint", pdf, 0);
+    }
+
     private static (int, int, int) Rgb(SKColor color) => (color.Red, color.Green, color.Blue);
 
     private static int CountOf(string text, string value)

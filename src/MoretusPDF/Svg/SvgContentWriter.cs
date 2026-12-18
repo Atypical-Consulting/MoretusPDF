@@ -44,7 +44,7 @@ internal sealed class SvgContentWriter
     /// <summary>Most path segments one drawing may write, use expansions included.</summary>
     public const int MaxSegments = 1_000_000;
 
-    /// <summary>Most nested forms (transparency groups and clip masks) one drawing may write.</summary>
+    /// <summary>Most nested forms (transparency groups and soft masks), pattern tiles and patterns one drawing may write.</summary>
     public const int MaxForms = 10_000;
 
     // The soft masks written so far, by content and user space, so that elements sharing a clipPath share its mask.
