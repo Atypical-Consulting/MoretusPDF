@@ -109,7 +109,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -592,6 +592,52 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (csv to pdf)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'csv-to-pdf-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
+  // Labels and QR codes, through a deep link (labels.html): the sample is 25 customers on a 3 x 7 sheet with a QR code each
+  // (21 on the first sheet, 4 on the second), a start position moves the first label, an unknown field is said, and nothing leaves the page.
+  await step('labels', async () => {
+    const lazyBefore = lazy.length;
+    const externalBefore = external.length;
+    await page.goto(`${base}/MoretusPDF/labels`);
+    const status = page.locator('[data-testid="labels-status"]');
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 60000 });
+    check('labels lays the 25-row sample out on 2 sheets', /25 labels on 2 sheets/.test(await page.locator('[data-testid="labels-count"]').innerText()), await page.locator('[data-testid="labels-count"]').innerText());
+    check('labels does not load PdfPig', lazy.length === lazyBefore, lazy.slice(lazyBefore).join(', '));
+    const code = await page.locator('section[aria-labelledby="code-heading"] pre code').innerText();
+    check('labels shows the C# of the sheet, with the QR code as an Svg path', /ConstantItem\(63\.5f, Unit\.Millimetre\)/.test(code) && /\.Svg\(QrSvg\(/.test(code), code.slice(0, 80));
+    await page.locator('#start').fill('20');
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => /on 3 sheets/.test(document.querySelector('[data-testid="labels-count"]')?.textContent ?? ''), null, { timeout: 30000 });
+    check('labels: starting at slot 20 pushes the 25 labels onto 3 sheets (2 on the first)', /25 labels on 3 sheets/.test(await page.locator('[data-testid="labels-count"]').innerText()));
+    await page.locator('#label-text').fill('{Name}\n{Phone}');
+    await page.locator('[data-testid="labels-missing"]').waitFor({ timeout: 30000 });
+    check('labels names a field that matches no column', /\{Phone\} is not a column/.test(await page.locator('[data-testid="labels-missing"]').innerText()), await page.locator('[data-testid="labels-missing"]').innerText());
+    await page.locator('#label-text').fill('{Name}\n{Street}\n{Postcode} {City}');
+    await page.locator('#start').fill('1');
+    await page.getByLabel('Label sheet (A4)').selectOption({ label: '4 x 10, 48.5 x 25.4 mm (small)' });
+    await page.waitForFunction(() => /25 labels on 1 sheet\b/.test(document.querySelector('[data-testid="labels-count"]')?.textContent ?? ''), null, { timeout: 30000 });
+    check('labels: the 4 x 10 sheet holds the 25 labels on 1 sheet', true);
+    await page.getByLabel('Label sheet (A4)').selectOption({ label: '3 x 7, 63.5 x 38.1 mm (address)' });
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => /25 labels on 2 sheets/.test(document.querySelector('[data-testid="labels-count"]')?.textContent ?? ''), null, { timeout: 30000 });
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'labels.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^labels/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download labels\.pdf/i }).click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    const bytes = fs.readFileSync(file);
+    check('labels download is a 2-page A4 PDF', bytes.subarray(0, 5).toString() === '%PDF-' && (bytes.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length === 2 && bytes.includes('/MediaBox'), download.suggestedFilename());
+    check('labels fetches nothing from outside', external.length === externalBefore, external.slice(externalBefore).join(', '));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (labels)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'labels-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 

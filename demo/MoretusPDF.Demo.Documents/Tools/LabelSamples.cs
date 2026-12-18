@@ -16,7 +16,7 @@ public static class LabelSamples
     public const string LineText = "{Text}";
 
     /// <summary>
-    /// A comma-separated list of 25 customers (one full 3 x 8 sheet and a part of a second), with a quoted field that holds a comma.
+    /// A comma-separated list of 25 customers (more than one sheet of any template, so the second sheet shows), with a quoted field that holds a comma.
     /// </summary>
     public static string Addresses()
     {
@@ -29,7 +29,7 @@ public static class LabelSamples
         {
             string[] place = cities[i % cities.Length].Split(' ', 2);
             string street = i == 3 ? "\"Unit 4, Rue Neuve 12\"" : streets[i % streets.Length];
-            text.Append(CultureInfo.InvariantCulture, $"C{1000 + i},{names[i % names.Length]} {Roman(i)},{street},{place[0]},{place[1]}\r\n");
+            text.Append(CultureInfo.InvariantCulture, $"C{1000 + i},{(names[i % names.Length] + " " + Roman(i)).Trim()},{street},{place[0]},{place[1]}\r\n");
         }
 
         return text.ToString();
