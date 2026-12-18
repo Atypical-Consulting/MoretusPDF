@@ -74,7 +74,8 @@
 
         <main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
             <div class="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-                @if (Fonts.Error is string error)
+                @* Only a failure shows here; while the fonts load, the controls that need them say so themselves. *@
+                @if (Fonts.State == FontState.Failed && Fonts.Error is string error)
                 {
                     <Alert Severity="Severity.Error" NoIcon="true" Role="alert" Class="mb-6 items-start">
                         <svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -133,7 +134,21 @@
         }
     }
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        Fonts.Changed += OnFontsChanged;
+    }
+
+    // The PDF fonts are off the critical path: their download starts once the first page is on screen.
+    // LoadAsync never faults; a failure turns into the alert above.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Fonts.LoadAsync();
+        }
+    }
 
     private void ToggleMenu() => _menuOpen = !_menuOpen;
 
@@ -151,5 +166,11 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Fonts.Changed -= OnFontsChanged;
+    }
 }

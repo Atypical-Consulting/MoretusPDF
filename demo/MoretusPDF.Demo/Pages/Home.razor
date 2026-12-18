@@ -67,6 +67,7 @@
                         <span>@(_result is null ? "Run this code" : "Run it again")</span>
                     }
                 </button>
+                <FontLoadingHint />
                 @if (_url is not null && _result is not null)
                 {
                     <a href="@_url" target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1.5">
@@ -78,7 +79,7 @@
                         Download
                     </button>
                 }
-                else
+                else if (!Fonts.IsLoading)
                 {
                     <span class="text-xs text-base-content/60">Runs MoretusPDF in this tab, no server involved.</span>
                 }
@@ -173,6 +174,10 @@
     private bool _busy;
     private bool _disposed;
 
+    protected override void OnInitialized() => Fonts.Changed += OnFontsChanged;
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
     private async Task RunAsync()
     {
         _busy = true;
@@ -219,6 +224,7 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        Fonts.Changed -= OnFontsChanged;
         try
         {
             await Interop.RevokeObjectUrlAsync(_url);

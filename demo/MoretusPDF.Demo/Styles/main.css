@@ -84,3 +84,20 @@
     z-index: 1000;
     max-width: calc(100vw - 2rem);
 }
+
+/* FontLoadingHint: "Loading fonts…" fades in late, so a quick download never flashes it. */
+.font-loading-hint {
+    animation: font-loading-hint-in 0.3s ease-out 0.8s both;
+}
+
+@keyframes font-loading-hint-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .font-loading-hint {
+        animation-duration: 0s;
+    }
+}

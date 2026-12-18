@@ -1,5 +1,6 @@
 @page "/gallery"
 @page "/gallery/{Id}"
+@using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Samples
 @inject PdfInterop Interop
@@ -47,10 +48,13 @@
                     <h2 id="sample-heading" tabindex="-1" class="text-2xl font-bold tracking-tight focus:outline-none">@_sample.Title</h2>
                     <p class="mt-1 max-w-2xl text-sm text-base-content/70">@_sample.Description</p>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
-                    <UiIcon Name="download" />
-                    Download PDF
-                </button>
+                <div class="flex flex-wrap items-center gap-3">
+                    <FontLoadingHint />
+                    <button type="button" class="btn btn-primary btn-sm gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
+                        <UiIcon Name="download" />
+                        Download PDF
+                    </button>
+                </div>
             </div>
 
             @if (_error is not null)
@@ -126,6 +130,7 @@
             if (_cache.TryGetValue(sample.Id, out GenerationResult? cached))
             {
                 _result = cached;
+                _busy = false; // a run for the previous sample may still be waiting for the fonts
             }
             else
             {
@@ -145,9 +150,23 @@
         _generate = false;
         await Interop.RevealAsync("sample-detail");
         await Task.Delay(1); // the busy state is on screen: generation now holds the only WebAssembly thread
-        if (sample != _sample || !Fonts.IsReady)
+
+        // Generates as soon as the fonts arrive; Typography also waits for the weight only it uses.
+        bool fontsReady = await Fonts.WaitAsync(DemoFonts.SampleNeedsExtras(sample.Id));
+        if (sample != _sample)
+        {
+            return; // another sample was picked meanwhile and has its own run
+        }
+
+        if (!fontsReady)
         {
             _busy = false;
+            if (Fonts.IsReady)
+            {
+                // Only the extra font failed; a core font failure is the layout's alert.
+                _error = "A font this sample needs could not be downloaded. Check your connection and reload the page. Its source is still in the C# source tab.";
+            }
+
             StateHasChanged();
             return;
         }

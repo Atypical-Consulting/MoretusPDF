@@ -1,6 +1,7 @@
 @page "/merge"
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Merging
+@implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<Merge> Logger
@@ -50,7 +51,8 @@
                 <h2 id="files-heading" class="text-lg font-semibold">
                     Files <span class="text-base-content/50 font-normal tabular-nums">(@_files.Count)</span>
                 </h2>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <FontLoadingHint />
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="AddSamples" disabled="@(!Fonts.IsReady)">
                         <UiIcon Name="sparkle" />
                         Try with sample files
@@ -151,6 +153,10 @@
                         <span>Merge @(_files.Count switch { 0 => "files", 1 => "1 file", _ => $"{_files.Count} files" })</span>
                     }
                 </button>
+                @if (_files.Count > 0)
+                {
+                    <FontLoadingHint />
+                }
                 <p id="merge-help" class="text-xs text-base-content/60">
                     @(_files.Count == 0 ? "Add at least one readable PDF to merge." : "Unreadable files are skipped and listed; they never break the merge.")
                 </p>
@@ -259,6 +265,13 @@
             await Interop.FocusAsync(id);
         }
     }
+
+    protected override void OnInitialized() => Fonts.Changed += OnFontsChanged;
+
+    // The sample-files and Merge buttons follow the font state.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
 
     private void Changed() => _version++;
 

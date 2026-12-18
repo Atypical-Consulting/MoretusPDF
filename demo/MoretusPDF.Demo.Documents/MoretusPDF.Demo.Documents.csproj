@@ -8,6 +8,10 @@
     <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- FontRegistration is tested on its own: FontManager is process-wide and cannot be reset between tests. -->
+    <InternalsVisibleTo Include="MoretusPDF.Demo.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Each gallery sample's own source file, shown in the app next to its PDF (SampleCatalog.GetSource). -->
     <EmbeddedResource Include="Samples/*Sample.cs" Exclude="Samples/ISample.cs" LogicalName="MoretusPDF.Demo.Documents.Samples.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -363,6 +363,7 @@ else
                             Update
                         </button>
                     }
+                    <FontLoadingHint />
                     <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady)">
                         @if (_downloadAfter)
                         {
@@ -507,6 +508,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Fonts.Changed += OnFontsChanged;
         string? json = null;
         try
         {
@@ -558,6 +560,9 @@ else
             await GenerateAsync();
         }
     }
+
+    // The Download button follows the font state.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 
     // ---------- Editing ----------
 
@@ -1039,14 +1044,28 @@ else
             return;
         }
 
-        if (!Fonts.IsReady)
-        {
-            return;
-        }
-
         _generating = true;
         try
         {
+            if (!Fonts.IsReady)
+            {
+                // The first preview waits for the fonts ("Updating…"); edits made meanwhile fold into the run below.
+                Render();
+                bool ready = await Fonts.WaitAsync();
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (!ready)
+                {
+                    // The layout shows why; the status badge leaves "Updating…".
+                    _generating = false;
+                    Render();
+                    return;
+                }
+            }
+
             do
             {
                 _pending = false;
@@ -1149,6 +1168,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        Fonts.Changed -= OnFontsChanged;
         _debounce?.Cancel();
         _debounce?.Dispose();
         try
