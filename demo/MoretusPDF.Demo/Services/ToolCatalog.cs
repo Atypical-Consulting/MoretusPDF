@@ -76,6 +76,12 @@ public static class ToolCatalog
         {
             Action = "Convert a CSV",
         },
+        new("mail-merge", "Mail merge", "Create", "/mail-merge", "files",
+            "Make personalised letters or certificates from a CSV: write the text with {column} fields and get one PDF, or a ZIP of one PDF per person.",
+            ["letters", "certificates", "invitations", "personalise", "template", "batch", "csv", "zip", "names", "bulk", "fields"])
+        {
+            Action = "Merge a CSV",
+        },
         new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
             "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
             ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])
@@ -88,6 +94,14 @@ public static class ToolCatalog
             ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])
         {
             Action = "Merge files",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("organize", "Organize pages", "Organize", "/organize", "files",
+            "Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.",
+            ["reorder", "rotate", "delete", "remove", "extract", "split", "pages", "sort", "zip", "thumbnails"])
+        {
+            Action = "Organize pages",
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },

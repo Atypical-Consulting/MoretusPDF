@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/organize"
+               Title="Reorder, rotate and split PDF pages · MoretusPDF Studio"
+               Description="Reorder, rotate, delete and extract the pages of your PDFs, or split one into several. Links and bookmarks stay, and nothing is uploaded."
+               Heading="Organize pages"
+               Lead="Reorder, rotate and delete the pages of one or more PDFs, then save them as one file, keep only a selection, or split them. Nothing is uploaded." />
     <SiteRoute Include="/images-to-pdf"
                Title="Images and SVG to PDF · MoretusPDF Studio"
                Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
@@ -54,6 +59,11 @@
                Description="Turn CSV into a clean PDF table: delimiter detected, numbers right-aligned, header repeated on every page, landscape and page numbers. Nothing is uploaded."
                Heading="CSV to PDF"
                Lead="Paste or drop CSV and get a clean PDF table, with the header repeated on every page. The data is read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/mail-merge"
+               Title="Mail merge from a CSV, in your browser · MoretusPDF Studio"
+               Description="Make personalised letters, certificates and invitations from a CSV: a template with {column} fields, one PDF or a ZIP of one PDF per row. Nothing is uploaded."
+               Heading="Mail merge"
+               Lead="Write a letter or certificate with {column} fields, add a CSV, and get one PDF or a ZIP with a PDF per person. The data is read by this page only: nothing is uploaded." />
     <SiteRoute Include="/markdown-to-pdf"
                Title="Markdown to PDF, live preview · MoretusPDF Studio"
                Description="Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. It runs in your browser: nothing is uploaded."
