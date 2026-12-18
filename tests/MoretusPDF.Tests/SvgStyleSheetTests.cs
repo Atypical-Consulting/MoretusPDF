@@ -11,7 +11,7 @@ public sealed class SvgStyleSheetTests
     private static byte[] Draw(string elements)
     {
         byte[] pdf = Placed.Page(content => content.Width(100).Svg(Open + elements + "</svg>"));
-        Assets.Save("svg-style-sheet.pdf", pdf);
+        Assets.Save(Assets.ForCase("svg-style-sheet.pdf", elements), pdf);
         return pdf;
     }
 

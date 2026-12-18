@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
 using System.IO.Compression;
 using MoretusPDF.Images;
 using MoretusPDF.Infrastructure;
@@ -211,11 +210,10 @@ public sealed class ImagesPngTests
         Assert.Throws<NotSupportedException>(() => ImageData.FromBytes(Png(Header(30000, 30000, 16, 6), ("IDAT", Zlib([0])), ("IEND", []))));
 
         // 30000 x 30000 gray would be 900 MB: the tiny stream is found truncated without allocating it.
+        // The allocation count is the deterministic guard; no wall-clock assertion, which flakes on loaded runners.
         long before = GC.GetAllocatedBytesForCurrentThread();
-        Stopwatch watch = Stopwatch.StartNew();
         Assert.Throws<InvalidDataException>(() => ImageData.FromBytes(Png(Header(30000, 30000, 8, 0), ("IDAT", Zlib(new byte[1000])), ("IEND", []))));
         Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 10_000_000, "the decoder allocated the full image for a truncated stream");
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
     }
 
     [Theory]

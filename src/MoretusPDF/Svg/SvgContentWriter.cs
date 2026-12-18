@@ -535,7 +535,7 @@ internal sealed class SvgContentWriter
     }
 
     /// <summary>The inverse of a matrix, or null when it is singular or does not invert to finite numbers.</summary>
-    private static Affine? Inverse(Affine m)
+    public static Affine? Inverse(Affine m)
     {
         double determinant = (m.A * m.D) - (m.B * m.C);
         if (determinant == 0 || !double.IsFinite(determinant))
