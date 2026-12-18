@@ -14,5 +14,7 @@
   <ItemGroup>
     <!-- Each gallery sample's own source file, shown in the app next to its PDF (SampleCatalog.GetSource). -->
     <EmbeddedResource Include="Samples/*Sample.cs" Exclude="Samples/ISample.cs" LogicalName="MoretusPDF.Demo.Documents.Samples.%(Filename)%(Extension)" />
+    <!-- The home page sample, embedded so a test can check that the code it shows is the code Create runs. -->
+    <EmbeddedResource Include="Hello/HelloSample.cs" LogicalName="MoretusPDF.Demo.Documents.Hello.HelloSample.cs" />
   </ItemGroup>
 </Project>
