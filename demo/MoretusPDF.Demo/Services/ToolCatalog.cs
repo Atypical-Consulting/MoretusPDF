@@ -64,6 +64,12 @@ public static class ToolCatalog
         {
             Action = "Convert images",
         },
+        new("csv-to-pdf", "CSV to PDF", "Create", "/csv-to-pdf", "table",
+            "Turn pasted or dropped CSV into a clean PDF table: delimiter detected, numbers right-aligned, the header repeated on every page.",
+            ["table", "spreadsheet", "excel", "data", "tsv", "comma", "semicolon", "rows", "columns", "convert"])
+        {
+            Action = "Convert a CSV",
+        },
         new("merge", "Merge PDFs", "Organize", "/merge", "merge",
             "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
             ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])

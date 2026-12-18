@@ -49,6 +49,11 @@
                Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
                Heading="Images to PDF"
                Lead="Turn PNG, JPEG and SVG files into one PDF, one image per page. SVG stays vector. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/csv-to-pdf"
+               Title="CSV to PDF table in your browser · MoretusPDF Studio"
+               Description="Turn CSV into a clean PDF table: delimiter detected, numbers right-aligned, header repeated on every page, landscape and page numbers. Nothing is uploaded."
+               Heading="CSV to PDF"
+               Lead="Paste or drop CSV and get a clean PDF table, with the header repeated on every page. The data is read by this page only: nothing is uploaded." />
     <SiteRoute Include="/inspect"
                Title="Inspect, read and repair a PDF · MoretusPDF Studio"
                Description="See what a PDF contains: pages, version, metadata, fonts, images and bookmarks. Extract its text or repair it. Your file is read by this page only."

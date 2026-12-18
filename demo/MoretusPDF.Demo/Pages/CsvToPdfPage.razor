@@ -1,0 +1,387 @@
+@page "/csv-to-pdf"
+@using System.Text
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject ILogger<CsvToPdfPage> Logger
+
+<SiteHead Route="SiteRoutes.CsvToPdf" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.CsvToPdf.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.CsvToPdf.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- Data and settings ---------- *@
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" Multiple="false" MaxFiles="1" MaxFileBytes="MaxFileBytes"
+                      Title="Drop a CSV file here" ButtonLabel="Choose a CSV file" AriaLabel="Choose a CSV file" Name="csv-file" Icon="table"
+                      TypeLabel="CSV" Hint="One file, up to 2 MB." OnFilesAdded="LoadFileAsync" />
+
+        <section aria-labelledby="data-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="data-heading" class="text-lg font-semibold">CSV data</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample">
+                        <UiIcon Name="sparkle" />
+                        Try with a sample
+                    </button>
+                    @if (_text.Length > 0)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="Clear">
+                            <UiIcon Name="trash" />
+                            Clear
+                        </button>
+                    }
+                </div>
+            </div>
+            <label for="csv-text" class="sr-only">CSV text</label>
+            <textarea id="csv-text" name="csv-text" rows="8" spellcheck="false" wrap="off"
+                      class="textarea mt-2 w-full font-mono text-xs leading-relaxed" placeholder="Paste CSV here, or drop a file above"
+                      aria-describedby="data-status" value="@_text" @oninput="OnTextInput"></textarea>
+
+            <div id="data-status" aria-live="polite" class="mt-2 space-y-2">
+                @if (_parseError is not null)
+                {
+                    <ProblemAlert Title="This data cannot be used" Message="@_parseError" />
+                }
+                else if (_table is not null)
+                {
+                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="csv-summary">
+                        <UiIcon Name="check" Class="size-4 text-success" />
+                        <span>
+                            @(_delimiter == DelimiterChoice.Auto ? "Detected" : "Using") @CsvTable.DelimiterName(_table.Delimiter) as the delimiter:
+                            @_table.ColumnCount @(_table.ColumnCount == 1 ? "column" : "columns"), @_table.Rows.Count.ToString("N0") @(_table.Rows.Count == 1 ? "row" : "rows").
+                        </span>
+                    </p>
+                    @if (_numeric.Contains(true))
+                    {
+                        <p class="text-xs text-base-content/60">
+                            Right-aligned as numbers: @NumericNames().
+                        </p>
+                    }
+                    @if (_suggestLandscape && !_landscape)
+                    {
+                        <p class="flex items-start gap-2 text-xs text-warning-content/80 text-warning">
+                            <UiIcon Name="info" Class="mt-0.5 size-4 shrink-0" />
+                            <span>This table is wide: landscape gives its columns more room.</span>
+                        </p>
+                    }
+                }
+            </div>
+
+            @if (_table is not null)
+            {
+                <div class="mt-3 overflow-x-auto rounded-box border border-base-300" tabindex="0" role="region" aria-label="First rows of the data">
+                    <table class="table table-xs">
+                        <thead>
+                            <tr>
+                                @foreach (int c in Enumerable.Range(0, _table.ColumnCount))
+                                {
+                                    <th class="@(_numeric[c] ? "text-right" : null)">@_table.Headers[c]</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (IReadOnlyList<string> row in _table.Rows.Take(PreviewRows))
+                            {
+                                <tr>
+                                    @foreach (int c in Enumerable.Range(0, _table.ColumnCount))
+                                    {
+                                        <td class="max-w-48 truncate @(_numeric[c] ? "text-right tabular-nums" : null)">@row[c]</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (_table.Rows.Count > PreviewRows)
+                {
+                    <p class="mt-1 text-xs text-base-content/60">The first @PreviewRows of @_table.Rows.Count.ToString("N0") rows.</p>
+                }
+            }
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" class="text-base font-semibold">Table settings</h2>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <Select T="DelimiterChoice" Label="Delimiter" @bind-Value="_delimiter" @bind-Value:after="DataChanged" name="delimiter"
+                        HelperText="Auto picks comma, semicolon or tab from the first lines.">
+                    <SelectItem Value="DelimiterChoice.Auto">Auto-detect</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Comma">Comma</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Semicolon">Semicolon</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Tab">Tab</SelectItem>
+                </Select>
+                <FormText Label="Title" @bind-Value="_title" @bind-Value:after="OptionsChanged" Placeholder="e.g. Sales, January"
+                          ErrorText="@(_title.Length > CsvToPdfOptions.MaxTitleLength ? "Use at most 200 characters." : null)" />
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <Switch Label="First row is the header" Color="Color.Primary" @bind-Value="_hasHeader" @bind-Value:after="DataChanged" name="has-header" />
+                <Switch Label="Landscape" Color="Color.Primary" @bind-Value="_landscape" @bind-Value:after="OptionsChanged" name="landscape" />
+                <Switch Label="Shade every other row" Color="Color.Primary" @bind-Value="_zebra" @bind-Value:after="OptionsChanged" name="zebra" />
+                <Switch Label="Page numbers" Color="Color.Primary" @bind-Value="_pageNumbers" @bind-Value:after="OptionsChanged" name="page-numbers" />
+            </div>
+            <p class="mt-3 text-xs text-base-content/60">The header is repeated at the top of every page.</p>
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+                <button type="button" class="btn btn-primary gap-1.5" @onclick="CreateAsync" disabled="@(!CanCreate)" aria-describedby="create-help">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                        <span>Creating…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="table" />
+                        <span>Create PDF</span>
+                    }
+                </button>
+                <FontLoadingHint />
+                <p id="create-help" class="text-xs text-base-content/60">
+                    @(_table is null ? "Add CSV data to convert." : "A table that breaks across pages, one header on each.")
+                </p>
+            </div>
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="csv-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                @if (_result is not null && _resultVersion != _version)
+                {
+                    <span class="badge badge-sm badge-warning badge-soft">Data or settings changed: create again</span>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                    <UiIcon Name="download" />
+                    Download @ResultName
+                </button>
+            </div>
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="The PDF could not be created" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_result is not null)
+            {
+                <p class="flex items-center gap-2 text-sm">
+                    <UiIcon Name="check" Class="size-4 text-success" />
+                    <span>@_result.PageCount @(_result.PageCount == 1 ? "page" : "pages"), @_resultRows.ToString("N0") @(_resultRows == 1 ? "row" : "rows").</span>
+                </p>
+            }
+        </div>
+
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Creating…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="table" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Add CSV data and press Create PDF: the table appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Created in" />
+    </section>
+</div>
+
+<section class="mt-10" aria-labelledby="code-heading">
+    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <p class="mt-1 max-w-2xl text-sm text-base-content/70">
+        This program follows your data and settings: the column widths and alignments, the repeated header, the shading. It lists the first rows only.
+    </p>
+    <CodePanel Class="mt-3" Source="@_code" FileName="CsvToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+</section>
+
+@code {
+    private const string ToolId = "csv-to-pdf";
+    private const string ResultName = "table.pdf";
+    private const long MaxFileBytes = 2L * 1024 * 1024;
+    private const int PreviewRows = 4;
+
+    private enum DelimiterChoice
+    {
+        Auto,
+        Comma,
+        Semicolon,
+        Tab,
+    }
+
+    private string _text = string.Empty;
+    private DelimiterChoice _delimiter = DelimiterChoice.Auto;
+    private bool _hasHeader = true;
+    private string _title = string.Empty;
+    private bool _landscape;
+    private bool _zebra = true;
+    private bool _pageNumbers = true;
+
+    private CsvTable? _table;
+    private bool[] _numeric = [];
+    private bool _suggestLandscape;
+    private string? _parseError;
+
+    private bool _busy;
+    private int _version;
+    private int _resultVersion;
+    private int _resultRows;
+    private GenerationResult? _result;
+    private string? _error;
+    private string _code = string.Empty;
+
+    private bool CanCreate => _table is not null && !_busy && Fonts.IsReady && _title.Length <= CsvToPdfOptions.MaxTitleLength;
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        Refresh();
+    }
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    private string NumericNames() => string.Join(
+        ", ",
+        _table!.Headers.Select((header, index) => (header, index)).Where(item => _numeric[item.index]).Select(item => item.header.Length == 0 ? "(no name)" : item.header));
+
+    private CsvToPdfOptions Options() => new()
+    {
+        Title = _title.Length > CsvToPdfOptions.MaxTitleLength ? string.Empty : _title,
+        Landscape = _landscape,
+        ZebraRows = _zebra,
+        PageNumbers = _pageNumbers,
+    };
+
+    private void OnTextInput(ChangeEventArgs e)
+    {
+        _text = e.Value as string ?? string.Empty;
+        DataChanged();
+    }
+
+    private void DataChanged() => Refresh();
+
+    private void OptionsChanged()
+    {
+        _version++;
+        _code = CodeFor(_table);
+    }
+
+    private void Refresh()
+    {
+        _version++;
+        _table = null;
+        _numeric = [];
+        _suggestLandscape = false;
+        _parseError = null;
+        if (_text.Trim().Length > 0)
+        {
+            try
+            {
+                char? delimiter = _delimiter switch
+                {
+                    DelimiterChoice.Comma => ',',
+                    DelimiterChoice.Semicolon => ';',
+                    DelimiterChoice.Tab => '\t',
+                    _ => null,
+                };
+                _table = CsvTable.Parse(_text, delimiter, _hasHeader);
+                _numeric = [.. CsvToPdf.NumericColumns(_table)];
+                _suggestLandscape = CsvToPdf.SuggestLandscape(_table);
+            }
+            catch (CsvException exception)
+            {
+                _parseError = exception.Message;
+            }
+        }
+
+        _code = CodeFor(_table);
+    }
+
+    private string CodeFor(CsvTable? table) =>
+        CsvToPdfCode.Build(table ?? CsvTable.Parse("Item,Quantity,Price\nPencil,10,1.20\nNotebook,3,4.50"), Options());
+
+    private Task LoadFileAsync(IReadOnlyList<WorkFile> files)
+    {
+        if (files.Count > 0)
+        {
+            _text = Decode(files[0].Bytes);
+            DataChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // UTF-8 when it is valid UTF-8, else Latin-1: a spreadsheet's "CSV" export is often one or the other.
+    private static string Decode(byte[] bytes)
+    {
+        try
+        {
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.Latin1.GetString(bytes);
+        }
+    }
+
+    private void UseSample()
+    {
+        _text = CsvSamples.Sales();
+        _title = "Sales, January";
+        DataChanged();
+    }
+
+    private void Clear()
+    {
+        _text = string.Empty;
+        DataChanged();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_table is not { } table)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; generating then holds the only WebAssembly thread
+        int version = _version;
+        try
+        {
+            CsvToPdfOptions options = Options();
+            GenerationResult result = PdfGenerator.Generate(() => CsvToPdf.Create(table, options));
+            _result = result;
+            _resultVersion = version;
+            _resultRows = table.Rows.Count;
+            AppLog.Generated(Logger, ToolId, result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, ToolId);
+            _error = "MoretusPDF could not create the PDF. Check the data and the delimiter, then try again.";
+            _result = null;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("csv-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result.Pdf);
+        }
+    }
+}

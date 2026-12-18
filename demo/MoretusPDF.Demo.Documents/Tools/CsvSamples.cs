@@ -31,9 +31,9 @@ public static class CsvSamples
                 _ => string.Empty,
             };
             text.Append(CultureInfo.InvariantCulture, $"A-{1000 + order};{regions[order % regions.Length]};{products[order % products.Length]};{quantity};");
-            text.Append(price.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")));
+            text.Append(DecimalComma(price));
             text.Append(';');
-            text.Append((price * quantity).ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")));
+            text.Append(DecimalComma(price * quantity));
             if (order != 11)
             {
                 text.Append(';').Append(note);
@@ -44,4 +44,7 @@ public static class CsvSamples
 
         return text.ToString();
     }
+
+    // The browser build runs without ICU, so no culture is looked up: the comma is written by hand.
+    private static string DecimalComma(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 }
