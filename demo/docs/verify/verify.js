@@ -62,6 +62,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // PdfPig and CodePages are lazy-loaded by the router for /merge only: record every request for them.
   const lazy = [];
   page.on('request', r => { if (/\/_framework\/(UglyToad\.PdfPig|System\.Text\.Encoding\.CodePages)/.test(r.url())) lazy.push(path.basename(r.url())); });
+  // pdf.js and its page-thumbnail module are fetched only when a PDF is first opened for thumbnails.
+  const pdfjsRequests = [];
+  page.on('request', r => { if (/\/js\/(pdfjs\/|thumbnails\.js)/.test(r.url())) pdfjsRequests.push(path.basename(r.url())); });
+  let mergedFile = null;
   const settle = () => page.waitForTimeout(600);
   // Every entry point shows its route's h1 before the app starts: the app is running once it has replaced the
   // loading shell, not when an h1 appears.
@@ -391,6 +395,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     ]);
     const file = path.join(shots, '..', download.suggestedFilename());
     await download.saveAs(file);
+    mergedFile = file;
     check('merge download is a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
   });
 
@@ -500,6 +505,49 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const inApp = await page.evaluate(() => window.inAppNavigation === true);
     check('in-app navigation updates the title, canonical and og:url', inApp && after.title === staticHead.invoice?.title && after.canonical.length === 1
       && after.canonical[0] === `${siteUrl}invoice` && after.ogUrl.join() === `${siteUrl}invoice`, `${inApp ? 'in-app' : 'DOCUMENT LOAD'}: ${before.title} -> ${after.title}`);
+  });
+
+  // Page thumbnails (js/thumbnails.js + vendored pdf.js): no route hosts the component yet, so drive the module the way
+  // Components/PageThumbnails.razor does, on the merged PDF. A tall list of images shows that offscreen pages wait.
+  check('pdf.js and thumbnails.js are not fetched by any route', pdfjsRequests.length === 0, pdfjsRequests.join(', '));
+  await step('thumbnails', async () => {
+    if (!mergedFile) throw new Error('no merged PDF to render');
+    const bytes = [...fs.readFileSync(mergedFile)];
+    await page.goto(`${base}/MoretusPDF/`);
+    await booted();
+    const r = await page.evaluate(async bytes => {
+      const mod = await import('./js/thumbnails.js');
+      const { id, pageCount } = await mod.open(new Uint8Array(bytes));
+      const host = document.createElement('div');
+      host.id = 'thumb-check';
+      host.style.cssText = 'position:absolute;top:0;left:0;width:200px';
+      host.innerHTML = Array.from({ length: 24 }, (_, i) => `<div style="height:900px"><img data-source-page="${(i % pageCount) + 1}" alt="Page ${i + 1} of 24" style="width:160px;min-height:20px"></div>`).join('');
+      document.body.append(host);
+      mod.attach(id, host, 160);
+      const rendered = () => host.querySelectorAll('img[data-rendered="true"]').length;
+      await new Promise(done => setTimeout(done, 2500));
+      const first = rendered();
+      const img = host.querySelector('img');
+      const probe = document.createElement('canvas');
+      probe.width = img.naturalWidth; probe.height = img.naturalHeight;
+      const context = probe.getContext('2d');
+      context.drawImage(img, 0, 0);
+      const pixels = context.getImageData(0, 0, probe.width, probe.height).data;
+      let dark = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 128) dark++;
+      host.lastElementChild.scrollIntoView();
+      await new Promise(done => setTimeout(done, 2500));
+      const last = host.querySelectorAll('img')[23];
+      const result = { pageCount, first, afterScroll: rendered(), lastRendered: last.dataset.rendered === 'true', width: img.naturalWidth, dark };
+      await mod.close(id);
+      host.remove();
+      return result;
+    }, bytes);
+    check('thumbnails render real page images', r.first > 0 && r.width >= 160 && r.dark > 100, `${r.pageCount} pages, ${r.width}px wide, ${r.dark} dark pixels`);
+    check('thumbnails are lazy: offscreen pages wait for the scroll', r.first < 24 && r.lastRendered && r.afterScroll > r.first, `${r.first} of 24 drawn at first, ${r.afterScroll} after scrolling`);
+    check('pdf.js, its worker and its licence are served', pdfjsRequests.includes('pdf.min.mjs') && pdfjsRequests.includes('pdf.worker.min.mjs'), [...new Set(pdfjsRequests)].join(', '));
+    const licence = await page.request.get(`${base}/MoretusPDF/js/pdfjs/LICENSE.txt`);
+    check('pdf.js licence ships next to it', licence.status() === 200 && /Apache License/.test(await licence.text()));
   });
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
