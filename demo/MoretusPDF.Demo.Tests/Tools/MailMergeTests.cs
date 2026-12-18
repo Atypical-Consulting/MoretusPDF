@@ -167,6 +167,17 @@ public sealed class MailMergeTests
     }
 
     [Fact]
+    public void Reserved_device_names_and_old_mac_line_ends_are_handled()
+    {
+        Assert.Equal("com9-", MailMerge.SanitizeFileName("com9"));
+        CsvTable table = CsvTable.Parse("name,note\nAda,\"one\rtwo\"");
+
+        string text = PdfText.All(Valid(MailMerge.Create(table, new MailMergeOptions { Body = "{note}" })));
+        Assert.Contains("one", text, StringComparison.Ordinal);
+        Assert.Contains("two", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_long_name_is_capped_and_sanitising_is_idempotent()
     {
         string name = MailMerge.SanitizeFileName(new string('x', 300) + "  ");

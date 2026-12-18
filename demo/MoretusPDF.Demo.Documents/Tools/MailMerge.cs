@@ -203,7 +203,7 @@ public static class MailMerge
         }
 
         // Names a file system reserves, whatever their extension.
-        string[] reserved = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3"];
+        string[] reserved = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", .. Enumerable.Range(1, 9).Select(n => "COM" + n), .. Enumerable.Range(1, 9).Select(n => "LPT" + n)];
         return reserved.Contains(result, StringComparer.OrdinalIgnoreCase) ? result + "-" : result;
     }
 
@@ -273,7 +273,7 @@ public static class MailMerge
         bool certificate = options.Layout == MailLayout.Certificate;
         PageSize paper = options.PageSize == MailPageSize.Letter ? PageSizes.Letter : PageSizes.A4;
         string title = template.Title.Expand(table.Headers, table.Rows[row]).Trim();
-        string body = template.Body.Expand(table.Headers, table.Rows[row]).Replace("\r\n", "\n", StringComparison.Ordinal).Trim('\n');
+        string body = template.Body.Expand(table.Headers, table.Rows[row]).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim('\n');
         string signature = template.Signature.Expand(table.Headers, table.Rows[row]).Trim();
 
         page.Size(certificate ? paper.Landscape() : paper.Portrait());

@@ -62,7 +62,7 @@
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="template-heading">
             <h2 id="template-heading" class="text-base font-semibold">Template</h2>
             <p class="mt-1 text-xs text-base-content/60">
-                Write <code>{column}</code> where a value goes; write <code>{{</code> or <code>}}</code> for a brace itself. A blank line starts a new paragraph.
+                Write <code>{column}</code> where a value goes; write <code>{{</code> or <code>}}</code> for a brace itself. A blank line starts a new paragraph. Keep the text to one page: a longer text continues on extra pages.
             </p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <Select T="MailLayout" Label="Layout" @bind-Value="_options.Layout" @bind-Value:after="OptionsChanged" name="layout">
@@ -153,7 +153,7 @@
                         <span>@(_zip ? "Create ZIP" : "Create PDF")</span>
                     }
                 </button>
-                @if (_busy)
+                @if (_busy && _busyZip)
                 {
                     <button type="button" class="btn btn-ghost" @onclick="Cancel">Cancel</button>
                 }
@@ -276,6 +276,7 @@
     private CancellationTokenSource? _debounce;
 
     private bool _busy;
+    private bool _busyZip;
     private int _progress;
     private int _total;
     private CancellationTokenSource? _cancel;
@@ -542,6 +543,18 @@
 
     // ---- the merge ----
 
+    private MailMergeOptions Snapshot() => new()
+    {
+        Layout = _options.Layout,
+        PageSize = _options.PageSize,
+        FontFamily = _options.FontFamily,
+        Title = _options.Title,
+        Body = _options.Body,
+        Signature = _options.Signature,
+        Logo = _options.Logo,
+        FileNameColumn = _options.FileNameColumn,
+    };
+
     private void Cancel() => _cancel?.Cancel();
 
     private async Task CreateAsync()
@@ -553,6 +566,8 @@
 
         int version = _version;
         bool zip = _zip;
+        _busyZip = zip;
+        MailMergeOptions options = Snapshot(); // the template as it is now: edits during a long merge do not mix into it
         _cancel?.Dispose();
         _cancel = new CancellationTokenSource();
         CancellationToken token = _cancel.Token;
@@ -566,12 +581,12 @@
         {
             if (zip)
             {
-                IReadOnlyList<string> names = MailMerge.FileNames(table, _options);
+                IReadOnlyList<string> names = MailMerge.FileNames(table, options);
                 List<(string Name, byte[] Content)> files = [];
                 for (int row = 0; row < table.Rows.Count; row++)
                 {
                     token.ThrowIfCancellationRequested();
-                    files.Add((names[row], MailMerge.CreateRow(table, _options, row)));
+                    files.Add((names[row], MailMerge.CreateRow(table, options, row)));
                     _progress = row + 1;
                     StateHasChanged();
                     await Task.Delay(1, CancellationToken.None); // yield, so the progress paints and Cancel can be pressed
@@ -583,7 +598,7 @@
             }
             else
             {
-                GenerationResult result = PdfGenerator.Generate(() => MailMerge.Create(table, _options));
+                GenerationResult result = PdfGenerator.Generate(() => MailMerge.Create(table, options));
                 _progress = _total;
                 SetResult(result.Pdf, "merged.pdf", isZip: false, version, $"{result.PageCount:N0} {(result.PageCount == 1 ? "page" : "pages")}, {Formatting.Bytes(result.Size)}, in {Formatting.Milliseconds(result.Elapsed)}.");
                 AppLog.Generated(Logger, ToolId, result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
