@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Text layout and drawing allocate about half as much, and the output bytes are unchanged. On the benchmark's justified report, the 5-page document goes from 12,953 KB to about 6,760 KB allocated (-49 %) and the 300-paragraph one from 122,983 KB to about 62,130 KB (-49 %); Gen2 collections on the small report drop from 375 to 16 per 1,000 runs. Numbers and the content stream are written without temporary strings, and static text keeps its laid-out lines between the two layout passes.
 
+### Fixed
+
+- A link to a `Section` that is never laid out now fails with a clearer `DocumentLayoutException` that says an empty `Section` is still a valid target. Sections with empty content (empty text, zero height, empty `Column`, `Row`, `Table`, ...) are registered and resolve to where they sit; tests now pin this. Output bytes are unchanged.
+- `Column.Spacing` and `Row.Spacing` now reject negative and non-finite values with `ArgumentOutOfRangeException`, like the `Grid`, `Inlined` and `MultiColumn` spacings. Valid input produces the same output bytes.
+
 ### Added
 
 Layout:
@@ -25,6 +30,9 @@ Layout:
 Graphics:
 - `Svg(string)` (SVG markup or the path of an SVG file), `Svg(SvgImage)` with `FitWidth`, `FitHeight` and `FitArea`, and `SvgImage.FromFile`/`SvgImage.FromText` for drawings parsed once and shared. SVG is drawn as PDF vectors in a Form XObject written once per document: paths (every command, arcs included), basic shapes, strokes with dashes, caps and joins, fill rules, transforms, opacity, `currentColor`, inline `style`, `defs`, `use`, `symbol` and `clipPath`. Unsupported features (`<text>`, gradients, filters, masks, `<style>` sheets and more) throw `NotSupportedException` naming the feature, and hostile input throws `InvalidDataException`. No new dependency: the parser uses the built-in XML reader, which skips any DOCTYPE and never resolves entities or external files.
 - `Image(...)` given an SVG file now says to use `Svg(...)` in its `NotSupportedException` message.
+- SVG `opacity` on a `g`, `a`, `use`, `symbol` or the root `svg` composites the content as one transparency group, so overlapping children no longer show through each other.
+- An SVG `clipPath` with several children clips to their exact union: children that could wind against each other (paths, polylines, polygons, mirrored shapes) or carry their own `clip-rule="evenodd"` become an alpha soft mask, so overlaps never cancel. Same-winding basic shapes still clip with a plain clipping path.
+- Every `InvalidDataException` from SVG names the element it was raised for, as `(in <rect id="logo">)`, and the offending value (path data, length, number, coordinates).
 
 QuestPDF compatibility:
 - `Section(name)`, `SectionLink(name)` (container and `TextDescriptor.SectionLink(text, name)`), and the section page numbers `BeginPageNumberOfSection`, `EndPageNumberOfSection`, `PageNumberWithinSection` and `TotalPagesWithinSection`, so a table of contents with clickable entries can be built. Sections are written as named destinations (a catalog `/Names /Dests` tree) and links as GoTo actions, so they survive `PdfMerger`. A document that only links stays single-pass; one that prints section numbers re-lays out like `TotalPages` does. A link to or number of a section that is never drawn throws `DocumentLayoutException`. Documents without sections are byte-identical.

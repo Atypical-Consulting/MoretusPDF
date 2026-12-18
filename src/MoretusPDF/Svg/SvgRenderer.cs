@@ -75,7 +75,27 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         if (displayed)
         {
-            RenderChildren(root, style);
+            bool grouped = BeginComposite(style, container: true, mask: null);
+            RenderChildren(root, grouped ? style with { Opacity = 1 } : style);
+            EndComposite(grouped, style, mask: null);
+        }
+    }
+
+    /// <summary>
+    /// Starts a transparency group when an element's content must composite as a whole: a container
+    /// with an opacity between 0 and 1, or any element clipped by a soft mask. When it returns true,
+    /// the content draws with an opacity of 1 and <see cref="EndComposite"/> paints the group with
+    /// the element's opacity; otherwise the content draws directly, and a shape multiplies its
+    /// opacity into its fill and stroke.
+    /// </summary>
+    private bool BeginComposite(SvgStyle style, bool container, string? mask) =>
+        ((container && style.Opacity is > 0 and < 1) || mask is not null) && Writer.BeginGroup();
+
+    private void EndComposite(bool grouped, SvgStyle style, string? mask)
+    {
+        if (grouped)
+        {
+            Writer.EndGroup(style.Opacity, mask);
         }
     }
 
@@ -92,7 +112,15 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             throw new InvalidDataException($"SVG elements and <use> references nest deeper than {MaxNesting} levels.");
         }
 
-        RenderElement(node, inherited);
+        try
+        {
+            RenderElement(node, inherited);
+        }
+        catch (InvalidDataException error) when (!SvgNode.Blames(error))
+        {
+            throw node.Blame(error);
+        }
+
         depth--;
     }
 
@@ -128,29 +156,34 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             Writer.Concatenate(matrix);
         }
 
-        if (clipPath is not null)
+        string? mask = clipPath is not null ? Clip(clipPath) : null;
+        List<SvgSegment>? path = node.Name is "g" or "a" or "use" ? null : Geometry(node);
+        if (path is { Count: 0 })
         {
-            Clip(clipPath);
+            path = null;
         }
 
+        bool grouped = (path is not null || node.Name is "g" or "a" or "use")
+            && BeginComposite(style, container: path is null, mask);
+        SvgStyle inner = grouped ? style with { Opacity = 1 } : style;
         switch (node.Name)
         {
             case "g" or "a":
-                RenderChildren(node, style);
+                RenderChildren(node, inner);
                 break;
             case "use":
-                Use(node, style);
+                Use(node, inner);
                 break;
-            case "path" or "rect" or "circle" or "ellipse" or "line" or "polyline" or "polygon":
-                if (Geometry(node) is { Count: > 0 } path)
+            default:
+                if (path is not null)
                 {
-                    Shape(path, style, fillable: node.Name != "line");
+                    Shape(path, inner, fillable: node.Name != "line");
                 }
 
                 break;
-            default:
-                break;
         }
+
+        EndComposite(grouped, style, mask);
 
         if (scoped)
         {
@@ -182,7 +215,15 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         if (target.Name == "symbol")
         {
-            Symbol(target, use, style);
+            // A symbol is not rendered as an element of its own: name it in its errors here.
+            try
+            {
+                Symbol(target, use, style);
+            }
+            catch (InvalidDataException error) when (!SvgNode.Blames(error))
+            {
+                throw target.Blame(error);
+            }
         }
         else
         {
@@ -221,11 +262,19 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             Writer.Concatenate(SvgParser.ViewBoxTransform(symbol.Attribute("preserveAspectRatio"), (box[0], box[1], box[2], box[3]), width, height, flipY: false));
         }
 
-        RenderChildren(symbol, style);
+        bool grouped = BeginComposite(style, container: true, mask: null);
+        RenderChildren(symbol, grouped ? style with { Opacity = 1 } : style);
+        EndComposite(grouped, style, mask: null);
     }
 
-    /// <summary>Intersects the clipping region with a clipPath (user space units only): the union of its shapes.</summary>
-    private void Clip(string reference)
+    /// <summary>
+    /// Clips to a clipPath (user space units only): the union of its shapes. One outline, or basic
+    /// shapes that all wind the same way, intersect the clipping region directly (W n) and this
+    /// returns null. Otherwise outlines could cancel where they overlap under one fill rule, so the
+    /// union becomes an alpha soft mask, each outline filled with its own rule; this returns the
+    /// mask's name, for the element's content to be drawn as a group through it.
+    /// </summary>
+    private string? Clip(string reference)
     {
         string id = reference.StartsWith("url(", StringComparison.Ordinal) && reference is [.., ')']
             ? reference[4..^1].Trim().Trim('"', '\'')
@@ -236,6 +285,18 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             throw new InvalidDataException($"SVG clip-path {id} references a <{clipPath.Name}>, not a <clipPath>.");
         }
 
+        try
+        {
+            return ClipTo(clipPath);
+        }
+        catch (InvalidDataException error) when (!SvgNode.Blames(error))
+        {
+            throw clipPath.Blame(error);
+        }
+    }
+
+    private string? ClipTo(SvgNode clipPath)
+    {
         if (clipPath.Attribute("clipPathUnits") is string units && units.Trim() != "userSpaceOnUse")
         {
             throw new NotSupportedException($"SVG clipPathUnits=\"{units}\" is not supported; use userSpaceOnUse.");
@@ -248,10 +309,9 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             throw new NotSupportedException("SVG clip-path on a <clipPath> is not supported.");
         }
 
-        List<SvgSegment> region = [];
-        int outlines = 0;
-        bool evenOdd = false;
-        bool evenOddPath = false;
+        List<(IReadOnlyList<SvgSegment> Path, bool EvenOdd)> outlines = [];
+        bool sameWinding = true;
+        int orientation = 0;
         foreach (SvgNode child in clipPath.Children)
         {
             if (!child.IsSvg || child.Name is "title" or "desc" or "metadata")
@@ -264,32 +324,64 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
                 throw new NotSupportedException($"SVG <{child.Name}> inside a <clipPath> is not supported.");
             }
 
-            SvgStyle style = Compute(child, clipStyle, out bool displayed, out string? childClip);
-            if (childClip is not null)
+            try
             {
-                throw new NotSupportedException("SVG clip-path inside a <clipPath> is not supported.");
+                sameWinding &= AddOutline(child, clipStyle, outer, outlines, ref orientation);
             }
-
-            if (displayed && style.Visible && Geometry(child) is { Count: > 0 } path)
+            catch (InvalidDataException error) when (!SvgNode.Blames(error))
             {
-                Affine matrix = child.Attribute("transform") is string own ? SvgParser.ParseTransform(own).Then(outer) : outer;
-                region.AddRange(path.Select(segment => Transformed(segment, matrix)));
-                outlines++;
-                evenOdd = style.ClipEvenOdd;
-                evenOddPath |= style.ClipEvenOdd && child.Name is "path" or "polyline" or "polygon";
+                throw child.Blame(error);
             }
         }
 
-        // One PDF clip takes one fill rule over the joined outlines. With several children the
-        // union needs the nonzero rule (basic shapes all wind the same way, so their overlaps
-        // stay inside); an even-odd path among several children cannot be expressed that way.
-        if (outlines > 1 && evenOddPath)
+        // A mask is null under a singular transformation, where nothing shows: the joined clip below
+        // then still keeps the element clipped.
+        if (outlines.Count > 1 && !sameWinding && Writer.Mask(outlines) is string mask)
         {
-            throw new NotSupportedException("SVG clip-rule=\"evenodd\" on a path in a <clipPath> with several children is not supported.");
+            return mask;
         }
 
-        // An empty clipPath clips everything away.
-        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), outlines == 1 && evenOdd);
+        // An empty clipPath clips everything away. Joined outlines that wind the same way take the
+        // nonzero rule, so their overlaps stay inside.
+        List<SvgSegment> region = [.. outlines.SelectMany(outline => outline.Path)];
+        Writer.Clip(region.Count > 0 ? region : SvgPathData.Rectangle(0, 0, 0, 0, 0, 0), outlines is [{ EvenOdd: true }]);
+        return null;
+    }
+
+    /// <summary>
+    /// Adds a clipPath child's outline, in the clipPath's user space, and tells whether it keeps the
+    /// outlines winding one way: rectangles and ellipses are written with one winding, which a
+    /// mirroring transform reverses; a line encloses nothing; paths, polylines and polygons wind any way.
+    /// </summary>
+    private bool AddOutline(SvgNode child, SvgStyle clipStyle, Affine outer, List<(IReadOnlyList<SvgSegment> Path, bool EvenOdd)> outlines, ref int orientation)
+    {
+        SvgStyle style = Compute(child, clipStyle, out bool displayed, out string? childClip);
+        if (childClip is not null)
+        {
+            throw new NotSupportedException("SVG clip-path inside a <clipPath> is not supported.");
+        }
+
+        if (!displayed || !style.Visible || Geometry(child) is not { Count: > 0 } path)
+        {
+            return true;
+        }
+
+        Affine matrix = child.Attribute("transform") is string own ? SvgParser.ParseTransform(own).Then(outer) : outer;
+        outlines.Add(([.. path.Select(segment => Transformed(segment, matrix))], style.ClipEvenOdd));
+        if (child.Name == "line")
+        {
+            return true;
+        }
+
+        if (child.Name is not ("rect" or "circle" or "ellipse"))
+        {
+            return false;
+        }
+
+        int sign = Math.Sign((matrix.A * matrix.D) - (matrix.B * matrix.C));
+        bool same = sign != 0 && (orientation == 0 || orientation == sign);
+        orientation = sign;
+        return same;
     }
 
     private static SvgSegment Transformed(SvgSegment segment, Affine matrix)
@@ -321,8 +413,8 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
     /// <summary>
     /// Applies the element's presentation attributes, then its inline style declarations (which win),
-    /// over the inherited style. Opacity is not inherited in SVG: here a group's opacity is multiplied
-    /// into every shape it contains.
+    /// over the inherited style. Opacity is not inherited in SVG: the style carries the element's own
+    /// opacity, times that of the containers above it drawn without a group of their own (see BeginComposite).
     /// </summary>
     private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
     {
