@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PdfPig" />
+    <!-- Demo only, never a dependency of the library: the Markdown to PDF tool parses with it (lazy-loaded by the app). -->
+    <PackageReference Include="Markdig" />
     <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
   </ItemGroup>
   <ItemGroup>
