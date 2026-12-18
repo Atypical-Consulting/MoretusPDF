@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="PdfPig" />
+    <ProjectReference Include="../MoretusPDF.Demo.Documents/MoretusPDF.Demo.Documents.csproj" />
+    <!-- The very font files the web app serves. -->
+    <None Include="../MoretusPDF.Demo/wwwroot/fonts/*.ttf;../MoretusPDF.Demo/wwwroot/fonts/*.otf" LinkBase="Fonts" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

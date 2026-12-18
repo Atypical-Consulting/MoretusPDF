@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MoretusPDF Studio</title>
+    <meta name="description" content="Generate, merge and inspect PDFs with MoretusPDF, entirely in your browser: nothing is uploaded." />
+    <!-- Kept "/" in source: the Pages workflow rewrites it to the repository sub-path. Every path below is relative. -->
+    <base href="/" />
+    <!-- Applies the stored theme before the first paint. Keep the lists in sync with Layout/ThemeDeck.cs and Styles/main.css. -->
+    <script src="_content/DaisyBlazor.Components/theme-init.js" data-light="daisyblazor" data-dark="daisyblazor-dark"
+            data-themes="daisyblazor daisyblazor-dark corporate nord dim business"></script>
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="MoretusPDF.Demo.styles.css" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="flex min-h-dvh flex-col items-center justify-center gap-4" role="status" aria-live="polite">
+            <span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
+            <p class="text-base-content/70">Loading MoretusPDF Studio&hellip;</p>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" class="alert alert-error shadow-lg" role="alert">
+        <span>Something went wrong. Reload the page to start again.</span>
+        <a href="." class="btn btn-sm">Reload</a>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

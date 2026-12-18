@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The documents of MoretusPDF Studio: pure C#, no Blazor, so the tests run them without a browser. -->
+  <PropertyGroup>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
+    <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
+  </ItemGroup>
+</Project>
