@@ -80,6 +80,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("metadata", "Metadata", "Organize", "/metadata", "info",
+            "Read a PDF's title, author, keywords and dates, edit them or strip them all. Pages, links and bookmarks are untouched.",
+            ["author", "title", "keywords", "properties", "info", "strip", "privacy", "xmp", "producer", "clean"])
+        {
+            Action = "Edit metadata",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])

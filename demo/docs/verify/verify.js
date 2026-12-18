@@ -106,7 +106,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'metadata', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -207,7 +207,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const categories = await grid.locator('h3').allInnerTexts();
     const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
     check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
-    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'inspect', 'gallery']), links.join(' '));
+    check('home tools grid links every tool', JSON.stringify([...links].sort()) === JSON.stringify(routes.filter(r => r !== '').sort()), links.join(' '));
   });
 
   // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
@@ -221,7 +221,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Control+k');
     await dialog.waitFor({ timeout: 10000 });
     check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
-    check('the palette lists every tool before a search', (await results.count()) === 5);
+    check('the palette lists every tool before a search', (await results.count()) === routes.length - 1); // every route but Home is a tool
     await input.fill('combine');
     const options = await results.allInnerTexts();
     check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
@@ -339,7 +339,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.getByRole('button', { name: 'Open menu' }).click();
     const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('the mobile menu lists every tool', ['invoice', 'images-to-pdf', 'merge', 'inspect', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    check('the mobile menu lists every tool', routes.filter(r => r !== '').every(t => mobileTools.includes(t)), mobileTools.join(' '));
     await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
     await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -470,6 +470,48 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.screenshot({ path: path.join(shots, 'inspect-mobile.png'), fullPage: true });
   });
 
+  // Metadata: read the Info fields of a sample, edit two of them, strip everything, all in the browser.
+  await step('metadata', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${base}/MoretusPDF/metadata`);
+    await page.getByRole('button', { name: /^try with a sample$/i }).waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#metadata-form').waitFor({ timeout: 30000 });
+    check('metadata shows the sample\'s fields', (await page.locator('#metadata-title').inputValue()) === 'Quarterly report' && (await page.locator('#metadata-author').inputValue()) === 'Studio Vrijdagmarkt');
+    await page.locator('#metadata-title').fill('Rapport trimestriel – café');
+    await page.locator('#metadata-subject').fill('');
+    await page.locator('#metadata-save').click();
+    await page.locator('#metadata-summary').waitFor({ timeout: 30000 });
+    const code = await page.locator('code', { hasText: 'PdfMerger.Merge' }).first().innerText();
+    check('metadata shows the C# of the change', /Title = "Rapport trimestriel – café"/.test(code) && /Subject = ""/.test(code), code.slice(0, 200));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'metadata.png'), fullPage: true });
+    const [edited] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-metadata\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-metadata\.pdf/i }).click(),
+    ]);
+    const editedFile = path.join(shots, '..', edited.suggestedFilename());
+    await edited.saveAs(editedFile);
+    const editedText = fs.readFileSync(editedFile).toString('latin1');
+    check('metadata downloads a PDF with the new title and without the cleared subject', editedText.startsWith('%PDF-') && /\/Title/.test(editedText) && !/\/Subject/.test(editedText), edited.suggestedFilename());
+    await page.locator('#metadata-strip').click();
+    await page.getByText(/no Info dictionary and no XMP/i).waitFor({ timeout: 30000 });
+    const [stripped] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-metadata\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-metadata\.pdf/i }).click(),
+    ]);
+    const strippedFile = path.join(shots, '..', 'stripped-' + stripped.suggestedFilename());
+    await stripped.saveAs(strippedFile);
+    const strippedText = fs.readFileSync(strippedFile).toString('latin1');
+    check('metadata strip leaves no Info field', strippedText.startsWith('%PDF-') && !/\/(Author|Subject|Keywords|Creator|Producer|CreationDate|ModDate)/.test(strippedText) && !/xmpmeta/.test(strippedText));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#metadata-form').waitFor({ timeout: 30000 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (metadata)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'metadata-mobile.png'), fullPage: true });
+  });
+
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
   await step('images to pdf', async () => {
     const lazyBefore = lazy.length;
@@ -530,7 +572,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 2 && /Merge PDFs/.test(targets[0]) && /Inspect PDF/.test(targets[1]), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 3 && ['Merge PDFs', 'Inspect PDF', 'Metadata'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
