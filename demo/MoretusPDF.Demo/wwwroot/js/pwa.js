@@ -10,37 +10,43 @@
  */
 function offerUpdates(registration) {
     const toast = document.getElementById('update-toast');
-    let reloading = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloading) {
-            location.reload();
-        } else {
-            // The first install taking over this page, or a kill switch (service-worker.published.js): nothing to offer.
-            toast.hidden = true;
-        }
-    });
-    const offer = worker => {
-        if (!worker || !navigator.serviceWorker.controller) {
-            return; // The first install: there is no older version to replace.
-        }
-        toast.querySelector('[data-action="reload"]').onclick = () => {
-            reloading = true;
-            worker.postMessage({ type: 'skip-waiting' });
-        };
+    const show = reload => {
+        toast.querySelector('[data-action="reload"]').onclick = reload;
         toast.querySelector('[data-action="later"]').onclick = () => {
             toast.hidden = true;
         };
         toast.hidden = false;
     };
-    offer(registration.waiting);
-    registration.addEventListener('updatefound', () => {
-        const worker = registration.installing;
-        worker?.addEventListener('statechange', () => {
-            if (worker.state === 'installed') {
-                offer(worker);
-            }
-        });
+    let reloading = false;
+    let controlled = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) {
+            location.reload();
+        } else if (controlled) {
+            // Another tab took the update (or a kill switch ran): this page still runs the previous build, whose cache
+            // is gone. Offer the reload rather than leave it to fail on its next lazy download.
+            show(() => location.reload());
+        }
+        // Else the first install taking over this page: nothing to offer.
+        controlled = true;
     });
+    const offer = worker => {
+        if (worker && navigator.serviceWorker.controller) { // The first install has no older version to replace.
+            show(() => {
+                reloading = true;
+                worker.postMessage({ type: 'skip-waiting' });
+            });
+        }
+    };
+    const watch = worker => worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed') {
+            offer(worker);
+        }
+    });
+    offer(registration.waiting);
+    // The page load's own update check may already be installing a new worker by the time the app has started.
+    watch(registration.installing);
+    registration.addEventListener('updatefound', () => watch(registration.installing));
     // Browsers look for a new worker on each page load; a tab left open for hours looks every hour.
     setInterval(() => registration.update().catch(() => {}), 60 * 60 * 1000);
 }

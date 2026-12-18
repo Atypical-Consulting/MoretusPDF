@@ -2,7 +2,6 @@
   "name": "MoretusPDF Studio",
   "short_name": "MoretusPDF",
   "description": "Generate, merge and inspect PDFs with MoretusPDF, entirely in your browser: nothing is uploaded.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
