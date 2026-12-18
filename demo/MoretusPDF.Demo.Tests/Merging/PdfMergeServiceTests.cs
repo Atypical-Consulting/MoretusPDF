@@ -1,4 +1,5 @@
 using MoretusPDF.Demo.Documents.Merging;
+using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Outline;
 
@@ -215,5 +216,78 @@ public sealed class PdfMergeServiceTests
         PdfValidation.Validate(outcome.Pdf, "merge-cover-bad-base");
         Assert.Empty(outcome.Skipped);
         Assert.Equal(["Broken", samples[0].Title!], Bookmarks(outcome.Pdf));
+    }
+
+    /// <summary>
+    /// Stands in for <see cref="PdfMerger.Merge"/> with real behaviour: every group whose document is one of
+    /// <paramref name="doomed"/> (compared by reference) is handed to the real merger as garbage, so the real merger
+    /// skips it late and reports its own <see cref="SkippedDocument.GroupIndex"/>. A PDF that passes
+    /// <see cref="PdfMerger.IsReadable(byte[])"/> and then fails in <see cref="PdfMerger.Merge"/> cannot be built from
+    /// real bytes, because both run the same import, so this is the deterministic way to reach that path.
+    /// </summary>
+    private static Func<byte[], IEnumerable<MergeGroup>, MergeResult> FailingLate(params byte[][] doomed) =>
+        (basePdf, groups) => PdfMerger.Merge(
+            basePdf,
+            groups.Select(group => group with
+            {
+                Documents = [.. group.Documents.Select(document => doomed.Any(d => ReferenceEquals(d, document)) ? "not a pdf"u8.ToArray() : document)],
+            }));
+
+    [Fact]
+    public void With_a_cover_a_file_that_fails_late_is_skipped_under_its_own_name_and_the_others_keep_their_bookmarks()
+    {
+        IReadOnlyList<MergeInput> samples = MergeSamples.Create();
+        MergeInput first = new("first.pdf", "First", samples[0].Data);
+        MergeInput doomed = new("doomed.pdf", "Doomed", samples[1].Data);
+        MergeInput third = new("third.pdf", "Third", samples[0].Data.ToArray());
+        Assert.True(PdfMerger.IsReadable(doomed.Data));
+
+        MergeOutcome outcome = PdfMergeService.Merge([first, doomed, third], new MergeOptions { AddCoverPage = true }, FailingLate(doomed.Data));
+
+        PdfValidation.Validate(outcome.Pdf, "merge-late-skip-cover");
+        MergeSkip skip = Assert.Single(outcome.Skipped);
+        Assert.Equal("doomed.pdf", skip.FileName);
+        Assert.False(string.IsNullOrWhiteSpace(skip.Reason));
+        Assert.Equal(2, outcome.IncludedCount);
+        Assert.Equal(["First", "Third"], Bookmarks(outcome.Pdf));
+        Assert.Equal(1 + Pages(first.Data) + Pages(third.Data), Pages(outcome.Pdf));
+
+        string cover = PdfText.Pages(outcome.Pdf)[0];
+        Assert.Contains("First", cover, StringComparison.Ordinal);
+        Assert.Contains("Third", cover, StringComparison.Ordinal);
+        Assert.DoesNotContain("Doomed", cover, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_a_cover_the_group_index_of_a_late_failure_is_counted_after_the_base_document()
+    {
+        IReadOnlyList<MergeInput> samples = MergeSamples.Create();
+        MergeInput baseFile = new("base.pdf", "Base", samples[0].Data);
+        MergeInput doomed = new("doomed.pdf", "Doomed", samples[1].Data);
+        MergeInput last = new("last.pdf", "Last", samples[0].Data.ToArray());
+
+        MergeOutcome outcome = PdfMergeService.Merge([baseFile, doomed, last], new MergeOptions { AddCoverPage = false }, FailingLate(doomed.Data));
+
+        PdfValidation.Validate(outcome.Pdf, "merge-late-skip-no-cover");
+        Assert.Equal("doomed.pdf", Assert.Single(outcome.Skipped).FileName);
+        Assert.Equal(2, outcome.IncludedCount);
+        Assert.Equal(["Last"], Bookmarks(outcome.Pdf));
+        Assert.Equal(Pages(baseFile.Data) + Pages(last.Data), Pages(outcome.Pdf));
+    }
+
+    [Fact]
+    public void Two_late_failures_are_each_reported_under_their_own_file_name()
+    {
+        IReadOnlyList<MergeInput> samples = MergeSamples.Create();
+        MergeInput a = new("a.pdf", "A", samples[0].Data);
+        MergeInput b = new("b.pdf", "B", samples[1].Data);
+        MergeInput c = new("c.pdf", "C", samples[0].Data.ToArray());
+        MergeInput d = new("d.pdf", "D", samples[1].Data.ToArray());
+
+        MergeOutcome outcome = PdfMergeService.Merge([a, b, c, d], new MergeOptions { AddCoverPage = true }, FailingLate(b.Data, d.Data));
+
+        Assert.Equal(["b.pdf", "d.pdf"], outcome.Skipped.Select(skip => skip.FileName).Order(StringComparer.Ordinal));
+        Assert.Equal(2, outcome.IncludedCount);
+        Assert.Equal(["A", "C"], Bookmarks(outcome.Pdf));
     }
 }

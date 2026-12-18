@@ -88,7 +88,13 @@ public sealed class MergeException : Exception
 public static class PdfMergeService
 {
     /// <summary>Merges <paramref name="inputs"/>; throws <see cref="MergeException"/> when none of them is readable.</summary>
-    public static MergeOutcome Merge(IReadOnlyList<MergeInput> inputs, MergeOptions options)
+    public static MergeOutcome Merge(IReadOnlyList<MergeInput> inputs, MergeOptions options) => Merge(inputs, options, PdfMerger.Merge);
+
+    /// <summary>
+    /// The merge with its merger injected, so a test can make a file fail late (after <see cref="PdfMerger.IsReadable(byte[], out string?)"/>
+    /// accepted it), which real bytes cannot do: both run the same import.
+    /// </summary>
+    internal static MergeOutcome Merge(IReadOnlyList<MergeInput> inputs, MergeOptions options, Func<byte[], IEnumerable<MergeGroup>, MergeResult> merger)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(options);
@@ -140,7 +146,7 @@ public static class PdfMergeService
             MergeResult result;
             try
             {
-                result = PdfMerger.Merge(basePdf, appended.Select(input => new MergeGroup(null, [input.Data], input.DisplayName)));
+                result = merger(basePdf, appended.Select(input => new MergeGroup(null, [input.Data], input.DisplayName)));
             }
             catch (InvalidDataException exception) when (!options.AddCoverPage)
             {
