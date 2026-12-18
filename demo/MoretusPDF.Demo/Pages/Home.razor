@@ -102,20 +102,32 @@
 <section class="mt-16" aria-labelledby="tools-heading">
     <h2 id="tools-heading" class="text-2xl font-bold tracking-tight">Tools</h2>
     <p class="mt-2 max-w-2xl text-base-content/70">Useful on their own, and a tour of what the library does.</p>
-    <div class="mt-6 grid gap-4 md:grid-cols-3">
-        @foreach (Tool tool in Tools)
+    @* One column per category, from ToolCatalog: a new tool shows up here, in the Tools menu and in the search. *@
+    <div class="mt-6 grid gap-x-4 gap-y-8 md:grid-cols-2 lg:grid-cols-3" data-testid="tools-grid">
+        @foreach (IGrouping<string, ToolInfo> group in ToolCatalog.ByCategory())
         {
-            <a href="@tool.Href" class="group flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary/60 hover:bg-base-200/50">
-                <span class="flex size-10 items-center justify-center rounded-field bg-primary/10 text-primary">
-                    <UiIcon Name="@tool.Icon" Class="size-5" />
-                </span>
-                <span class="text-lg font-semibold">@tool.Title</span>
-                <span class="text-sm leading-relaxed text-base-content/70">@tool.Summary</span>
-                <span class="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium text-primary">
-                    @tool.Action
-                    <UiIcon Name="arrow-right" Class="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-                </span>
-            </a>
+            string headingId = $"tools-{group.Key.Replace(' ', '-')}";
+            <section aria-labelledby="@headingId" class="flex flex-col">
+                <h3 id="@headingId" class="text-xs font-semibold uppercase tracking-wide text-base-content/60">@group.Key</h3>
+                <ul class="mt-3 grid flex-1 auto-rows-fr gap-4">
+                    @foreach (ToolInfo tool in group)
+                    {
+                        <li>
+                            <a href="@tool.Href" class="group flex h-full flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary/60 hover:bg-base-200/50">
+                                <span class="flex size-10 items-center justify-center rounded-field bg-primary/10 text-primary">
+                                    <UiIcon Name="@tool.Icon" Class="size-5" />
+                                </span>
+                                <span class="text-lg font-semibold">@tool.Title</span>
+                                <span class="text-sm leading-relaxed text-base-content/70">@tool.Description</span>
+                                <span class="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium text-primary">
+                                    @tool.Action
+                                    <UiIcon Name="arrow-right" Class="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
         }
     </div>
 </section>
@@ -153,21 +165,6 @@
         ("PDF/A-2b", "archival output on request"),
         ("Merging", "with bookmarks, damaged files skipped"),
         ("MIT licence", "free for any use"),
-    ];
-
-    private sealed record Tool(string Href, string Icon, string Title, string Summary, string Action);
-
-    private static readonly Tool[] Tools =
-    [
-        new("invoice", "invoice", "Invoice",
-            "Fill in a form and watch the PDF update as you type. VAT per rate, three languages, your logo. The draft stays in this browser.",
-            "Create an invoice"),
-        new("merge", "merge", "Merge PDFs",
-            "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
-            "Merge files"),
-        new("gallery", "gallery", "Gallery",
-            "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
-            "See the samples"),
     ];
 
     private GenerationResult? _result;

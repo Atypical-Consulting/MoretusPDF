@@ -309,11 +309,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // Home, invoice and gallery never need PdfPig: it must not have been downloaded so far.
   check('PdfPig and CodePages are not fetched before /merge', lazy.length === 0, lazy.join(', '));
 
-  // Merge, reached through the menu (in-app navigation): the router fetches PdfPig first.
+  // Merge, reached through the navbar's Tools menu (in-app navigation): the router fetches PdfPig first.
   await step('merge', async () => {
     await page.goto(`${base}/MoretusPDF/`);
     await booted();
-    await page.getByRole('link', { name: 'Merge', exact: true }).first().click();
+    await page.locator('header').getByRole('button', { name: 'Tools', exact: true }).click();
+    await page.locator('#tools-menu a[href="merge"]').click();
     await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
     await page.getByRole('button', { name: /sample files/i }).first().click();
     await page.getByRole('button', { name: /^merge/i }).first().click();
@@ -375,7 +376,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const before = await headNow();
     // A marker on window survives an in-app navigation and is gone after a document load.
     await page.evaluate(() => { window.inAppNavigation = true; });
-    await page.locator('header nav a[href="invoice"]').first().click();
+    await page.locator('header').getByRole('button', { name: 'Tools', exact: true }).click();
+    await page.locator('#tools-menu a[href="invoice"]').click();
     await page.waitForFunction(title => document.title !== title, before.title, { timeout: 10000 });
     const after = await headNow();
     const inApp = await page.evaluate(() => window.inAppNavigation === true);

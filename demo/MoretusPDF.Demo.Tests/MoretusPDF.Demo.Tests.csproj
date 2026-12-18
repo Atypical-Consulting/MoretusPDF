@@ -13,4 +13,9 @@
     <None Include="../../tests/MoretusPDF.Tests/Assets/Images/logo-rgba.png" LinkBase="Assets" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The Studio's shell services are plain C# with no Blazor dependency: compiled in here, so they are tested
+         without referencing the WebAssembly app. -->
+    <Compile Include="../MoretusPDF.Demo/Services/ToolCatalog.cs" LinkBase="Shell" />
+  </ItemGroup>
 </Project>
