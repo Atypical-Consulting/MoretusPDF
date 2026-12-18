@@ -1,5 +1,4 @@
 @page "/csv-to-pdf"
-@using System.Text
 @using MoretusPDF.Demo.Documents.Tools
 @implements IDisposable
 @inject PdfInterop Interop
@@ -76,11 +75,12 @@
             {
                 <div class="mt-3 overflow-x-auto rounded-box border border-base-300" tabindex="0" role="region" aria-label="First rows of the data">
                     <table class="table table-xs">
+                        <caption class="sr-only">First rows of the data</caption>
                         <thead>
                             <tr>
                                 @foreach (int c in Enumerable.Range(0, _table.ColumnCount))
                                 {
-                                    <th class="@(_numeric[c] ? "text-right" : null)">@_table.Headers[c]</th>
+                                    <th scope="col" class="@(_numeric[c] ? "text-right" : null)">@_table.Headers[c]</th>
                                 }
                             </tr>
                         </thead>
@@ -90,7 +90,7 @@
                                 <tr>
                                     @foreach (int c in Enumerable.Range(0, _table.ColumnCount))
                                     {
-                                        <td class="max-w-48 truncate @(_numeric[c] ? "text-right tabular-nums" : null)">@row[c]</td>
+                                        <td class="max-w-48 truncate @(_numeric[c] ? "text-right tabular-nums" : null)" title="@row[c]">@row[c]</td>
                                     }
                                 </tr>
                             }
@@ -308,24 +308,11 @@
     {
         if (files.Count > 0)
         {
-            _text = Decode(files[0].Bytes);
+            _text = CsvTable.Decode(files[0].Bytes);
             DataChanged();
         }
 
         return Task.CompletedTask;
-    }
-
-    // UTF-8 when it is valid UTF-8, else Latin-1: a spreadsheet's "CSV" export is often one or the other.
-    private static string Decode(byte[] bytes)
-    {
-        try
-        {
-            return new UTF8Encoding(false, true).GetString(bytes);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Encoding.Latin1.GetString(bytes);
-        }
     }
 
     private void UseSample()
@@ -348,13 +335,13 @@
             return;
         }
 
+        CsvToPdfOptions options = Options();
+        int version = _version; // what the PDF is made from, taken before the await below lets the user edit meanwhile
         _busy = true;
         _error = null;
         await Task.Delay(1); // Blazor renders the busy state at this await; generating then holds the only WebAssembly thread
-        int version = _version;
         try
         {
-            CsvToPdfOptions options = Options();
             GenerationResult result = PdfGenerator.Generate(() => CsvToPdf.Create(table, options));
             _result = result;
             _resultVersion = version;

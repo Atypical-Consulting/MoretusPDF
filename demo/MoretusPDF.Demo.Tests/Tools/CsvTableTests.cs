@@ -54,6 +54,11 @@ public sealed class CsvTableTests
     [InlineData("a;b\n1,5;2,5\n3,5;4,5", ';')]
     [InlineData("\"a,b;c\"\n\"1,2;3\"", ',')]
     [InlineData("single", ',')]
+    [InlineData("id;size\n1;5\" pipe\n2;6\" pipe\n3;7\" pipe", ';')]
+    [InlineData("1,5;2,5\n3,5;4,5\n5,5;6,5", ';')]
+    [InlineData("1,5,2\n3,5,4\n5,5,6", ',')]
+    [InlineData("\uFEFFa\tb\n1\t2", '\t')]
+    [InlineData("a;b\r1;2\r3;4", ';')]
     [InlineData("", ',')]
     public void The_delimiter_is_detected(string text, char expected) =>
         Assert.Equal(expected, CsvTable.DetectDelimiter(text));
@@ -149,6 +154,13 @@ public sealed class CsvTableTests
     [InlineData("$1,000", true)]
     [InlineData("(15)", true)]
     [InlineData("1e5", true)]
+    [InlineData("$-5", true)]
+    [InlineData("12.05.2024", false)]
+    [InlineData("1.2.3", false)]
+    [InlineData("555 1234", false)]
+    [InlineData("007", false)]
+    [InlineData("0", true)]
+    [InlineData("0.5", true)]
     [InlineData("abc", false)]
     [InlineData("12 apples", false)]
     [InlineData("2024-01-31", false)]
@@ -167,6 +179,30 @@ public sealed class CsvTableTests
         Assert.False(table.IsNumericColumn(2));
         Assert.False(table.IsNumericColumn(3));
         Assert.Throws<ArgumentOutOfRangeException>(() => table.IsNumericColumn(4));
+    }
+
+    [Fact]
+    public void Too_many_cells_are_refused()
+    {
+        string row = string.Join(',', Enumerable.Repeat("x", CsvTable.MaxColumns));
+        string text = string.Join('\n', Enumerable.Repeat(row, (CsvTable.MaxCells / CsvTable.MaxColumns) + 2));
+
+        CsvException exception = Assert.Throws<CsvException>(() => CsvTable.Parse(text));
+
+        Assert.Contains("cells", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Files_are_decoded_by_their_byte_order_mark_then_as_utf8_then_as_windows_1252()
+    {
+        const string text = "name;price\nCafé;€5";
+
+        Assert.Equal(text, CsvTable.Decode([.. new byte[] { 0xEF, 0xBB, 0xBF }, .. System.Text.Encoding.UTF8.GetBytes(text)]));
+        Assert.Equal(text, CsvTable.Decode(System.Text.Encoding.UTF8.GetBytes(text)));
+        Assert.Equal(text, CsvTable.Decode([.. new byte[] { 0xFF, 0xFE }, .. System.Text.Encoding.Unicode.GetBytes(text)]));
+        Assert.Equal(text, CsvTable.Decode([.. new byte[] { 0xFE, 0xFF }, .. System.Text.Encoding.BigEndianUnicode.GetBytes(text)]));
+        Assert.Equal(text, CsvTable.Decode([.. "name;price\nCaf"u8, 0xE9, .. ";"u8, 0x80, .. "5"u8]));
+        Assert.Equal(string.Empty, CsvTable.Decode([]));
     }
 
     [Fact]
