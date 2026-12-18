@@ -499,9 +499,8 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         return opacity < 1 ? style with { Opacity = style.Opacity * opacity } : style;
     }
-
     /// <summary>The element's presentation attributes, then its style attribute's declarations, in order.</summary>
-    private static IEnumerable<(string Name, string Value)> Declarations(SvgNode node)
+    internal static IEnumerable<(string Name, string Value)> Declarations(SvgNode node)
     {
         foreach ((string name, string value) in node.Attributes)
         {
