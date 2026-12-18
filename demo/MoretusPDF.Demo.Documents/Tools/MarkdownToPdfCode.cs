@@ -19,6 +19,7 @@ public static class MarkdownToPdfCode
         string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "f";
 
         StringBuilder code = new();
+        code.AppendLine("// A simplified sketch of the mapping: the tool also handles lists, quotes, tables and nested emphasis.");
         code.AppendLine("using Markdig;");
         code.AppendLine("using Markdig.Syntax;");
         code.AppendLine("using Markdig.Syntax.Inlines;");
@@ -28,6 +29,7 @@ public static class MarkdownToPdfCode
         code.AppendLine();
         code.AppendLine("string markdown = File.ReadAllText(\"notes.md\");");
         code.AppendLine("MarkdownDocument tree = Markdown.Parse(markdown, new MarkdownPipelineBuilder().UsePipeTables().Build());");
+        code.AppendLine("static string Literal(Inline? inline) => (inline as LiteralInline)?.Content.ToString() ?? string.Empty;");
         code.AppendLine();
         code.AppendLine("Document.Create(container =>");
         code.AppendLine("{");
@@ -45,7 +47,7 @@ public static class MarkdownToPdfCode
         code.AppendLine("                {");
         code.AppendLine("                    case HeadingBlock heading:");
         code.AppendLine(CultureInfo.InvariantCulture, $"                        float[] sizes = [{string.Join(", ", theme.HeadingSizes.Select(Number))}];");
-        code.AppendLine("                        column.Item().Text(heading.Inline?.FirstChild?.ToString()).FontSize(sizes[heading.Level - 1]).Bold();");
+        code.AppendLine("                        column.Item().Text(Literal(heading.Inline?.FirstChild)).FontSize(sizes[heading.Level - 1]).Bold();");
         code.AppendLine("                        break;");
         code.AppendLine("                    case ParagraphBlock paragraph:");
         code.AppendLine("                        column.Item().Text(text =>");
@@ -54,16 +56,16 @@ public static class MarkdownToPdfCode
         code.AppendLine("                            {");
         code.AppendLine("                                if (inline is LinkInline link)");
         code.AppendLine("                                {");
-        code.AppendLine(CultureInfo.InvariantCulture, $"                                    text.Hyperlink(link.FirstChild?.ToString(), link.Url!).FontColor(\"{theme.LinkColor}\").Underline();");
+        code.AppendLine(CultureInfo.InvariantCulture, $"                                    text.Hyperlink(Literal(link.FirstChild), link.Url!).FontColor(\"{theme.LinkColor}\").Underline();");
         code.AppendLine("                                }");
         code.AppendLine("                                else if (inline is EmphasisInline emphasis)");
         code.AppendLine("                                {");
-        code.AppendLine("                                    TextSpanDescriptor span = text.Span(emphasis.FirstChild?.ToString());");
+        code.AppendLine("                                    TextSpanDescriptor span = text.Span(Literal(emphasis.FirstChild));");
         code.AppendLine("                                    _ = emphasis.DelimiterCount == 2 ? span.Bold() : span.Italic();");
         code.AppendLine("                                }");
         code.AppendLine("                                else");
         code.AppendLine("                                {");
-        code.AppendLine("                                    text.Span(inline.ToString());");
+        code.AppendLine("                                    text.Span(Literal(inline));");
         code.AppendLine("                                }");
         code.AppendLine("                            }");
         code.AppendLine("                        });");

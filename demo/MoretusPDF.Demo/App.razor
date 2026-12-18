@@ -46,15 +46,14 @@
     private async Task OnNavigateAsync(NavigationContext context)
     {
         ToolInfo? tool = ToolCatalog.FindByPath(context.Path);
+        _loadingLabel = tool is { NeedsMarkdown: true, NeedsPdfReader: false } ? "Loading the Markdown parser" : "Loading the PDF reader";
         if (tool is { NeedsPdfReader: true } && !_pdfReaderLoaded)
         {
-            _loadingLabel = "Loading the PDF reader";
             _pdfReaderLoaded = await LoadAsync(PdfReaderAssemblies, "PDF reader", tool);
         }
 
         if (tool is { NeedsMarkdown: true } && !_markdownLoaded)
         {
-            _loadingLabel = "Loading the Markdown parser";
             _markdownLoaded = await LoadAsync(MarkdownAssemblies, "Markdown parser", tool);
         }
     }

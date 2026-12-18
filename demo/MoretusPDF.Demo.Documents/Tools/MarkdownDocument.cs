@@ -30,12 +30,33 @@ public static class MarkdownDocument
 
     private const int MaxDepth = 12;
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    private static MarkdownPipeline? pipeline;
+
+    /// <summary>
+    /// Built on first use, not in a static initializer: if the Markdig assembly could not be downloaded, a failed static
+    /// initializer would be cached for the life of the app, while this is tried again on the next call.
+    /// </summary>
+    private static MarkdownPipeline GetPipeline() => pipeline ??= new MarkdownPipelineBuilder()
         .UsePipeTables()
         .UseEmphasisExtras()
         .UseAutoLinks()
         .DisableHtml() // raw HTML stays text, as the page promises
         .Build();
+
+    /// <summary>The last resort: the text as it is, on a page. Never fails on the text itself.</summary>
+    private static byte[] PlainTextPdf(MarkdownOptions options, MarkdownTheme theme, string text)
+    {
+        try
+        {
+            return Build(options, theme, container => container.Text(text.Length == 0 ? " " : text));
+        }
+#pragma warning disable CA1031 // Even the plain text may hold what the font cannot draw: a fixed line always works.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return Build(options, theme, container => container.Text("This text could not be typeset."));
+        }
+    }
 
     /// <summary>Typesets <paramref name="markdown"/> (null counts as empty).</summary>
     public static MarkdownOutcome Create(string? markdown, MarkdownOptions? options = null)
@@ -47,7 +68,7 @@ public static class MarkdownDocument
         State state = new(theme);
         try
         {
-            Markdig.Syntax.MarkdownDocument syntax = Markdig.Markdown.Parse(text, Pipeline);
+            Markdig.Syntax.MarkdownDocument syntax = Markdig.Markdown.Parse(text, GetPipeline());
             byte[] pdf = Build(options, theme, container => Blocks(container, syntax, state, theme.BlockSpacing, 0));
             return new MarkdownOutcome(pdf, truncated, state.Images, state.Degraded);
         }
@@ -55,8 +76,7 @@ public static class MarkdownDocument
         catch (Exception)
 #pragma warning restore CA1031
         {
-            byte[] pdf = Build(options, theme, container => container.Text(text.Length == 0 ? " " : text));
-            return new MarkdownOutcome(pdf, truncated, state.Images, Degraded: true);
+            return new MarkdownOutcome(PlainTextPdf(options, theme, text), truncated, state.Images, Degraded: true);
         }
     }
 
@@ -140,7 +160,7 @@ public static class MarkdownDocument
                 {
                     Block(item, block, state, depth);
                 }
-#pragma warning disable CA1031 // One block that cannot be mapped must not cost the whole document.
+#pragma warning disable CA1031 // A block that cannot be mapped is shown as plain text (layout failures later on fall back to the whole text, in Create).
                 catch (Exception)
 #pragma warning restore CA1031
                 {
@@ -227,7 +247,8 @@ public static class MarkdownDocument
         MarkdownTheme theme = state.Theme;
         float spacing = list.IsLoose ? theme.BlockSpacing : 3;
         int number = int.TryParse(list.OrderedStart, NumberStyles.None, CultureInfo.InvariantCulture, out int start) ? start : 1;
-        float markerWidth = list.IsOrdered ? 26 : 16;
+        int digits = (number + list.Count).ToString(CultureInfo.InvariantCulture).Length; // wide enough for the last number
+        float markerWidth = list.IsOrdered ? 14 + (7 * digits) : 16;
         item.Column(column =>
         {
             column.Spacing(spacing);
@@ -272,6 +293,7 @@ public static class MarkdownDocument
         int columns = rows.Count == 0 ? 0 : rows.Max(row => row.OfType<TableCell>().Sum(cell => Math.Max(1, cell.ColumnSpan)));
         if (columns == 0)
         {
+            item.Text(" "); // an element with no content cannot be laid out
             return;
         }
 
@@ -301,7 +323,7 @@ public static class MarkdownDocument
             int used = 0;
             foreach (TableCell cell in row.OfType<TableCell>())
             {
-                int span = Math.Clamp(cell.ColumnSpan, 1, columnCount - used);
+                int span = Math.Clamp(cell.ColumnSpan, 1, Math.Max(1, columnCount - used));
                 TableColumnAlign? align = used < owner.ColumnDefinitions.Count ? owner.ColumnDefinitions[used].Alignment : null;
                 IContainer box = next().ColumnSpan((uint)span).Border(0.5f).BorderColor(theme.RuleColor);
                 if (header)
@@ -419,6 +441,8 @@ public static class MarkdownDocument
 
     private static void Span(TextDescriptor text, string content, Style style, State state, string? color = null, bool underline = false)
     {
+        // Entities such as &#1; are decoded after Sanitize, so control characters are dropped again here.
+        content = StripControl(content);
         if (content.Length == 0)
         {
             return;
@@ -427,6 +451,9 @@ public static class MarkdownDocument
         TextSpanDescriptor span = text.Span(content);
         Apply(span, style, state, color, underline);
     }
+
+    private static string StripControl(string content) =>
+        content.Any(c => char.IsControl(c) && c is not ('\n' or '\t')) ? string.Concat(content.Where(c => !char.IsControl(c) || c is '\n' or '\t')) : content;
 
     private static void Apply(TextSpanDescriptor span, Style style, State state, string? color, bool underline)
     {
@@ -477,7 +504,7 @@ public static class MarkdownDocument
 
     private static void Link(TextDescriptor text, string label, string? url, Style style, State state)
     {
-        string shown = label.Length == 0 ? url ?? string.Empty : label;
+        string shown = StripControl(label.Length == 0 ? url ?? string.Empty : label);
         if (shown.Length == 0)
         {
             return;

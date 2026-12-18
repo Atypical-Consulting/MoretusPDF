@@ -165,7 +165,18 @@
         }
     }
 
-    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    // The fonts arrive after the first attempt (or after a failure): typeset then, without waiting for an edit.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        if (Fonts.IsReady && _result is null && !_generating && !_disposed)
+        {
+            await GenerateAsync();
+        }
+        else
+        {
+            StateHasChanged();
+        }
+    });
 
     public void Dispose()
     {
