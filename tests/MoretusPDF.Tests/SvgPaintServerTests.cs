@@ -16,7 +16,7 @@ public sealed class SvgPaintServerTests
     private static byte[] Draw(string elements, string name = "svg-paint.pdf")
     {
         byte[] pdf = Placed.Page(content => content.Width(100).Svg(Open + elements + "</svg>"));
-        Assets.Save(name, pdf);
+        Assets.Save(Assets.ForCase(name, elements), pdf);
         Placed.AssertBalancedGraphicsState(pdf);
         return pdf;
     }

@@ -172,7 +172,7 @@ public sealed class LayoutFuzzTests
         }
 
         byte[] pdf = document.GeneratePdf();
-        Assets.Save("fuzz-regression-narrow-column.pdf", pdf);
+        Assets.Save($"fuzz-regression-narrow-column-{width}.pdf", pdf);
 
         List<UglyToad.PdfPig.Content.Letter> column = [.. Pdf.Letters(pdf).Where(l => l.StartBaseLine.X < 30 + width)];
         Assert.All(column, l => Assert.True(l.EndBaseLine.X <= 30 + width + 0.01, $"'{l.Value}' ends at {l.EndBaseLine.X}"));

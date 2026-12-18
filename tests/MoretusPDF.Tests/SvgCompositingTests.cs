@@ -14,7 +14,7 @@ public sealed class SvgCompositingTests
     private static byte[] Draw(string elements, string name = "svg-compositing.pdf")
     {
         byte[] pdf = Placed.Page(content => content.Width(100).Svg(Open + elements + "</svg>"));
-        Assets.Save(name, pdf);
+        Assets.Save(Assets.ForCase(name, elements), pdf);
         return pdf;
     }
 

@@ -55,7 +55,35 @@ internal static class Assets
         string pending = Pending(path);
         File.WriteAllBytes(pending, pdf);
         PdfValidation.Validate(pdf, pending);
-        File.Move(pending, path, overwrite: true);
+        MoveOver(pending, path);
+    }
+
+    /// <summary>
+    /// A file name that is stable for one case: the first 8 hex characters of the SHA-256 of its
+    /// input go before the extension, so every row of a theory keeps its own PDF.
+    /// </summary>
+    public static string ForCase(string name, string input) =>
+        System.IO.Path.ChangeExtension(name, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input)))[..8] + ".pdf");
+
+    /// <summary>
+    /// Moves over the destination. On Windows an overwrite can be refused while a virus scanner still
+    /// holds the file written a moment ago, so it is retried a fixed number of times with a short back-off.
+    /// </summary>
+    private static void MoveOver(string pending, string path)
+    {
+        const int attempts = 6;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(pending, path, overwrite: true);
+                return;
+            }
+            catch (Exception e) when (attempt < attempts && e is UnauthorizedAccessException or IOException)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+        }
     }
 
     /// <summary>
