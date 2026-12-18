@@ -33,7 +33,7 @@ public sealed class Workspace
         Capacity = capacity;
     }
 
-    /// <summary>Raised when a file is sent, received or cleared.</summary>
+    /// <summary>Raised when a file is sent or received.</summary>
     public event EventHandler? Changed;
 
     /// <summary>The most bytes the workspace holds at once.</summary>
@@ -80,15 +80,5 @@ public sealed class Workspace
         }
 
         return received;
-    }
-
-    /// <summary>Drops every file.</summary>
-    public void Clear()
-    {
-        if (waiting.Count > 0)
-        {
-            waiting.Clear();
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
     }
 }

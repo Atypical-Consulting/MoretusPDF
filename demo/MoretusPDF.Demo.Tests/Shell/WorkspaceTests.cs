@@ -66,16 +66,4 @@ public sealed class WorkspaceTests
         Assert.Equal(2, changes);
         Assert.Throws<ArgumentOutOfRangeException>(() => new Workspace(0));
     }
-
-    [Fact]
-    public void Clear_drops_every_file()
-    {
-        Workspace workspace = new();
-        workspace.Send(Pdf("a.pdf", 5), Merge);
-
-        workspace.Clear();
-
-        Assert.Equal(0, workspace.Size);
-        Assert.Empty(workspace.Receive("merge"));
-    }
 }
