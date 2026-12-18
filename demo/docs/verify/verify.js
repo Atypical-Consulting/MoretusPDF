@@ -609,7 +609,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.getByRole('button', { name: /next row/i }).click();
     check('mail merge steps to the second row', /Row 2 of 3/.test(await page.locator('[data-testid="row-position"]').innerText()));
     await page.locator('[data-testid="merge-status"]', { hasText: 'Up to date' }).waitFor({ timeout: 30000 });
-    check('mail merge shows the C# of the template', /Fill\(/.test(await page.locator('section[aria-labelledby="code-heading"] code').innerText()));
+    check('mail merge shows the C# of the template', /Fill\(/.test(await page.locator('section[aria-labelledby="code-heading"] code').last().innerText()));
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(shots, 'mail-merge.png'), fullPage: true });
 
