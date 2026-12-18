@@ -58,6 +58,12 @@ public static class ToolCatalog
         {
             Action = "Create an invoice",
         },
+        new("images-to-pdf", "Images to PDF", "Create", "/images-to-pdf", "image",
+            "Turn PNG, JPEG and SVG files into one PDF, one image per page. Choose the page size, margin and fit; SVG stays vector.",
+            ["photo", "picture", "scan", "png", "jpeg", "jpg", "svg", "convert", "vector", "logo"])
+        {
+            Action = "Convert images",
+        },
         new("merge", "Merge PDFs", "Organize", "/merge", "merge",
             "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
             ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])

@@ -1,0 +1,405 @@
+@page "/images-to-pdf"
+@using MoretusPDF.Demo.Documents.Tools
+@implements IAsyncDisposable
+@inject PdfInterop Interop
+@inject ILogger<ImagesToPdfPage> Logger
+
+<SiteHead Route="SiteRoutes.ImagesToPdf" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.ImagesToPdf.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.ImagesToPdf.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- Images and settings ---------- *@
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" MaxFiles="MaxFiles" FileCount="_images.Count" MaxFileBytes="MaxFileBytes"
+                      Title="Drop images here" ButtonLabel="Choose images" AriaLabel="Choose PNG, JPEG or SVG files" Name="image-files" Icon="image"
+                      TypeLabel="PNG, JPEG or SVG" OnFilesAdded="AddFilesAsync" />
+
+        <section aria-labelledby="images-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="images-heading" class="text-lg font-semibold">
+                    Images <span class="text-base-content/60 font-normal tabular-nums">(@_images.Count)</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="AddSamplesAsync">
+                        <UiIcon Name="sparkle" />
+                        Try with sample files
+                    </button>
+                    @if (_images.Count > 0)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="ClearAsync">
+                            <UiIcon Name="trash" />
+                            Clear
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (_images.Count == 0)
+            {
+                <div class="mt-3 flex flex-col items-center gap-2 rounded-box border border-base-300 bg-base-200/40 px-6 py-8 text-center">
+                    <p class="font-medium">No images yet</p>
+                    <p class="max-w-sm text-sm text-base-content/60">
+                        Add PNG, JPEG or SVG files above, or try the sample files: two PNGs, an SVG and one damaged scan, to see how a bad file is reported.
+                    </p>
+                </div>
+            }
+            else
+            {
+                <ol class="mt-3 space-y-2">
+                    @foreach ((ImageEntry entry, int index) in _images.Select((entry, index) => (entry, index)).ToList())
+                    {
+                        string? problem = entry.Input.Problem;
+                        <li @key="entry" class="rounded-box border border-base-300 bg-base-100 p-3">
+                            <div class="flex items-center gap-3">
+                                <span class="w-5 shrink-0 text-right text-sm tabular-nums text-base-content/60" aria-hidden="true">@(index + 1)</span>
+                                <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-field border border-base-300 bg-base-200">
+                                    @if (problem is null && entry.Url is not null)
+                                    {
+                                        <img src="@entry.Url" alt="" class="size-full object-contain" />
+                                    }
+                                    else
+                                    {
+                                        <UiIcon Name="warning" Class="size-5 text-warning" />
+                                    }
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm font-medium" title="@entry.Input.FileName">@entry.Input.FileName</p>
+                                    @if (problem is null)
+                                    {
+                                        <p class="text-xs text-base-content/60">
+                                            @(entry.Input.IsSvg ? "SVG, stays vector" : "Image") · @Formatting.Bytes(entry.Input.Data.LongLength)
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <p class="break-words text-xs text-warning-content/80 text-warning">Cannot be used, it will be left out: @problem</p>
+                                    }
+                                </div>
+                                <div class="flex shrink-0">
+                                    <button type="button" id="@($"{entry.Id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
+                                            @onclick="() => Move(index, -1)" aria-label="@($"Move {entry.Input.FileName} up")" title="Move up">
+                                        <UiIcon Name="up" />
+                                    </button>
+                                    <button type="button" id="@($"{entry.Id}-down")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == _images.Count - 1)"
+                                            @onclick="() => Move(index, 1)" aria-label="@($"Move {entry.Input.FileName} down")" title="Move down">
+                                        <UiIcon Name="down" />
+                                    </button>
+                                    <button type="button" id="@($"{entry.Id}-remove")" class="btn btn-ghost btn-sm btn-square hover:text-error"
+                                            @onclick="() => RemoveAsync(index)" aria-label="@($"Remove {entry.Input.FileName}")" title="Remove">
+                                        <UiIcon Name="x" />
+                                    </button>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" class="text-base font-semibold">Page settings</h2>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <Select T="ImagesPageSize" Label="Page size" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
+                    <SelectItem Value="ImagesPageSize.A4">A4</SelectItem>
+                    <SelectItem Value="ImagesPageSize.Letter">Letter</SelectItem>
+                    <SelectItem Value="ImagesPageSize.FitToImage">Fit to image</SelectItem>
+                </Select>
+                <Select T="ImagesOrientation" Label="Orientation" @bind-Value="_options.Orientation" @bind-Value:after="Changed" name="orientation"
+                        Disabled="@(_options.PageSize == ImagesPageSize.FitToImage)"
+                        HelperText="@(_options.PageSize == ImagesPageSize.FitToImage ? "Each page takes its image's shape." : "Auto turns a wide image to landscape.")">
+                    <SelectItem Value="ImagesOrientation.Auto">Auto</SelectItem>
+                    <SelectItem Value="ImagesOrientation.Portrait">Portrait</SelectItem>
+                    <SelectItem Value="ImagesOrientation.Landscape">Landscape</SelectItem>
+                </Select>
+                <Select T="ImagesFit" Label="Image" @bind-Value="_options.Fit" @bind-Value:after="Changed" name="fit"
+                        HelperText="Fit keeps the proportions. Fill stretches a PNG or JPEG to the whole area; an SVG always keeps its proportions.">
+                    <SelectItem Value="ImagesFit.Fit">Fit inside the margins</SelectItem>
+                    <SelectItem Value="ImagesFit.Fill">Fill the margins</SelectItem>
+                </Select>
+                <div>
+                    <label for="margin" class="text-sm">Margin (mm)</label>
+                    <input id="margin" name="margin" type="number" inputmode="decimal" min="0" max="@ImagesToPdfOptions.MaxMarginMillimetres" step="1"
+                           class="input mt-1 w-full" @bind="_margin" @bind:after="Changed" @bind:event="oninput" aria-describedby="margin-help" />
+                    <p id="margin-help" class="mt-1 text-xs text-base-content/60">From 0 to @ImagesToPdfOptions.MaxMarginMillimetres mm.</p>
+                </div>
+            </div>
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+                <button type="button" class="btn btn-primary gap-1.5" @onclick="CreateAsync" disabled="@(_images.Count == 0 || _busy)" aria-describedby="create-help">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                        <span>Creating…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="image" />
+                        <span>Create PDF</span>
+                    }
+                </button>
+                <p id="create-help" class="text-xs text-base-content/60">
+                    @(_images.Count == 0 ? "Add at least one image to convert." : "One image per page, in the order of the list. Unreadable files are left out and listed.")
+                </p>
+            </div>
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="images-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                @if (_result is not null && _resultVersion != _version)
+                {
+                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: create again</span>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                    <UiIcon Name="download" />
+                    Download @ResultName
+                </button>
+            </div>
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="Nothing could be converted" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_result is not null)
+            {
+                <p class="flex items-center gap-2 text-sm">
+                    <UiIcon Name="check" Class="size-4 text-success" />
+                    <span>@_pageCount @(_pageCount == 1 ? "page" : "pages"), one per image.</span>
+                </p>
+            }
+            @if (_skipped.Count > 0)
+            {
+                <div class="alert alert-soft alert-warning flex items-start gap-3 text-left">
+                    <UiIcon Name="warning" Class="mt-0.5 size-5 shrink-0" />
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">@(_skipped.Count == 1 ? "1 file was left out" : $"{_skipped.Count} files were left out")</p>
+                        <p class="text-sm">A file that cannot be read never stops the others: each is named here with the reason.</p>
+                        <ul class="mt-2 space-y-1 text-sm">
+                            @foreach (ImageSkip skip in _skipped)
+                            {
+                                <li class="break-words"><span class="font-medium">@skip.FileName</span>: @skip.Reason</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Creating…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="image" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Add images and press Create PDF: the document appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Created in" />
+    </section>
+</div>
+
+<section class="mt-10" aria-labelledby="code-heading">
+    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <p class="mt-1 max-w-2xl text-sm text-base-content/70">
+        This program follows your files and settings, one page per usable file. Run it in a console project that references MoretusPDF, next to the files.
+    </p>
+    <CodePanel Class="mt-3" Source="@_code" FileName="ImagesToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+</section>
+
+@code {
+    private const string ToolId = "images-to-pdf";
+    private const string ResultName = "images.pdf";
+    private const int MaxFiles = 30;
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    private sealed class ImageEntry(string id, ImageInput input, string? url)
+    {
+        public string Id { get; } = id;
+
+        public ImageInput Input { get; } = input;
+
+        /// <summary>An object URL for the thumbnail; null for a file that cannot be shown.</summary>
+        public string? Url { get; } = url;
+    }
+
+    private readonly List<ImageEntry> _images = [];
+    private readonly ImagesToPdfOptions _options = new();
+    private int _nextId;
+    private float _margin = 10;
+
+    private bool _busy;
+    private int _version;
+    private int _resultVersion;
+    private GenerationResult? _result;
+    private int _pageCount;
+    private IReadOnlyList<ImageSkip> _skipped = [];
+    private string? _error;
+    private string? _focusAfterRender;
+    private string _code = string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRender is { } id)
+        {
+            _focusAfterRender = null;
+            await Interop.FocusAsync(id);
+        }
+    }
+
+    protected override void OnInitialized() => _code = ImagesToPdfCode.Build([], _options);
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (ImageEntry entry in _images)
+        {
+            await Interop.RevokeObjectUrlAsync(entry.Url);
+        }
+    }
+
+    private void Changed()
+    {
+        _options.MarginMillimetres = MathF.Round(Math.Clamp(float.IsFinite(_margin) ? _margin : 0, 0, ImagesToPdfOptions.MaxMarginMillimetres), 2);
+        _version++;
+        _code = ImagesToPdfCode.Build([.. _images.Select(entry => entry.Input)], _options);
+    }
+
+    private Task AddFilesAsync(IReadOnlyList<WorkFile> files) => AddAsync([.. files.Select(file => new ImageInput(file.Name, file.Bytes))]);
+
+    /// <summary>Adds the images up to <see cref="MaxFiles"/> and returns how many did not fit.</summary>
+    private async Task<int> AddAsync(IReadOnlyList<ImageInput> inputs)
+    {
+        int added = 0;
+        foreach (ImageInput input in inputs)
+        {
+            string? url = null;
+            if (input.Problem is null)
+            {
+                url = await Interop.CreateObjectUrlAsync(input.Data, MediaType(input));
+            }
+
+            // Checked after the await, right before the add: another pick may have filled the list meanwhile.
+            if (_images.Count >= MaxFiles)
+            {
+                await Interop.RevokeObjectUrlAsync(url);
+                break;
+            }
+
+            _images.Add(new ImageEntry($"img-{++_nextId}", input, url));
+            added++;
+        }
+
+        Changed();
+        StateHasChanged();
+        return inputs.Count - added;
+    }
+
+    private static string MediaType(ImageInput input) =>
+        input.IsSvg ? "image/svg+xml" : input.Data.Length > 0 && input.Data[0] == 0x89 ? "image/png" : "image/jpeg";
+
+    private async Task AddSamplesAsync() => _ = await AddAsync(ImageSamples.Create());
+
+    private async Task ClearAsync()
+    {
+        foreach (ImageEntry entry in _images)
+        {
+            await Interop.RevokeObjectUrlAsync(entry.Url);
+        }
+
+        _images.Clear();
+        Changed();
+    }
+
+    private async Task RemoveAsync(int index)
+    {
+        ImageEntry removed = _images[index];
+        _images.RemoveAt(index); // before the await: a second click then finds the list already changed
+        await Interop.RevokeObjectUrlAsync(removed.Url);
+        _focusAfterRender = _images.Count == 0 ? null : $"{_images[Math.Min(index, _images.Count - 1)].Id}-remove";
+        Changed();
+    }
+
+    private void Move(int index, int delta)
+    {
+        int target = index + delta;
+        if (target < 0 || target >= _images.Count)
+        {
+            return;
+        }
+
+        ImageEntry entry = _images[index];
+        (_images[index], _images[target]) = (_images[target], entry);
+        bool atEdge = target == 0 || target == _images.Count - 1;
+        string button = delta < 0 ? (atEdge ? "down" : "up") : (atEdge ? "up" : "down");
+        _focusAfterRender = $"{entry.Id}-{button}";
+        Changed();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_images.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; converting then holds the only WebAssembly thread
+
+        List<ImageInput> inputs = [.. _images.Select(entry => entry.Input)];
+        int version = _version;
+        try
+        {
+            ImagesToPdfOutcome? outcome = null;
+            GenerationResult result = PdfGenerator.Generate(() =>
+            {
+                outcome = ImagesToPdf.Create(inputs, _options);
+                return outcome.Pdf;
+            });
+            _result = result;
+            _resultVersion = version;
+            _skipped = outcome?.Skipped ?? [];
+            _pageCount = outcome?.IncludedCount ?? result.PageCount;
+            AppLog.Generated(Logger, "images-to-pdf", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+        catch (ImagesToPdfException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "images-to-pdf");
+            _error = exception.Message;
+            _skipped = exception.Skipped;
+            _result = null;
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "images-to-pdf");
+            _error = "MoretusPDF could not create the PDF. Remove the last image you added and try again.";
+            _result = null;
+            _skipped = [];
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        _focusAfterRender = null;
+        await Interop.RevealAsync("images-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result.Pdf);
+        }
+    }
+}
