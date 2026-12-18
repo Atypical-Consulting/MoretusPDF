@@ -33,6 +33,9 @@
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokenization.wasm" />
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokens.wasm" />
     <BlazorWebAssemblyLazyLoad Include="System.Text.Encoding.CodePages.wasm" />
+    <!-- The Markdown parser is only used by the Markdown to PDF tool: App.razor loads it when the router goes to a tool
+         whose ToolCatalog entry sets NeedsMarkdown. -->
+    <BlazorWebAssemblyLazyLoad Include="Markdig.wasm" />
   </ItemGroup>
 
   <ItemGroup>
