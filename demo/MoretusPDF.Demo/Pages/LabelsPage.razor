@@ -191,7 +191,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || IsStale ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
-                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || IsStale)">
                     <UiIcon Name="download" />
                     Download @ResultName
                 </button>
@@ -515,13 +515,16 @@
     private void GenerateNow()
     {
         int version = _version;
-        if (_templateProblem is not null)
+        if (_templateProblem is not null || _data is null)
         {
+            // Nothing sensible to lay out: drop the old sheets, so the preview and Download never show another setting's.
+            _result = null;
+            _outcome = null;
             _busy = false;
             return;
         }
 
-        LabelData data = _data ?? new LabelData([], []);
+        LabelData data = _data;
         LabelOptions options = Options();
         try
         {
@@ -543,6 +546,8 @@
         {
             AppLog.GenerationFailed(Logger, exception, ToolId);
             _error = "MoretusPDF could not lay out these labels. Check the sheet settings, then try again.";
+            _result = null;
+            _outcome = null;
         }
         finally
         {

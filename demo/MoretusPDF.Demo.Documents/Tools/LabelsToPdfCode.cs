@@ -7,7 +7,7 @@ namespace MoretusPDF.Demo.Documents.Tools;
 public static class LabelsToPdfCode
 {
     /// <summary>
-    /// A short program: the grid of the template in millimetres, one fixed-size cell per label, the text filled from the
+    /// A sketch (the QR matrix function and the outlines are left out): the grid of the template in millimetres, one fixed-size cell per label, the text filled from the
     /// data and the QR code drawn as one <c>Svg()</c> path. The tool also fills <c>{fields}</c> and skips slots for you.
     /// </summary>
     public static string Build(LabelOptions options)
@@ -76,7 +76,7 @@ public static class LabelsToPdfCode
             code.AppendLine("                                    cell.Row(content =>");
             code.AppendLine("                                    {");
             code.AppendLine("                                        content.RelativeItem().AlignMiddle().Text(label);");
-            code.AppendLine(CultureInfo.InvariantCulture, $"                                        content.ConstantItem({N(Math.Min(t.LabelHeight - 4, (t.LabelWidth / 2) - 2))}, Unit.Millimetre).AlignMiddle().Svg(QrSvg(qrModulesFor(label)));");
+            code.AppendLine(CultureInfo.InvariantCulture, $"                                        content.ConstantItem({N(Math.Min(Math.Min(t.LabelHeight, t.LabelWidth) - 4, (t.LabelWidth / 2) - 2))}, Unit.Millimetre).AlignMiddle().Svg(QrSvg(qrModulesFor(label)));");
             code.AppendLine("                                    });");
         }
         else

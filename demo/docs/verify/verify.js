@@ -618,7 +618,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.locator('#start').fill('1');
     await page.getByLabel('Label sheet (A4)').selectOption({ label: '4 x 10, 48.5 x 25.4 mm (small)' });
     await page.waitForFunction(() => /25 labels on 1 sheet\b/.test(document.querySelector('[data-testid="labels-count"]')?.textContent ?? ''), null, { timeout: 30000 });
-    check('labels: the 4 x 10 sheet holds the 25 labels on 1 sheet', true);
+    check('labels: the 4 x 10 sheet holds the 25 labels on 1 sheet', /25 labels on 1 sheet/.test(await page.locator('[data-testid="labels-count"]').innerText()));
     await page.getByLabel('Label sheet (A4)').selectOption({ label: '3 x 7, 63.5 x 38.1 mm (address)' });
     await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
     await page.waitForFunction(() => /25 labels on 2 sheets/.test(document.querySelector('[data-testid="labels-count"]')?.textContent ?? ''), null, { timeout: 30000 });

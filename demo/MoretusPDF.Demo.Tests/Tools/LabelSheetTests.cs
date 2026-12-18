@@ -151,6 +151,18 @@ public sealed class LabelSheetTests
     }
 
     [Fact]
+    public void A_repeated_over_capacity_qr_text_keeps_its_message_on_every_row()
+    {
+        string tooLong = new('z', 400);
+        LabelData data = new(["Note"], [[tooLong], [tooLong]]);
+
+        LabelOutcome outcome = Create(data, Options(text: "{Note}", qr: "{Note}"));
+
+        Assert.Equal(2, outcome.QrProblems.Count);
+        Assert.All(outcome.QrProblems, problem => Assert.Contains("400 bytes", problem, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void An_empty_qr_value_means_no_code_for_that_label()
     {
         LabelData data = new(["Name", "Url"], [["A", "https://a.example"], ["B", string.Empty]]);

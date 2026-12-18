@@ -44,21 +44,26 @@ public static partial class LabelSheet
 
         List<string> missing = [];
         List<string> qrProblems = [];
-        Dictionary<string, SvgImage?> qrCache = [];
+        Dictionary<string, (SvgImage? Image, string? Problem)> qrCache = [];
         Filled?[] labels = new Filled?[offset + rows.Count];
         for (int i = 0; i < rows.Count; i++)
         {
             string text = Fill(options.TextTemplate, columns, rows[i], missing);
             string qrText = Fill(options.QrTemplate, columns, rows[i], missing).Trim();
             SvgImage? qr = null;
-            if (qrText.Length > 0 && !qrCache.TryGetValue(qrText, out qr))
+            if (qrText.Length > 0)
             {
-                qr = MakeQr(qrText, i + 1, qrProblems);
-                qrCache[qrText] = qr;
-            }
-            else if (qrText.Length > 0 && qr is null)
-            {
-                qrProblems.Add(string.Create(CultureInfo.InvariantCulture, $"Row {i + 1}: the QR text is too long or cannot be encoded."));
+                if (!qrCache.TryGetValue(qrText, out (SvgImage? Image, string? Problem) cached))
+                {
+                    cached = MakeQr(qrText);
+                    qrCache[qrText] = cached;
+                }
+
+                qr = cached.Image;
+                if (cached.Problem is not null)
+                {
+                    qrProblems.Add(string.Create(CultureInfo.InvariantCulture, $"Row {i + 1}: {cached.Problem}"));
+                }
             }
 
             labels[offset + i] = new Filled(text, qr);
@@ -132,16 +137,15 @@ public static partial class LabelSheet
     [GeneratedRegex(@"\{([^{}\r\n]+)\}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FieldPattern();
 
-    private static SvgImage? MakeQr(string text, int row, List<string> problems)
+    private static (SvgImage? Image, string? Problem) MakeQr(string text)
     {
         try
         {
-            return SvgImage.FromText(QrCode.Encode(text).ToSvg());
+            return (SvgImage.FromText(QrCode.Encode(text).ToSvg()), null);
         }
         catch (QrCapacityException exception)
         {
-            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Row {row}: {exception.Message}"));
-            return null;
+            return (null, exception.Message);
         }
     }
 
