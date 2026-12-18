@@ -5,7 +5,7 @@ namespace MoretusPDF.Demo.Tests.Highlighting;
 
 public sealed class CSharpTokenizerTests
 {
-    /// <summary>The shape of the home page's Hello.cs (HelloSample.Source lives in the app, which the tests do not reference).</summary>
+    /// <summary>The shape of the home page's Hello.cs (a copy of the layout of HelloSample.Source, which HelloSampleTests keeps in step with Create).</summary>
     private const string Hello = """
         using MoretusPDF.Fluent;
         using MoretusPDF.Helpers;

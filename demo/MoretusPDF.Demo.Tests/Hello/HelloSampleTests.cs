@@ -21,14 +21,17 @@ public sealed class HelloSampleTests
         Assert.True(start >= 0, "Create() is not an expression-bodied member of HelloSample.cs.");
         List<string> body = [file[start][(file[start].IndexOf(CreateHead, StringComparison.Ordinal) + CreateHead.Length)..]];
         // The member's last line is the first one at the member's own indent (4 spaces) that ends the statement.
-        for (int i = start + 1; i < file.Length; i++)
+        bool ended = false;
+        for (int i = start + 1; i < file.Length && !ended; i++)
         {
             body.Add(file[i].StartsWith("    ", StringComparison.Ordinal) ? file[i][4..] : file[i]);
             if (file[i].StartsWith("    ", StringComparison.Ordinal) && !file[i].StartsWith("     ", StringComparison.Ordinal) && file[i].EndsWith(';'))
             {
-                break;
+                ended = true;
             }
         }
+
+        Assert.True(ended, "Could not find the end of Create() in HelloSample.cs: expected a line at 4 spaces of indent ending in ';'.");
 
         string[] shown = Lines(HelloSample.Source);
         int code = Array.FindIndex(shown, line => line.StartsWith(Prefix, StringComparison.Ordinal));
