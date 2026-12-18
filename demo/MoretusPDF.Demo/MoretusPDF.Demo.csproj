@@ -43,4 +43,12 @@
     <!-- The dialog host opens components reflectively (DaisyBlazor docs site does the same). -->
     <TrimmerRootAssembly Include="DaisyBlazor.Components" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- An MSBuild task run after publish (Site/Site.targets), not app code. -->
+    <Compile Remove="Site/GenerateSitePages.cs" />
+  </ItemGroup>
+
+  <!-- The indexable routes and the static entry points the publish writes for them. -->
+  <Import Project="Site/Site.targets" />
 </Project>

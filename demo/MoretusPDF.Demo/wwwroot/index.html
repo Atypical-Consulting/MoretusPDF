@@ -4,8 +4,13 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- site:head -->
     <title>MoretusPDF Studio</title>
     <meta name="description" content="Generate, merge and inspect PDFs with MoretusPDF, entirely in your browser: nothing is uploaded." />
+    <!-- /site:head -->
+    <!-- The publish fills the block above for each route (Site/Site.targets): title, description, canonical URL and
+         share card. This file is then index.html, and invoice.html, merge.html... the same with their own. -->
+    <meta name="theme-color" content="#1d4ed8" />
     <!-- Kept "/" in source: the Pages workflow rewrites it to the repository sub-path. Every path below is relative. -->
     <base href="/" />
     <!-- Applies the stored theme before the first paint. Keep the lists in sync with Layout/ThemeDeck.cs and Styles/main.css. -->
@@ -15,6 +20,7 @@
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="MoretusPDF.Demo.styles.css" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <script type="importmap"></script>
 </head>
 
@@ -76,14 +82,20 @@
                 </div>
             </header>
 
-            <main class="app-loading flex-1">
-                <div class="app-loading-panel">
-                    <!-- One status that never changes: the percentage is shown, not announced. -->
-                    <div class="app-loading-label">
-                        <p role="status">Loading MoretusPDF Studio&hellip;</p>
-                        <span class="app-loading-percent" aria-hidden="true"></span>
+            <main class="flex flex-1 flex-col">
+                <!-- The publish puts the route's heading and lead here, where the page shows them (Site/Site.targets):
+                     the text a crawler without JavaScript reads, and what a visitor sees until the app replaces it. -->
+                <!-- site:intro -->
+                <!-- /site:intro -->
+                <div class="app-loading flex-1">
+                    <div class="app-loading-panel">
+                        <!-- One status that never changes: the percentage is shown, not announced. -->
+                        <div class="app-loading-label">
+                            <p role="status">Loading MoretusPDF Studio&hellip;</p>
+                            <span class="app-loading-percent" aria-hidden="true"></span>
+                        </div>
+                        <div class="app-loading-track" aria-hidden="true"><div class="app-loading-fill"></div></div>
                     </div>
-                    <div class="app-loading-track" aria-hidden="true"><div class="app-loading-fill"></div></div>
                 </div>
             </main>
         </div>
