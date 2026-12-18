@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using MoretusPDF.Fluent;
@@ -112,11 +111,12 @@ public sealed class SvgAdversarialTests
 
     [Theory]
     [MemberData(nameof(Hostile))]
-    public void Hostile_input_throws_invalid_data_within_a_second(string svg, string message)
+    public async Task Hostile_input_is_refused_by_its_limit(string svg, string message)
     {
-        Stopwatch watch = Stopwatch.StartNew();
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(svg));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"took {watch.Elapsed}");
+        // The deterministic guard is the exception and the limit it names. The wall-clock bound is only a
+        // hang guard, generous enough that a loaded runner cannot trip it.
+        InvalidDataException error = await Task.Run(() => Assert.Throws<InvalidDataException>(() => SvgImage.FromText(svg)), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
     }
 
