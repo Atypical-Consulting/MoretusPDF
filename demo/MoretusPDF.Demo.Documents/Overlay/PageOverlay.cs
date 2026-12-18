@@ -1,7 +1,9 @@
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
+using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
 
 namespace MoretusPDF.Demo.Documents.Overlay;
 
@@ -64,19 +66,31 @@ public static class PageOverlay
         return (metadata is null ? document : document.WithMetadata(metadata)).GeneratePdf();
     }
 
-    /// <summary>The displayed size of every page of <paramref name="pdf"/>, in page order.</summary>
+    /// <summary>
+    /// The displayed size of every page of <paramref name="pdf"/>, in page order: the crop box clipped to the media
+    /// box, turned by the page's rotation, as <see cref="ElementExtensions.PdfPage"/> places it.
+    /// </summary>
     /// <exception cref="InvalidDataException">The bytes are not a readable PDF, or it has no page.</exception>
     public static IReadOnlyList<PageDimensions> Measure(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
+
+        // The library's own reader decides, as it does for PdfPage and the merge: it repairs what it can.
+        if (!PdfMerger.IsReadable(pdf, out string? reason))
+        {
+            throw new InvalidDataException($"This file is not a PDF that can be read: {reason}");
+        }
+
         List<PageDimensions> sizes = [];
         try
         {
             using PdfDocument document = PdfDocument.Open(pdf);
             foreach (Page page in document.GetPages())
             {
-                double width = page.CropBox.Bounds.Width;
-                double height = page.CropBox.Bounds.Height;
+                PdfRectangle crop = page.CropBox.Bounds;
+                PdfRectangle media = page.MediaBox.Bounds;
+                double width = Math.Min(crop.Right, media.Right) - Math.Max(crop.Left, media.Left);
+                double height = Math.Min(crop.Top, media.Top) - Math.Max(crop.Bottom, media.Bottom);
                 bool quarterTurn = page.Rotation.Value % 180 != 0;
                 sizes.Add(quarterTurn ? new PageDimensions((float)height, (float)width) : new PageDimensions((float)width, (float)height));
             }

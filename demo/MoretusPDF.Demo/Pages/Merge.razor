@@ -19,7 +19,12 @@
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".pdf,application/pdf" MaxFiles="MaxFiles" FileCount="_files.Count" MaxFileBytes="MaxFileBytes"
                       Title="Drop PDF files here" ButtonLabel="Choose PDFs" AriaLabel="Choose PDF files to merge" Name="pdf-files"
-                      OnFilesAdded="AddFiles" />
+                      OnFilesAdded="files => { AddFiles(files); }" @ref="_dropZone" />
+        @if (_receivedLeftOut > 0)
+        {
+            <ProblemAlert Warning="true" Title="@($"{_receivedLeftOut} sent {(_receivedLeftOut == 1 ? "file was" : "files were")} not added")"
+                          Message="@($"Up to {MaxFiles} files can be merged at once.")" OnDismiss="() => _receivedLeftOut = 0" />
+        }
 
         <section aria-labelledby="files-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -219,6 +224,8 @@
 
     private readonly List<MergeFile> _files = [];
     private int _nextId;
+    private FileDropZone? _dropZone;
+    private int _receivedLeftOut;
 
     private bool _addCover = true;
     private string _coverTitle = string.Empty;
@@ -247,7 +254,7 @@
     protected override void OnInitialized()
     {
         Fonts.Changed += OnFontsChanged;
-        AddFiles([.. Workspace.Receive(ToolId).Take(MaxFiles)]);
+        _receivedLeftOut = AddFiles(Workspace.Receive(ToolId));
     }
 
     // The sample-files and Merge buttons follow the font state.
@@ -259,14 +266,18 @@
 
     private MergeFile NewFile(string fileName, byte[] data, string title = "") => new($"pdf-{++_nextId}", fileName, data, title);
 
-    private void AddFiles(IReadOnlyList<WorkFile> files)
+    /// <summary>Adds files up to <see cref="MaxFiles"/> and returns how many did not fit.</summary>
+    private int AddFiles(IReadOnlyList<WorkFile> files)
     {
-        foreach (WorkFile file in files)
+        int added = 0;
+        foreach (WorkFile file in files.Take(MaxFiles - _files.Count))
         {
             _files.Add(NewFile(file.Name, file.Bytes));
+            added++;
         }
 
         Changed();
+        return files.Count - added;
     }
 
     private void AddSamples()
@@ -297,6 +308,8 @@
     private void ClearFiles()
     {
         _files.Clear();
+        _receivedLeftOut = 0;
+        _dropZone?.ClearMessages();
         Changed();
     }
 

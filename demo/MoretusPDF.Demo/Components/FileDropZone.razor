@@ -14,7 +14,8 @@
             @ButtonLabel
         </span>
         <span class="text-xs text-base-content/60">@(Hint ?? DefaultHint)</span>
-        <InputFile OnChange="AddFilesAsync" multiple="@Multiple" accept="@Accept" name="@Name"
+        @* Disabled while a pick is read: the room left is counted when a pick starts. *@
+        <InputFile OnChange="AddFilesAsync" multiple="@Multiple" accept="@Accept" name="@Name" disabled="@_reading"
                    class="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="@AriaLabel" />
     </label>
 
@@ -45,6 +46,7 @@
     private readonly List<string> _rejections = [];
     private IReadOnlyList<WorkFile> _added = [];
     private bool _dragging;
+    private bool _reading;
 
     /// <summary>
     /// The accepted types, as for an input's accept attribute: extensions (".pdf") and media types
@@ -97,9 +99,30 @@
         : token.EndsWith("/*", StringComparison.Ordinal) ? file.ContentType.StartsWith(token[..^1], StringComparison.OrdinalIgnoreCase)
         : string.Equals(file.ContentType, token, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Removes the "not added" and "Added" messages, e.g. when the page clears its files.</summary>
+    public void ClearMessages()
+    {
+        _rejections.Clear();
+        _added = [];
+        StateHasChanged();
+    }
+
     private async Task AddFilesAsync(InputFileChangeEventArgs e)
     {
         _dragging = false;
+        _reading = true;
+        try
+        {
+            await ReadPickAsync(e);
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    private async Task ReadPickAsync(InputFileChangeEventArgs e)
+    {
         _rejections.Clear();
         List<WorkFile> added = [];
         int room = Math.Max(0, MaxFiles - FileCount);

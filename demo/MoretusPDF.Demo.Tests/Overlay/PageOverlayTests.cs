@@ -33,18 +33,22 @@ public sealed class PageOverlayTests
     /// A hand-written one-page PDF whose page is turned a quarter: media box 400 x 300, crop box 300 x 250 (non-zero
     /// origin) and /Rotate 90, so a viewer shows it 250 wide and 300 high. MoretusPDF never writes /Rotate.
     /// </summary>
-    private static byte[] Rotated()
+    private static byte[] Rotated() => OnePage("/MediaBox [0 0 400 300] /CropBox [50 20 350 270] /Rotate 90");
+
+    private static byte[] OnePage(string boxes)
     {
         const string content = "BT /F1 18 Tf 60 240 Td (Turned) Tj ET";
-        string[] objects =
-        [
+        return HandWritten(
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /CropBox [50 20 350 270] /Rotate 90 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            $"<< /Type /Page /Parent 2 0 R {boxes} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
             string.Create(CultureInfo.InvariantCulture, $"<< /Length {content.Length} >>\nstream\n{content}\nendstream"),
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        ];
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+    }
 
+    /// <summary>A PDF file made of these objects (1 0 obj, 2 0 obj...), with its cross-reference table.</summary>
+    private static byte[] HandWritten(params string[] objects)
+    {
         StringBuilder pdf = new("%PDF-1.7\n");
         List<int> offsets = [];
         for (int i = 0; i < objects.Length; i++)
@@ -120,6 +124,27 @@ public sealed class PageOverlayTests
         Assert.Equal(0, page.Rotation.Value);
         Assert.Contains("Turned", page.Text, StringComparison.Ordinal);
         Assert.Contains("Page 1 of 1", page.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_crop_box_larger_than_the_media_box_is_clipped_to_it()
+    {
+        // PdfPage draws the visible part of the page: the crop box within the media box.
+        byte[] source = OnePage("/MediaBox [0 0 400 300] /CropBox [-50 -50 600 500]");
+        Assert.Equal([new PageDimensions(400, 300)], PageOverlay.Measure(source));
+
+        byte[] pdf = PageOverlay.Apply(source, PageLabel);
+
+        PdfValidation.Validate(pdf, "page-overlay-clipped.pdf");
+        Assert.Equal([(400d, 300d)], Sizes(pdf));
+    }
+
+    [Fact]
+    public void A_pdf_without_pages_throws_InvalidDataException()
+    {
+        byte[] empty = HandWritten("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>");
+
+        Assert.Throws<InvalidDataException>(() => PageOverlay.Apply(empty, PageLabel));
     }
 
     [Fact]
