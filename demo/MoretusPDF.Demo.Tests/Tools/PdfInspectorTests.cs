@@ -79,4 +79,19 @@ public sealed class PdfInspectorTests
         Assert.False(PdfInspector.IsStrictlyValid(InspectFixtures.BrokenXref()));
         Assert.False(PdfInspector.IsStrictlyValid(InspectFixtures.Garbage()));
     }
+
+    [Fact]
+    public void The_samples_show_a_bookmark_and_a_file_only_a_repair_opens_strictly()
+    {
+        PdfReport report = PdfInspector.Inspect(InspectSamples.Report());
+        Assert.Equal(2, report.PageCount);
+        Assert.Equal("Appendix", Assert.Single(report.Outline).Title);
+        PdfValidation.Validate(InspectSamples.Report(), "inspect-sample");
+
+        byte[] damaged = InspectSamples.Damaged();
+        Assert.False(PdfInspector.IsStrictlyValid(damaged));
+        RepairReport repair = PdfRepairService.Repair(damaged);
+        Assert.True(repair.IsValid);
+        PdfValidation.Validate(repair.Pdf!, "inspect-sample-repaired");
+    }
 }

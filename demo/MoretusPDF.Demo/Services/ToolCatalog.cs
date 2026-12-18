@@ -66,6 +66,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("inspect", "Inspect PDF", "Organize", "/inspect", "search",
+            "See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.",
+            ["info", "metadata", "text", "extract", "repair", "fix", "damaged", "fonts", "properties", "pdf/a"])
+        {
+            Action = "Inspect a file",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])

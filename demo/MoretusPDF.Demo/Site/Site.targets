@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/inspect"
+               Title="Inspect, read and repair a PDF · MoretusPDF Studio"
+               Description="See what a PDF contains: pages, version, metadata, fonts, images and bookmarks. Extract its text or repair it. Your file is read by this page only."
+               Heading="Inspect a PDF"
+               Lead="See what a PDF contains, extract its text, or repair a damaged file. The file is read by this page only: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."
