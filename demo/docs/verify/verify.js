@@ -71,6 +71,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // PdfPig and CodePages are lazy-loaded by the router for /merge only: record every request for them.
   const lazy = [];
   page.on('request', r => { if (/\/_framework\/(UglyToad\.PdfPig|System\.Text\.Encoding\.CodePages)/.test(r.url())) lazy.push(path.basename(r.url())); });
+  // Markdig is lazy-loaded by the router for /markdown-to-pdf only.
+  const markdig = [];
+  page.on('request', r => { if (/\/_framework\/Markdig/.test(r.url())) markdig.push(path.basename(r.url())); });
   // pdf.js and its page-thumbnail module are fetched only when a PDF is first opened for thumbnails.
   const pdfjsRequests = [];
   page.on('request', r => { if (/\/js\/(pdfjs\/|thumbnails\.js)/.test(r.url())) pdfjsRequests.push(path.basename(r.url())); });
@@ -106,7 +109,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -245,7 +248,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Images to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await input.fill('pdf'); // Images to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -383,6 +387,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 
   // Home, invoice and gallery never need PdfPig: it must not have been downloaded so far.
   check('PdfPig and CodePages are not fetched before /merge', lazy.length === 0, lazy.join(', '));
+  check('Markdig is not fetched before /markdown-to-pdf', markdig.length === 0, markdig.join(', '));
 
   // Merge, reached through the navbar's Tools menu (in-app navigation): the router fetches PdfPig first.
   await step('merge', async () => {
@@ -546,6 +551,53 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (images to pdf)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'images-to-pdf-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
+  // Markdown to PDF, through a deep link (markdown-to-pdf.html): the router loads Markdig first, the sample is typeset
+  // on its own, an edit regenerates the preview, an image becomes a placeholder and nothing leaves the page.
+  await step('markdown to pdf', async () => {
+    const lazyBefore = lazy.length;
+    const externalBefore = external.length;
+    await page.goto(`${base}/MoretusPDF/markdown-to-pdf`);
+    const editor = page.locator('#markdown-input');
+    await editor.waitFor({ timeout: 60000 });
+    const status = page.locator('[data-testid="markdown-status"]');
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 60000 });
+    check('markdown to pdf fetches Markdig on its own route', markdig.some(f => /^Markdig\./.test(f)), markdig.join(', '));
+    check('markdown to pdf does not load PdfPig', lazy.length === lazyBefore, lazy.slice(lazyBefore).join(', '));
+    check('markdown to pdf typesets the sample and shows its statistics', (await editor.inputValue()).startsWith('# Release notes') && (await page.locator('[data-testid="generation-stats"]').count()) === 1);
+    check('markdown to pdf says the sample image is a placeholder', /1 image is shown as a placeholder/.test(await page.locator('[data-testid="markdown-images"]').innerText()));
+    check('markdown to pdf states that images are not loaded', /Images are not loaded/.test(await page.locator('#images-notice').innerText()));
+    await editor.fill('# Edited\n\nSee [docs](https://example.com/docs).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![one](https://example.com/one.png) ![two](https://example.com/two.png)');
+    await page.getByText(/2 images are shown as a placeholder/).waitFor({ timeout: 30000 });
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    check('markdown to pdf regenerates after an edit and makes no request for the images', !external.slice(externalBefore).some(u => /example\.com/.test(u)), external.slice(externalBefore).join(', '));
+    check('markdown to pdf shows the C# panel', /Markdown\.Parse/.test(await page.locator('section[aria-labelledby="code-heading"] code').innerText()));
+    await page.getByLabel('Page size').selectOption({ label: 'Letter' });
+    await page.waitForFunction(() => /PageSizes\.Letter/.test(document.querySelector('section[aria-labelledby="code-heading"] code').textContent));
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'markdown-to-pdf.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^document/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download document\.pdf/i }).click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    const bytes = fs.readFileSync(file);
+    check('markdown to pdf download is a Letter PDF with a link', bytes.subarray(0, 5).toString() === '%PDF-' && bytes.includes('/MediaBox') && bytes.includes('https://example.com/docs'), download.suggestedFilename());
+    await editor.fill('');
+    await page.getByText(/0 of 200,000 characters/).waitFor({ timeout: 10000 });
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    check('markdown to pdf still makes a PDF from an empty text', (await page.locator('[data-testid="generation-stats"]').count()) === 1);
+    await page.getByRole('button', { name: 'Sample' }).click();
+    await status.filter({ hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (markdown to pdf)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'markdown-to-pdf-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 

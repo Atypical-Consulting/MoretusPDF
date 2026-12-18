@@ -47,4 +47,6 @@ public static class SiteRoutes
         RouteValues["SiteRoute.Heading:" + route],
         RouteValues["SiteRoute.Lead:" + route],
         new Uri(SiteUrl, route.TrimStart('/')));
+
+    public static SiteRoute MarkdownToPdf { get; } = Read("/markdown-to-pdf");
 }

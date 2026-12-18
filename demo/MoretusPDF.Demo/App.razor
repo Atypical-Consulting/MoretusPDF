@@ -12,7 +12,7 @@
         <LayoutView Layout="typeof(MainLayout)">
             <div role="status" class="route-loading flex min-h-[40vh] items-center justify-center gap-3 text-base-content/70">
                 <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-                Loading the PDF reader&hellip;
+                @_loadingLabel&hellip;
             </div>
         </LayoutView>
     </Navigating>
@@ -36,24 +36,40 @@
         "System.Text.Encoding.CodePages.wasm",
     ];
 
+    /// <summary>The Markdown parser, needed only by the Markdown tool (<see cref="ToolInfo.NeedsMarkdown"/>): left out of the boot download the same way.</summary>
+    private static readonly string[] MarkdownAssemblies = ["Markdig.wasm"];
+
     private bool _pdfReaderLoaded;
+    private bool _markdownLoaded;
+    private string _loadingLabel = "Loading the PDF reader";
 
     private async Task OnNavigateAsync(NavigationContext context)
     {
-        if (_pdfReaderLoaded || ToolCatalog.FindByPath(context.Path) is not { NeedsPdfReader: true } tool)
+        ToolInfo? tool = ToolCatalog.FindByPath(context.Path);
+        _loadingLabel = tool is { NeedsMarkdown: true, NeedsPdfReader: false } ? "Loading the Markdown parser" : "Loading the PDF reader";
+        if (tool is { NeedsPdfReader: true } && !_pdfReaderLoaded)
         {
-            return;
+            _pdfReaderLoaded = await LoadAsync(PdfReaderAssemblies, "PDF reader", tool);
         }
 
+        if (tool is { NeedsMarkdown: true } && !_markdownLoaded)
+        {
+            _markdownLoaded = await LoadAsync(MarkdownAssemblies, "Markdown parser", tool);
+        }
+    }
+
+    private async Task<bool> LoadAsync(string[] assemblies, string what, ToolInfo tool)
+    {
         try
         {
-            await AssemblyLoader.LoadAssembliesAsync(PdfReaderAssemblies);
-            _pdfReaderLoaded = true;
+            await AssemblyLoader.LoadAssembliesAsync(assemblies);
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The page still opens; reading a PDF then fails with the tool's own message, and the next visit tries again.
-            Logger.LogError(exception, "The PDF reader for {Tool} could not be loaded.", tool.Title);
+            // The page still opens; using it then fails with the tool's own message, and the next visit tries again.
+            Logger.LogError(exception, "The {What} for {Tool} could not be loaded.", what, tool.Title);
+            return false;
         }
     }
 }

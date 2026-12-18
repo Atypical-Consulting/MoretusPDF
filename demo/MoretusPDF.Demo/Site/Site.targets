@@ -49,6 +49,11 @@
                Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
                Heading="Images to PDF"
                Lead="Turn PNG, JPEG and SVG files into one PDF, one image per page. SVG stays vector. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/markdown-to-pdf"
+               Title="Markdown to PDF, live preview · MoretusPDF Studio"
+               Description="Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. It runs in your browser: nothing is uploaded."
+               Heading="Markdown to PDF"
+               Lead="Write or paste Markdown and watch the PDF update as you type. Headings, lists, links, tables and code are typeset in your browser: nothing is uploaded." />
     <SiteRoute Include="/inspect"
                Title="Inspect, read and repair a PDF · MoretusPDF Studio"
                Description="See what a PDF contains: pages, version, metadata, fonts, images and bookmarks. Extract its text or repair it. Your file is read by this page only."
