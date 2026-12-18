@@ -48,4 +48,13 @@ public sealed class OrganizeCodeTests
         Assert.Contains("byte[] pdf2 = File.ReadAllBytes(\"pdf.pdf\");", code, StringComparison.Ordinal);
         Assert.Contains("byte[] pdf3 = File.ReadAllBytes(\"pdf\");", code, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_file_named_after_a_keyword_gets_a_variable_that_compiles()
+    {
+        string code = OrganizeCode.Build(new OrganizePlan([Source("new.pdf", 1, "A"), Source("class.pdf", 1, "B")], [new(0, 1), new(1, 1)]), "out.pdf");
+
+        Assert.Contains("byte[] newPdf = File.ReadAllBytes(\"new.pdf\");", code, StringComparison.Ordinal);
+        Assert.Contains("byte[] classPdf = File.ReadAllBytes(\"class.pdf\");", code, StringComparison.Ordinal);
+    }
 }

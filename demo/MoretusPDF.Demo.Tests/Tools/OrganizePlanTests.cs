@@ -191,4 +191,49 @@ public sealed class OrganizePlanTests
         [.. document.GetPage(page).GetAnnotations()
             .Where(annotation => annotation.Type == UglyToad.PdfPig.Annotations.AnnotationType.Link)
             .Select(annotation => annotation.Action is UglyToad.PdfPig.Actions.GoToAction goTo ? goTo.Destination.PageNumber : (int?)null)];
+
+    [Fact]
+    public void Compile_imports_each_file_once_however_its_pages_are_interleaved()
+    {
+        OrganizePlan plan = new([Source("a.pdf", 3, "A"), Source("b.pdf", 2, "B")], [new(0, 1), new(1, 1), new(0, 2), new(1, 2), new(0, 3)]);
+
+        OrganizeMerge merge = plan.Compile();
+
+        Assert.Equal("1-3", merge.BasePages.ToString());
+        Assert.Equal([(1, "1-2", 0)], merge.Appended.Select(run => (run.Source, run.Pages.ToString(), run.Rotation)));
+        Assert.Equal("1,4,2,5,3", merge.Order?.ToString());
+        Assert.Equal(["A1", "B1", "A2", "B2", "A3"], ReadBack(Merge(plan, "interleaved-once")).Select(page => page.Text));
+    }
+
+    [Fact]
+    public void Links_of_an_appended_file_survive_interleaving()
+    {
+        byte[] handbook = OrganizeSamples.Handbook();
+        PdfValidation.Validate(handbook, "organize-handbook");
+        OrganizeSource main = Source("main.pdf", 7, "M");
+
+        // main.pdf has the most pages, so it is the base; the handbook's contents and two of its chapters are
+        // appended between its pages, the "Working hours" chapter left out.
+        OrganizePlan plan = new(
+            [main, new OrganizeSource("handbook.pdf", handbook, 6)],
+            [new(0, 1), new(1, 1), new(0, 2), new(1, 3), new(0, 3), new(1, 4), new(0, 4), new(0, 5), new(0, 6), new(0, 7)]);
+
+        using PdfDocument result = PdfText.Open(Merge(plan, "appended-links"));
+        Assert.StartsWith("Staff handbook", result.GetPage(2).Text, StringComparison.Ordinal);
+        IReadOnlyList<int?> targets = LinkTargets(result, 2);
+        Assert.Equal(3, targets.Count);
+        Assert.Equal([4, 6], targets.OfType<int>().Order());
+    }
+
+    [Fact]
+    public void A_page_turned_unlike_the_rest_of_its_file_loses_its_links()
+    {
+        // The documented limit: a MergeDocument has one rotation, so the turned contents page is imported on its own.
+        OrganizePlan plan = new([new OrganizeSource("handbook.pdf", OrganizeSamples.Handbook(), 6)], [new(0, 1, 90), new(0, 2), new(0, 3), new(0, 4)]);
+
+        Assert.Equal([(0, "1", 90)], plan.Compile().Appended.Select(run => (run.Source, run.Pages.ToString(), run.Rotation)));
+        using PdfDocument result = PdfText.Open(Merge(plan, "turned-links"));
+        Assert.Equal(90, result.GetPage(1).Rotation.Value);
+        Assert.All(LinkTargets(result, 1), Assert.Null);
+    }
 }

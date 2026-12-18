@@ -73,8 +73,10 @@ public static class OrganizeCode
     }
 
     private static string Describe(string fileName) => fileName.Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
-
-    /// <summary>A camelCase C# identifier from a file name: "budget-2027.pdf" gives "budget2027".</summary>
+    /// <summary>
+    /// A camelCase C# identifier from a file name: "budget-2027.pdf" gives "budget2027"; a name C# reserves, such as
+    /// "new.pdf", gives "newPdf".
+    /// </summary>
     private static string Identifier(string fileName)
     {
         StringBuilder name = new();
@@ -93,8 +95,22 @@ public static class OrganizeCode
         }
 
         string identifier = name.ToString();
-        return identifier.Length == 0 || char.IsAsciiDigit(identifier[0]) ? $"file{identifier}" : identifier;
+        return identifier.Length == 0 || char.IsAsciiDigit(identifier[0]) ? $"file{identifier}"
+            : Keywords.Contains(identifier) ? $"{identifier}Pdf"
+            : identifier;
     }
+
+    /// <summary>The C# keywords no variable may be named after.</summary>
+    private static readonly HashSet<string> Keywords = new(StringComparer.Ordinal)
+    {
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
+        "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
+        "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
+        "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+        "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof",
+        "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong",
+        "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+    };
 
     private static string Literal(string text) =>
         "\"" + text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)

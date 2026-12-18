@@ -571,10 +571,7 @@
             return;
         }
 
-        _busy = true;
-        _error = null;
-        await Task.Delay(1); // Blazor renders the busy state at this await; exporting then holds the only WebAssembly thread
-
+        // Everything the export reads is taken now: a click handled during the yield below must not change it.
         PageList pages = _pages!;
         OrganizeExportOptions options = new()
         {
@@ -586,6 +583,11 @@
             Ranges = _ranges,
         };
         int version = _version;
+
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; exporting then holds the only WebAssembly thread
+
         try
         {
             Stopwatch watch = Stopwatch.StartNew();

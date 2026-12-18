@@ -24,14 +24,18 @@ public sealed record OrganizeRun(int Source, PageSelection Pages, int Rotation);
 
 /// <summary>
 /// The <see cref="PdfMerger"/> calls that make a plan's PDF. The first pass merges the base file (its kept pages,
-/// one rotation, with its bookmarks, named destinations, layers and information) and appends the other runs; when that
-/// order is not the plan's, a second pass merges the result alone with <see cref="Order"/> as its page selection.
+/// one rotation, with its bookmarks, named destinations, layers and information) and appends the other runs, each
+/// file once; when that order is not the plan's, a second pass merges the result alone with <see cref="Order"/> as its
+/// page selection.
 /// Pages are copied, never redrawn, in both passes.
 /// </summary>
 /// <param name="BaseSource">Index of the base file: the file with the most pages in the plan.</param>
 /// <param name="BasePages">The base file's pages taken in the first pass, in plan order.</param>
 /// <param name="BaseRotation">Clockwise degrees added to every one of them.</param>
-/// <param name="Appended">The other pages, in plan order, one run per stretch of the same file and rotation.</param>
+/// <param name="Appended">
+/// Each other file's pages as one run, files in order of first appearance; then the pages turned unlike the rest of
+/// their file, one run per stretch of the same file and rotation.
+/// </param>
 /// <param name="Order">The second pass's page selection, or null when the first pass is already in plan order.</param>
 public sealed record OrganizeMerge(int BaseSource, PageSelection BasePages, int BaseRotation, IReadOnlyList<OrganizeRun> Appended, PageSelection? Order);
 
@@ -120,10 +124,13 @@ public sealed class OrganizePlan
     }
 
     /// <summary>
-    /// Maps the plan onto <see cref="PdfMerger"/>. The base is the file with the most pages in the plan (the first to
-    /// appear on a tie): it is the one whose bookmarks, named destinations and information the result keeps, since
-    /// <see cref="PdfMerger"/> carries only the base document's. Its pages that share the rotation most of them have
-    /// (the first one's on a tie) stay in the base; every other page is appended.
+    /// Maps the plan onto <see cref="PdfMerger"/>. Each file is imported once with the rotation most of its pages
+    /// have (the first one's on a tie), so links between its pages keep their targets however the pages are
+    /// interleaved; the second pass then sets the order. The base is the file with the most pages in the plan (the
+    /// first to appear on a tie): its bookmarks, named destinations and information are the ones the result keeps,
+    /// since <see cref="PdfMerger"/> carries only the base document's. A page turned unlike the rest of its file is
+    /// imported on its own, because a <see cref="MergeDocument"/> has one rotation: links to or from it lose their
+    /// target, and a bookmark to it is dropped.
     /// </summary>
     /// <exception cref="InvalidOperationException">The plan has no page.</exception>
     public OrganizeMerge Compile()
@@ -133,45 +140,57 @@ public sealed class OrganizePlan
             throw new InvalidOperationException("There is no page to put in the PDF.");
         }
 
-        int baseSource = Pages
-            .Select((page, position) => (page, position))
-            .GroupBy(item => item.page.Source)
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Min(item => item.position))
-            .First().Key;
-        int baseRotation = Pages
-            .Select((page, position) => (page, position))
-            .Where(item => item.page.Source == baseSource)
-            .GroupBy(item => item.page.Rotation)
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Min(item => item.position))
-            .First().Key;
+        int[] sources = [.. Pages.Select(page => page.Source).Distinct()];
+        int baseSource = Majority(Pages.Select(page => page.Source));
+        Dictionary<int, int> rotation = sources.ToDictionary(source => source, source => Majority(Pages.Where(page => page.Source == source).Select(page => page.Rotation)));
+        bool InMain(int position) => Pages[position].Rotation == rotation[Pages[position].Source];
+        IEnumerable<int> MainOf(int source) => Enumerable.Range(0, Pages.Count).Where(position => Pages[position].Source == source && InMain(position));
 
-        bool InBase(OrganizePage page) => page.Source == baseSource && page.Rotation == baseRotation;
-        List<OrganizePage> kept = [.. Pages.Where(InBase)];
-        List<OrganizePage> rest = [.. Pages.Where(page => !InBase(page))];
-
+        // The first pass, as plan positions: the base file's pages, each other file's pages (files in order of first
+        // appearance), then the pages turned unlike the rest of their file, in plan order.
+        List<int> pool = [.. MainOf(baseSource)];
         List<OrganizeRun> runs = [];
-        for (int start = 0; start < rest.Count;)
+        foreach (int source in sources.Where(source => source != baseSource))
         {
+            int[] main = [.. MainOf(source)];
+            runs.Add(new OrganizeRun(source, Selection(main.Select(position => Pages[position].Page)), rotation[source]));
+            pool.AddRange(main);
+        }
+
+        int[] others = [.. Enumerable.Range(0, Pages.Count).Where(position => !InMain(position))];
+        for (int start = 0; start < others.Length;)
+        {
+            OrganizePage first = Pages[others[start]];
             int end = start;
-            while (end + 1 < rest.Count && rest[end + 1].Source == rest[start].Source && rest[end + 1].Rotation == rest[start].Rotation)
+            while (end + 1 < others.Length && Pages[others[end + 1]].Source == first.Source && Pages[others[end + 1]].Rotation == first.Rotation)
             {
                 end++;
             }
 
-            runs.Add(new OrganizeRun(rest[start].Source, Selection(rest.Skip(start).Take(end - start + 1).Select(page => page.Page)), rest[start].Rotation));
+            runs.Add(new OrganizeRun(first.Source, Selection(others[start..(end + 1)].Select(position => Pages[position].Page)), first.Rotation));
             start = end + 1;
         }
 
-        // Where each page of the plan lands after the first pass: the base pages first, then the appended ones.
-        int nextKept = 0;
-        int nextRest = kept.Count;
-        int[] order = [.. Pages.Select(page => InBase(page) ? ++nextKept : ++nextRest)];
-        bool inOrder = order.Select((value, index) => value == index + 1).All(same => same);
+        pool.AddRange(others);
 
-        return new OrganizeMerge(baseSource, Selection(kept.Select(page => page.Page)), baseRotation, runs, inOrder ? null : Selection(order));
+        // Where each page of the plan lands after the first pass.
+        int[] order = new int[Pages.Count];
+        for (int index = 0; index < pool.Count; index++)
+        {
+            order[pool[index]] = index + 1;
+        }
+
+        bool inOrder = order.Select((value, index) => value == index + 1).All(same => same);
+        return new OrganizeMerge(baseSource, Selection(MainOf(baseSource).Select(position => Pages[position].Page)), rotation[baseSource], runs, inOrder ? null : Selection(order));
     }
+
+    /// <summary>The value that occurs most, the first to occur on a tie.</summary>
+    private static int Majority(IEnumerable<int> values) =>
+        values.Select((value, position) => (value, position))
+            .GroupBy(item => item.value)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Min(item => item.position))
+            .First().Key;
 
     /// <summary>The PDF: <see cref="Compile"/> run through <see cref="PdfMerger"/>.</summary>
     /// <exception cref="InvalidOperationException">The plan has no page.</exception>
