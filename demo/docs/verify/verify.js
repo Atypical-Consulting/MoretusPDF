@@ -437,7 +437,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-layout.png'), fullPage: true });
     await page.getByRole('radio', { name: 'Booklet' }).check();
     await page.getByRole('button', { name: /^lay out pages/i }).first().click();
-    await page.getByText(/5 pages laid out on 4 sheets \(3 blank\)/).first().waitFor({ timeout: 30000 });
+    await page.getByText(/5 pages laid out on 4 sides \(3 blank\), printed on 2 sheets/).first().waitFor({ timeout: 30000 });
     check('page layout booklet pads 5 pages to 8 slots (3 blank)', true);
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 30000, predicate: d => /booklet\.pdf$/.test(d.suggestedFilename()) }),
