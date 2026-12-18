@@ -17,7 +17,8 @@ namespace MoretusPDF.Demo.Tests;
 /// </summary>
 public sealed class PdfPageCountTests
 {
-    private static readonly Dictionary<string, Func<byte[]>> Documents = new Dictionary<string, Func<byte[]>>
+    /// <summary>Every document the Studio can generate, by name; sample documents are named "sample-{id}".</summary>
+    internal static readonly Dictionary<string, Func<byte[]>> Documents = new Dictionary<string, Func<byte[]>>
     {
         ["hello"] = () => Hello().GeneratePdf(),
         ["invoice-sample"] = () => new InvoiceDocument(InvoiceSamples.Create()).GeneratePdf(),

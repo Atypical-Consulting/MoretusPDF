@@ -11,14 +11,18 @@ const skipped = new Set(['dotnetjs', 'configuration', 'manifest']);
 // No "cache: 'no-cache'" as in the documented sample: the file names carry a content hash, so the browser
 // cache may serve them as Blazor's own loader lets it (a revalidation per file made a reload four times slower).
 async function loadBrotli(type, defaultUri, integrity) {
-    const response = await fetch(defaultUri + '.br');
-    if (!response.ok) {
-        // Not published with compression: the uncompressed file, checked as Blazor would.
-        return fetch(defaultUri, { integrity });
+    try {
+        const response = await fetch(defaultUri + '.br');
+        if (response.ok) {
+            const bytes = BrotliDecode(new Int8Array(await response.arrayBuffer()));
+            const contentType = type === 'dotnetwasm' ? 'application/wasm' : 'application/octet-stream';
+            return new Response(bytes, { headers: { 'content-type': contentType } });
+        }
+    } catch {
+        // A failed .br download or a corrupt one: fall through to the uncompressed file.
     }
-    const bytes = BrotliDecode(new Int8Array(await response.arrayBuffer()));
-    const contentType = type === 'dotnetwasm' ? 'application/wasm' : 'application/octet-stream';
-    return new Response(bytes, { headers: { 'content-type': contentType } });
+    // Not published with compression, or the .br file failed: the uncompressed file, checked as Blazor would.
+    return fetch(defaultUri, { integrity });
 }
 
 Blazor.start({

@@ -36,7 +36,8 @@ const server = http.createServer((req, res) => {
   let file = path.join(root, url);
   if (url.endsWith('/')) file = path.join(file, 'index.html');
   let status = 200;
-  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const rel = path.relative(root, file); // "/../<root>-sibling/x" passes a startsWith(root) test
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     status = 404;
     file = path.join(root, 'MoretusPDF', '404.html');
   }

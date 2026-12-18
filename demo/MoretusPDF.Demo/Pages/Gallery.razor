@@ -3,6 +3,7 @@
 @using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Samples
+@implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<Gallery> Logger
@@ -100,6 +101,7 @@
     private bool _busy;
     private int _tab;
     private bool _generate;
+    private bool _disposed;
 
     /// <summary>The sample id from the address, e.g. "pdfa-letter".</summary>
     [Parameter] public string? Id { get; set; }
@@ -153,9 +155,9 @@
 
         // Generates as soon as the fonts arrive; Typography also waits for the weight only it uses.
         bool fontsReady = await Fonts.WaitAsync(DemoFonts.SampleNeedsExtras(sample.Id));
-        if (sample != _sample)
+        if (_disposed || sample != _sample)
         {
-            return; // another sample was picked meanwhile and has its own run
+            return; // the visitor left, or another sample was picked meanwhile and has its own run
         }
 
         if (!fontsReady)
@@ -200,4 +202,6 @@
             await Interop.DownloadAsync($"{_sample.Id}.pdf", _result.Pdf);
         }
     }
+
+    public void Dispose() => _disposed = true;
 }

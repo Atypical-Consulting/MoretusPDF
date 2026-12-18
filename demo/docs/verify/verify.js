@@ -16,7 +16,8 @@ const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   let file = path.join(root, url);
   if (url.endsWith('/')) file = path.join(file, 'index.html');
-  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const rel = path.relative(root, file); // "/../<root>-sibling/x" passes a startsWith(root) test
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404, { 'content-type': 'text/html' });
     return res.end(fs.readFileSync(path.join(root, 'MoretusPDF', '404.html')));
   }
@@ -73,6 +74,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'home.png'), fullPage: true });
     check('home loads', true, await page.getByRole('heading', { level: 1 }).first().innerText());
+    // The footer names the commit the site was built from: "main · 1234abc", linking to the full hash.
+    const commit = page.locator('footer a[title^="Built from commit"]').first();
+    const label = (await commit.evaluate(a => a.firstChild.textContent)).trim(); // without the sr-only suffix
+    const href = await commit.getAttribute('href');
+    check('footer links the build commit', /· [0-9a-f]{7}$/.test(label) && /\/commit\/[0-9a-f]{40}$/.test(href), `${label} -> ${href}`);
     await checkHighlighted('home Hello.cs', page.locator('pre[aria-label="Example C# code"]'), page.getByRole('button', { name: 'Copy the example code' }));
     await page.getByRole('button', { name: /run this code/i }).click({ timeout: 60000 });
     const stats = page.locator('[data-testid="generation-stats"]').first();
@@ -86,6 +92,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.goto(`${base}/MoretusPDF/invoice`);
     await page.getByRole('button', { name: /load sample/i }).first().waitFor({ timeout: 60000 });
     check('invoice deep link reload boots the app', true, `${Date.now() - t0} ms to interactive`);
+    // The first preview is automatic: it must appear before any click.
+    await page.waitForFunction(() => /\d+ ms/.test(document.querySelector('[data-testid="generation-stats"]')?.innerText ?? ''), null, { timeout: 60000 });
+    const auto = (await page.locator('[data-testid="generation-stats"]').first().innerText()).replace(/\s+/g, ' ').trim();
+    check('invoice previews on load without a click', /\d+ ms/.test(auto), auto);
     await page.getByRole('button', { name: /load sample/i }).first().click();
     // Loading the sample over a draft asks for confirmation first.
     const confirm = page.getByRole('button', { name: /load the sample/i });
@@ -159,6 +169,35 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     check('no horizontal overflow on mobile (invoice)', !overflow);
     await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
+  // The extra font fails to download: Typography says so, and picking it again once the network is back generates
+  // it. A context of its own, so the expected errors stay out of the checks above and below.
+  await step('extra font failure and retry', async () => {
+    const failing = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    try {
+      const p = await failing.newPage();
+      await p.route('**/fonts/Roboto-Light.ttf', route => route.abort());
+      await p.goto(`${base}/MoretusPDF/gallery/typography`);
+      await p.locator('#sample-detail').getByText(/could not be downloaded/i).waitFor({ timeout: 60000 });
+      check('typography reports a failed extra font', (await p.locator('#sample-detail iframe').count()) === 0);
+      await p.unroute('**/fonts/Roboto-Light.ttf');
+      // No retry button: picking another sample, then Typography again, downloads the extra font again.
+      await p.locator('nav[aria-label="Samples"] a[href$="gallery/svg-vectors"]').click();
+      await p.locator('#sample-detail [data-testid="generation-stats"] code').waitFor({ timeout: 60000 });
+      await p.locator('nav[aria-label="Samples"] a[href$="gallery/typography"]').click();
+      await p.locator('#sample-heading', { hasText: 'Typography' }).waitFor({ timeout: 30000 });
+      await p.waitForFunction(() => {
+        const detail = document.querySelector('#sample-detail');
+        const code = detail?.querySelector('[data-testid="generation-stats"] code');
+        return /could not be/i.test(detail?.innerText ?? '') || (code && detail.querySelector('iframe'));
+      }, null, { timeout: 60000 });
+      const failed = await p.locator('#sample-detail').getByText(/could not be/i).count();
+      const stats = (await p.locator('#sample-detail [data-testid="generation-stats"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      check('typography generates once the extra font downloads', !failed && /\d+ ms/.test(stats), stats);
+    } finally {
+      await failing.close();
+    }
   });
 
   // Home, invoice and gallery never need PdfPig: it must not have been downloaded so far.
