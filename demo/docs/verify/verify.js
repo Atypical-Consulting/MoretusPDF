@@ -415,8 +415,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 
       // Installable: Chrome's own verdict, and the icons the manifest names, at their declared sizes.
       const cdp = await offline.newCDPSession(p);
-      const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
-      check('Chrome reports the site installable', installabilityErrors.length === 0, installabilityErrors.map(e => e.errorId).join(', '));
+      // Playwright's contexts are incognito-like, which Chrome reports as such: that one says nothing about the site.
+      const installability = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito');
+      const manifestErrors = (await cdp.send('Page.getAppManifest')).errors.map(e => e.message);
+      check('Chrome reports the site installable', installability.length === 0 && manifestErrors.length === 0, [...installability, ...manifestErrors].join(', '));
       const manifestUrl = await p.evaluate(() => document.querySelector('link[rel="manifest"]')?.href);
       const manifest = await (await offline.request.get(manifestUrl)).json();
       const icons = [];
@@ -435,9 +437,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       pwa.hits = [];
       await p.goto(`${base}/MoretusPDF/`);
       await booted(p);
+      // Every boot file named after its content comes from the cache. blazor.webassembly.js is the one _framework file
+      // the SDK publishes without a content hash: like the page, it is fetched first, so the two always match.
       const framework = pwa.hits.filter(u => u.includes('/_framework/'));
-      check('a repeat visit takes the boot files from the cache', pwa.hits.length > 0 && framework.length === 0,
-        `${pwa.hits.length} requests to the server, ${framework.length} under _framework ${framework.slice(0, 3).join(' ')}`);
+      const hashed = framework.filter(u => /\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(u));
+      check('a repeat visit takes the boot files from the cache', pwa.hits.length > 0 && hashed.length === 0 && framework.every(u => u.endsWith('/blazor.webassembly.js')),
+        `${pwa.hits.length} requests to the server, ${hashed.length} for a hashed boot file; under _framework: ${framework.join(' ')}`);
 
       // The server is gone: every route, and a deep link GitHub Pages would answer with 404.html, starts from the cache.
       pwa.offline = true;
