@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/page-layout"
+               Title="Page layout: N-up, booklet, fit to A4 · MoretusPDF Studio"
+               Description="Lay out a PDF for printing: several pages per sheet, a folded booklet or every page fitted to A4 or Letter. Done in your browser: nothing is uploaded."
+               Heading="Page layout"
+               Lead="Lay out a PDF for printing: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. The file is read by this page only: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

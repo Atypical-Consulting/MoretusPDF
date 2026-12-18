@@ -180,7 +180,7 @@ public sealed class PageLayoutTests
         // A5 portrait, a wide landscape page and a square one.
         byte[] source = Source(3, PageSizes.A5, new PageSize(600, 300), new PageSize(300, 300));
 
-        byte[] pdf = PageLayout.Create(source, new PageLayoutOptions { Mode = LayoutMode.Fit, Paper = Paper.Letter });
+        byte[] pdf = PageLayout.Create(source, new PageLayoutOptions { Mode = LayoutMode.Fit, Paper = PaperFormat.Letter });
 
         PdfValidation.Validate(pdf, "page-layout-fit");
         IReadOnlyList<Page> pages = Pages(pdf, out PdfDocument document);
@@ -223,7 +223,7 @@ public sealed class PageLayoutTests
     [Fact]
     public void Letter_paper_is_used_for_n_up()
     {
-        byte[] pdf = PageLayout.Create(Source(2), new PageLayoutOptions { Mode = LayoutMode.NUp, PagesPerSheet = 2, Paper = Paper.Letter });
+        byte[] pdf = PageLayout.Create(Source(2), new PageLayoutOptions { Mode = LayoutMode.NUp, PagesPerSheet = 2, Paper = PaperFormat.Letter });
 
         PdfValidation.Validate(pdf, "page-layout-letter");
         using PdfDocument document = PdfText.Open(pdf);
@@ -289,5 +289,23 @@ public sealed class PageLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(3)));
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(4, gap: -1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(4, gap: 500)));
+    }
+
+    [Fact]
+    public void The_sample_is_a_five_page_pdf_and_the_code_shown_follows_the_settings()
+    {
+        byte[] sample = PageLayoutSamples.Create();
+
+        PdfValidation.Validate(sample, "page-layout-sample");
+        Assert.Equal(PageLayoutSamples.PageCount, PdfText.Pages(sample).Count);
+        string fourUp = PageLayoutCode.For(new PageLayoutOptions { PagesPerSheet = 4 });
+        string sixUp = PageLayoutCode.For(new PageLayoutOptions { PagesPerSheet = 6, Order = ReadingOrder.ColumnFirst, Borders = true, Paper = PaperFormat.Letter });
+        Assert.Contains("columns = 2, rows = 2", fourUp, StringComparison.Ordinal);
+        Assert.Contains("columns = 3, rows = 2", sixUp, StringComparison.Ordinal);
+        Assert.Contains("PageSizes.Letter", sixUp, StringComparison.Ordinal);
+        Assert.Contains("Border(", sixUp, StringComparison.Ordinal);
+        Assert.DoesNotContain("Border(", fourUp, StringComparison.Ordinal);
+        Assert.Contains("padded", PageLayoutCode.For(new PageLayoutOptions { Mode = LayoutMode.Booklet }), StringComparison.Ordinal);
+        Assert.Contains("PageOverlay.Measure", PageLayoutCode.For(new PageLayoutOptions { Mode = LayoutMode.Fit }), StringComparison.Ordinal);
     }
 }

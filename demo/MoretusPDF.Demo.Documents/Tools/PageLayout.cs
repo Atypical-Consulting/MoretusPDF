@@ -20,7 +20,7 @@ public enum LayoutMode
 }
 
 /// <summary>The paper the pages are laid out on.</summary>
-public enum Paper
+public enum PaperFormat
 {
     /// <summary>ISO A4, 210 x 297 mm.</summary>
     A4,
@@ -36,7 +36,7 @@ public sealed record PageLayoutOptions
     public LayoutMode Mode { get; init; } = LayoutMode.NUp;
 
     /// <summary>The paper of the output.</summary>
-    public Paper Paper { get; init; } = Paper.A4;
+    public PaperFormat Paper { get; init; } = PaperFormat.A4;
 
     /// <summary>N-up only: 2, 4, 6 or 9 pages per sheet.</summary>
     public int PagesPerSheet { get; init; } = 4;
@@ -93,7 +93,7 @@ public static class PageLayout
             throw new InvalidDataException($"This PDF has {pages.Count} pages: the layout tool takes up to {MaxPages}.");
         }
 
-        PageSize sheet = options.Paper == Paper.A4 ? PageSizes.A4 : PageSizes.Letter;
+        PageSize sheet = options.Paper == PaperFormat.A4 ? PageSizes.A4 : PageSizes.Letter;
         Document document = options.Mode switch
         {
             LayoutMode.NUp => Grids(pdf, sheet, options, Imposition.NUp(pages.Count, options.PagesPerSheet, options.Order), Imposition.Grid(options.PagesPerSheet), Imposition.IsLandscape(options.PagesPerSheet)),

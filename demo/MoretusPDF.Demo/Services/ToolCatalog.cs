@@ -66,6 +66,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("page-layout", "Page layout", "Organize", "/page-layout", "layout",
+            "Print-ready layouts: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. Vector pages stay sharp.",
+            ["n-up", "booklet", "imposition", "print", "a4", "letter", "pages per sheet", "fit", "resize", "paper"])
+        {
+            Action = "Lay out pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])

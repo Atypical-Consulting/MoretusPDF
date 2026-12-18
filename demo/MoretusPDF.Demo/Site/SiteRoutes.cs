@@ -31,6 +31,8 @@ public static class SiteRoutes
 
     public static SiteRoute Merge { get; } = Read("/merge");
 
+    public static SiteRoute PageLayout { get; } = Read("/page-layout");
+
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
     private static SiteRoute Read(string route) => new(
