@@ -444,8 +444,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     // The picker opens from the keyboard: the drop zone is a native file input.
     const dropInput = page.locator('input[name="pdf-files"]');
     await dropInput.focus();
-    const chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')]).then(([c]) => c, () => null);
-    check('Enter on the drop zone opens the file picker', !!chooser && chooser.isMultiple());
+    const focused = await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'pdf-files', null, { timeout: 10000 }).then(() => true, () => false);
+    const chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.keyboard.press('Enter')]).then(([c]) => c, () => null);
+    check('Enter on the drop zone opens the file picker', focused && !!chooser && chooser.isMultiple(), `focused: ${focused}, picker: ${!!chooser}`);
 
     const pdfFile = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));
     await page.locator('input[name="pdf-files"]').setInputFiles([
@@ -457,6 +458,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('the drop zone takes the PDF and shows its size', added.includes(`${pdfFile} (`) && /\(\d[\d.,]* (bytes|KB|MB)\)/.test(added), added);
     check('the drop zone names the file it turned away', await page.getByText('notes.txt is not a PDF file.').isVisible());
     check('the merge list holds both PDFs', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 2);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'merge-received.png'), fullPage: true });
     // The cap counts the files already there: 2 held, 29 picked, 28 fit.
     const pdfBytes = fs.readFileSync(path.join(shots, '..', pdfFile));
     await dropInput.setInputFiles(Array.from({ length: 29 }, (_, i) => ({ name: `copy-${i + 1}.pdf`, mimeType: 'application/pdf', buffer: pdfBytes })));
@@ -464,7 +466,6 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('the drop zone keeps the merge under 30 files and says how many it left out', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 30);
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     check('Clear also clears the drop zone messages', (await page.getByText('1 more file was left out').count()) === 0 && (await page.locator('[data-testid="drop-zone-added"]').count()) === 0);
-    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'merge-received.png'), fullPage: true });
   });
 
   // The app keeps the head in step: once it runs, each route has one canonical URL and its own title, also after an
