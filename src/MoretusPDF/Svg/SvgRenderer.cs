@@ -674,6 +674,17 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             return null;
         }
 
+        // The viewer paints one tile per cell across the painted area, so the cells are counted
+        // (in the shape's space, through the patternTransform) before anything is written. A tile
+        // too small to be written (nine decimals) or a singular transformation paints nothing.
+        double cellWidth = tileWidth * Math.Sqrt((pattern.Transform.A * pattern.Transform.A) + (pattern.Transform.B * pattern.Transform.B));
+        double cellHeight = tileHeight * Math.Sqrt((pattern.Transform.C * pattern.Transform.C) + (pattern.Transform.D * pattern.Transform.D));
+        double tiles = Math.Max(1, Math.Ceiling(width / cellWidth)) * Math.Max(1, Math.Ceiling(height / cellHeight));
+        if (tileWidth >= 5e-10 && tileHeight >= 5e-10 && cellWidth > 0 && cellHeight > 0 && !(tiles <= MaxPatternTiles))
+        {
+            throw new InvalidDataException($"SVG pattern would paint more than {MaxPatternTiles} tiles over the shape it fills.");
+        }
+
         Affine content = pattern.ViewBox is (double, double, double, double) viewBox
             ? SvgParser.ViewBoxTransform(pattern.PreserveAspectRatio, viewBox, tileWidth, tileHeight, flipY: false)
             : pattern.ContentBoundingBox ? new Affine(width, 0, 0, height, 0, 0) : Affine.Identity;
@@ -1020,4 +1031,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     public const int MaxNesting = 512;
 
     private int depth;
+
+    /// <summary>Most tiles one pattern fill or stroke may paint over the bounds of its shape.</summary>
+    public const int MaxPatternTiles = 1_000_000;
 }
