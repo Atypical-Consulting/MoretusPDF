@@ -671,6 +671,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(shots, 'sign.png'), fullPage: true });
 
+    // Leaving the Sign mode drops the pad; coming back gives a fresh one that takes strokes again.
+    await page.locator('#mode-watermark').click();
+    await page.locator('#mode-sign').click();
+    await page.locator('#signature-pad[data-strokes="0"]').waitFor({ timeout: 30000 });
+    await page.locator('#signature-pad').scrollIntoViewIfNeeded();
+    await stroke([[20, 100], [100, 40], [180, 110]]);
+    await page.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '1', null, { timeout: 5000 });
+    check('the pad still takes strokes after a trip to the Watermark mode', !(await page.locator('#apply').isDisabled()));
+
     await page.locator('#kind-type').click();
     await page.getByLabel('Your signature', { exact: true }).fill('Jane Doe');
     check('a typed signature previews and can be applied', (await page.locator('#signature-preview').innerText()) === 'Jane Doe' && !(await page.locator('#apply').isDisabled()));

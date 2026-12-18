@@ -154,15 +154,16 @@ public static partial class Stamp
                     Place(container, options.Placement).Text(options.Text).FontFamily(DemoFonts.Roboto).Italic().FontSize(options.FontSize).FontColor(textColor);
                     break;
                 default:
+                    // The width asked for, kept inside the page; FitArea also keeps a tall image inside the page's height.
                     float width = Math.Min(options.Width, Math.Max(StampOptions.MinWidth, Math.Min(size.Width, size.Height) - (2 * EdgeMargin)));
                     IContainer slot = Place(container, options.Placement).Width(width);
                     if (svg is not null)
                     {
-                        slot.Svg(svg).FitWidth();
+                        slot.Svg(svg).FitArea();
                     }
                     else
                     {
-                        slot.Image(image!).FitWidth();
+                        slot.Image(image!).FitArea();
                     }
 
                     break;
@@ -410,9 +411,11 @@ public static partial class Stamp
         {
             case StampKind.Text:
                 string angle = (-options.Angle).ToString("0.##", CultureInfo.InvariantCulture);
-                code.AppendLine("                // A box turned about its own centre: move it there, turn it, shift it back by half its size.");
+                (float textWidth, float textHeight) = TextBox(options.Text, options.FontSize);
+                code.AppendLine("                // A box wider than the text, turned about its own centre: move it there, turn it, shift it back by half its size.");
+                code.AppendLine("                float boxWidth = " + (textWidth + options.FontSize).ToString("0.##", CultureInfo.InvariantCulture) + "f, boxHeight = " + (options.FontSize * 1.6f).ToString("0.##", CultureInfo.InvariantCulture) + "f;");
                 code.AppendLine(options.Tiled
-                    ? "                foreach ((float x, float y) in TileCentres(sizes[pageNumber - 1])) // a grid of tiles that fit the page"
+                    ? "                foreach ((float x, float y) in TileCentres(sizes[pageNumber - 1], boxWidth, boxHeight, " + angle + "f)) // a grid of tiles that fit the page"
                     : "                (float x, float y) = (sizes[pageNumber - 1].Width / 2, sizes[pageNumber - 1].Height / 2);");
                 if (options.Tiled)
                 {
@@ -438,7 +441,7 @@ public static partial class Stamp
                 string width = options.Width.ToString("0.##", CultureInfo.InvariantCulture);
                 bool svg = !string.IsNullOrWhiteSpace(options.Svg);
                 code.AppendLine("                layers.Layer().Padding(" + EdgeMargin.ToString(CultureInfo.InvariantCulture) + ")" + align + ".Width(" + width + ")");
-                code.AppendLine(svg ? "                    .Svg(stampSvg).FitWidth();" : "                    .Image(stampImage).FitWidth();");
+                code.AppendLine(svg ? "                    .Svg(stampSvg).FitArea();" : "                    .Image(stampImage).FitArea();");
                 break;
         }
 

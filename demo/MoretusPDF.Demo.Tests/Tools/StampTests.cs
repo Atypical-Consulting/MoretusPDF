@@ -169,6 +169,70 @@ public sealed class StampTests
     }
 
     [Fact]
+    public void A_tall_image_stays_inside_the_page()
+    {
+        byte[] result = Run(Source(1), new StampOptions { Kind = StampKind.Image, Image = TallPng(), Placement = StampPlacement.BottomRight, Width = 160 }, "stamp-tall");
+
+        using PdfDocument document = PdfText.Open(result);
+        Page page = document.GetPage(1);
+        IPdfImage image = Assert.Single(page.GetImages());
+
+        Assert.InRange(image.BoundingBox.Bottom, -1, page.Height);
+        Assert.InRange(image.BoundingBox.Top, 0, page.Height + 1);
+        Assert.InRange(image.BoundingBox.Right, 0, page.Width + 1);
+        Assert.True(image.BoundingBox.Right > page.Width * 2 / 3);
+    }
+
+    /// <summary>A 50 by 500 pixel PNG: a tall picture, for the page's height to matter.</summary>
+    private static byte[] TallPng()
+    {
+        const int width = 50;
+        const int height = 500;
+        using MemoryStream raw = new();
+        using (System.IO.Compression.ZLibStream zlib = new(raw, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+        {
+            byte[] row = new byte[1 + (width * 3)];
+            for (int i = 1; i < row.Length; i += 3)
+            {
+                row[i] = 200;
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                zlib.Write(row);
+            }
+        }
+
+        using MemoryStream png = new();
+        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        Chunk(png, "IHDR", [0, 0, 0, width, 0, 0, 0x01, 0xF4, 8, 2, 0, 0, 0]);
+        Chunk(png, "IDAT", raw.ToArray());
+        Chunk(png, "IEND", []);
+        return png.ToArray();
+
+        static byte[] BigEndian(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+
+        static void Chunk(Stream stream, string type, byte[] data)
+        {
+            byte[] name = System.Text.Encoding.ASCII.GetBytes(type);
+            stream.Write(BigEndian((uint)data.Length));
+            stream.Write(name);
+            stream.Write(data);
+            uint crc = 0xFFFFFFFF;
+            foreach (byte b in name.Concat(data))
+            {
+                crc ^= b;
+                for (int k = 0; k < 8; k++)
+                {
+                    crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+                }
+            }
+
+            stream.Write(BigEndian(~crc));
+        }
+    }
+
+    [Fact]
     public void An_svg_stamp_is_drawn_as_vectors()
     {
         byte[] result = Run(Source(1), new StampOptions { Kind = StampKind.Image, Svg = Svg, Placement = StampPlacement.TopRight, Width = 120 }, "stamp-svg");
@@ -278,7 +342,7 @@ public sealed class StampTests
         Assert.Contains("\"1-3\"", text, StringComparison.Ordinal);
         Assert.Contains(".AlignTop().AlignLeft()", signature, StringComparison.Ordinal);
         Assert.Contains(".Italic()", signature, StringComparison.Ordinal);
-        Assert.Contains(".Image(stampImage).FitWidth()", image, StringComparison.Ordinal);
+        Assert.Contains(".Image(stampImage).FitArea()", image, StringComparison.Ordinal);
         Assert.Contains(".Width(90)", image, StringComparison.Ordinal);
     }
 }

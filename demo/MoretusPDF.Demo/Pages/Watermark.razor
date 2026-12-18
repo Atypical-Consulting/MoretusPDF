@@ -65,11 +65,11 @@
 
             <div class="join mt-3 w-full" role="radiogroup" aria-label="What to do">
                 <button type="button" role="radio" aria-checked="@(_mode == Mode.Watermark)" id="mode-watermark"
-                        class="btn join-item flex-1 @(_mode == Mode.Watermark ? "btn-primary" : "btn-outline")" @onclick="() => SetMode(Mode.Watermark)">
+                        class="btn join-item flex-1 @(_mode == Mode.Watermark ? "btn-primary" : "btn-outline")" @onclick="() => SetModeAsync(Mode.Watermark)">
                     Watermark
                 </button>
                 <button type="button" role="radio" aria-checked="@(_mode == Mode.Sign)" id="mode-sign"
-                        class="btn join-item flex-1 @(_mode == Mode.Sign ? "btn-primary" : "btn-outline")" @onclick="() => SetMode(Mode.Sign)">
+                        class="btn join-item flex-1 @(_mode == Mode.Sign ? "btn-primary" : "btn-outline")" @onclick="() => SetModeAsync(Mode.Sign)">
                     Sign
                 </button>
             </div>
@@ -475,11 +475,20 @@
 
     private void Changed() => _version++;
 
-    private void SetMode(Mode mode)
+    private async Task SetModeAsync(Mode mode)
     {
+        bool leavingSign = _mode == Mode.Sign && mode != Mode.Sign;
+        // The mode is set first: the render Blazor runs at the first await must not start a pad on a canvas that is leaving.
         _mode = mode;
-        _placement = mode == Mode.Sign && _placement == StampPlacement.Center ? StampPlacement.BottomRight : _placement;
+        _placement = mode == Mode.Sign
+            ? (_placement == StampPlacement.Center ? StampPlacement.BottomRight : _placement)
+            : (_watermarkKind == StampKind.Image ? StampPlacement.Center : _placement);
         Changed();
+        if (leavingSign)
+        {
+            // Leaving the Sign mode removes the pad's canvas from the page: let go of it, a new one starts on return.
+            await ReleasePadAsync();
+        }
     }
 
     private void SetWatermarkKind(StampKind kind)
@@ -575,7 +584,7 @@
             try
             {
                 _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/signaturepad.js");
-                _self = DotNetObjectReference.Create(this);
+                _self ??= DotNetObjectReference.Create(this);
                 _padHandle = await _module.InvokeAsync<IJSObjectReference>("create", _pad, _self);
             }
             catch (JSException exception)
@@ -691,25 +700,42 @@
         }
     }
 
+    private async Task ReleasePadAsync()
+    {
+        IJSObjectReference? handle = _padHandle;
+        _padHandle = null;
+        _padRequested = false;
+        _strokes = 0;
+        if (handle is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await handle.InvokeVoidAsync("dispose");
+            await handle.DisposeAsync();
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The page or the runtime is already gone: nothing is left to release.
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         Fonts.Changed -= OnFontsChanged;
+        await ReleasePadAsync();
         try
         {
-            if (_padHandle is not null)
-            {
-                await _padHandle.InvokeVoidAsync("dispose");
-                await _padHandle.DisposeAsync();
-            }
-
             if (_module is not null)
             {
                 await _module.DisposeAsync();
             }
         }
-        catch (JSDisconnectedException)
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
         {
-            // The page is already gone.
+            // The page or the runtime is already gone.
         }
 
         _self?.Dispose();
