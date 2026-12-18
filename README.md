@@ -127,6 +127,27 @@ MergeResult result = PdfMerger.Merge(generatedPdf,
 bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as Merge
 ```
 
+Pages can be chosen, reordered, repeated and rotated, and the information dictionary changed, without losing links, annotations or form fields:
+
+```csharp
+MergeResult result = PdfMerger.Merge(scanPdf,
+[
+    MergeGroup.From(null,
+    [
+        new MergeDocument(annexPdf, PageSelection.Parse("1-3,5,8-")),   // 1-based, "8-" runs to the last page
+        new MergeDocument(plansPdf, PageSelection.Of(3, 1, 1), Rotation: 90),
+    ]),
+],
+new MergeOptions
+{
+    BasePages = PageSelection.Of(2, 1),   // bookmarks and named destinations to page 3+ are dropped
+    BaseRotation = 180,                   // added to each page's /Rotate
+    Info = new DocumentInfoOverride { Title = "Dossier", Author = "" },   // null keeps, "" removes
+});
+```
+
+A selected page that a document does not have skips that document with a reason in `result.Skipped` (for the base document, it throws `ArgumentOutOfRangeException`). Links on kept pages that point at a removed page lose their target. `DocumentInfoOverride.ClearAll` drops the whole information dictionary.
+
 `Merge` reads real-world files through PdfPig: object streams, cross-reference streams, incremental updates and files encrypted with an owner password only. It repairs what qpdf and PDFium also repair (a stream `/Length` that is wrong or points to a missing object, a missing trailer) and judges damaged compressed content the way viewers draw it. A file that needs a user password, has a broken page tree, or has no readable content on a page is skipped and reported.
 
 ## Supported API
@@ -146,7 +167,7 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 | Graphics | `Image(byte[] \| Stream \| string path \| Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally` (`UseOriginalImage`, `WithRasterDpi`, `WithCompressionQuality` accepted for compatibility); shared `Image.FromBinaryData/FromFile/FromStream`; `LineHorizontal`, `LineVertical` (`LineColor`); `PdfPage`; `Svg(string markup or path \| SvgImage)` with `FitWidth`, `FitHeight`, `FitArea`, shared `SvgImage.FromFile/FromText` |
 | Colours | `Colors` (full Material palette), `Color` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter takes `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB` |
 | Helpers | `PageSizes` (A, B, C series, envelopes, US and ARCH sizes), `PageSize.Landscape()`/`Portrait()`, `Unit`, `Fonts` (family name constants; the family must still be registered) |
-| Existing PDFs | `PdfMerger.Merge`, `PdfMerger.IsReadable` |
+| Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride` |
 | Compatibility | `Settings` (accepted and ignored, except `CheckIfAllTextGlyphsAreAvailable`/`ThrowOnMissingTextGlyphs`; `UseEnvironmentFonts`/`UseSystemFonts`, `EnableDebugging`/`EnableDetailedLayoutErrors`), `LicenseType`, `DocumentSettings.Default`; `DocumentLayoutException`, `DocumentComposeException` and `DocumentDrawingException` in `MoretusPDF.Drawing.Exceptions` |
 
 Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow translated, rotated, scaled and flipped content, whether `Hyperlink` is set inside or outside the transform.
@@ -204,6 +225,8 @@ Layout and links:
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
 - Files that need a user password are skipped; MoretusPDF does not decrypt them.
+- The merge result keeps the base document's information dictionary but not its XMP metadata packet, so it is not PDF/A. Bookmarks and named destinations come from the base document only; links inside an external document are kept and point at its copied pages.
+- Rotation is limited to quarter turns added to `/Rotate`; page content, boxes and annotations are never rewritten.
 
 Output:
 - PDF/A-2b only (`DocumentSettings.PDFA_Conformance = PDFA_Conformance.PDFA_2B`, deterministic, validated with veraPDF); no other PDF/A level, PDF/UA, encryption, attachments, images or SVG output; only PDF.

@@ -29,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+Existing PDFs:
+- `PdfMerger.Merge(basePdf, groups, MergeOptions)` chooses the base pages to keep (`BasePages`), adds a quarter-turn rotation to them (`BaseRotation`) and changes the information dictionary (`Info`, a `DocumentInfoOverride` whose fields keep the value when null, remove it when empty and replace it otherwise; `ClearAll` drops the dictionary). `MergeGroup.From(separator, items, name)` takes `MergeDocument(Pdf, Pages, Rotation)` items, so each external PDF can be cut, reordered, repeated and rotated too. `PageSelection.Of(3, 1, 1)` and `PageSelection.Parse("1-3,5,8-")` give the 1-based pages. Only the selected pages and what they use are written, links and annotations included: a form field keeps only the widgets of kept pages, a page selected twice gets its own copy of its annotations, and an information entry that is removed or replaced is not copied at all. Bookmarks to a removed page are dropped (their children take their place), named destinations to it are dropped, and links on kept pages that pointed at it lose their target. A selected page a document does not have skips that document with a reason (the base document throws `ArgumentOutOfRangeException`). The existing `Merge(basePdf, groups)` writes the same bytes as before.
+
 Layout:
 - `Decoration` (`Before`, `Content`, `After`): a block drawn above and a block drawn below the content on every page the content spans.
 - `Grid` (`Columns`, `Spacing`, `HorizontalSpacing`, `VerticalSpacing`, `AlignLeft/Center/Right`, `Item(columns)`): items spanning a number of columns, packed into rows.

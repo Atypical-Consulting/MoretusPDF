@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Filters;
@@ -37,6 +38,9 @@ internal sealed class PdfImporter : IDisposable
     private bool asForm;
     private readonly bool keepNamedDestinations;
     private Dictionary<string, IToken>? destinations;
+
+    // Set by ImportPages when it copies a selection: the pages left out, treated as gone.
+    private HashSet<IndirectReference>? dropped;
 
     /// <param name="pdf">The PDF to copy from.</param>
     /// <param name="writer">The writer receiving the copies.</param>
@@ -88,12 +92,30 @@ internal sealed class PdfImporter : IDisposable
     /// Copies every page under <paramref name="parentId"/> and returns the new page ids. Throws if
     /// the document or any page content cannot be read, so callers can treat the file as unreadable.
     /// </summary>
-    public IReadOnlyList<int> ImportPages(int parentId)
+    public IReadOnlyList<int> ImportPages(int parentId) => ImportPages(parentId, null, 0);
+
+    /// <summary>
+    /// Copies the pages <paramref name="pageNumbers"/> names (1-based, in that order, repeats
+    /// allowed; null for every page) under <paramref name="parentId"/> and returns the new page ids,
+    /// one per occurrence. Pages left out are not written, and later copies treat them as gone:
+    /// references to them become null and destinations to them are dropped. A non-zero
+    /// <paramref name="rotation"/> is added to each page's /Rotate (modulo 360). Throws if the
+    /// document or any page content cannot be read, so callers can treat the file as unreadable.
+    /// </summary>
+    public IReadOnlyList<int> ImportPages(int parentId, IReadOnlyList<int>? pageNumbers, int rotation)
     {
-        List<PageNode> pages = Pages();
-        if (pages.Count == 0)
+        List<PageNode> all = Pages();
+        if (all.Count == 0)
         {
             throw new InvalidDataException("The document has no pages.");
+        }
+
+        List<PageNode> pages = all;
+        if (pageNumbers is not null)
+        {
+            pages = [.. pageNumbers.Select(number => all[number - 1])];
+            HashSet<IndirectReference> kept = [.. pages.Select(page => page.Reference)];
+            dropped = [.. all.Select(page => page.Reference).Where(reference => !kept.Contains(reference))];
         }
 
         // Reserve page ids first so links and annotations pointing at pages resolve to the copies.
@@ -106,17 +128,26 @@ internal sealed class PdfImporter : IDisposable
             map.TryAdd(page.Reference, id);
         }
 
+        HashSet<IndirectReference> copied = [];
         for (int index = 0; index < pages.Count; index++)
         {
             PageNode page = pages[index];
             _ = Content(page.Attributes);
+            bool repeated = pageNumbers is not null && !copied.Add(page.Reference);
             StringBuilder dictionary = new($"<< /Type /Page /Parent {parentId} 0 R");
             foreach ((string key, IToken value) in page.Attributes)
             {
-                if (key is not "Type" and not "Parent")
+                if (key is not "Type" and not "Parent" && (rotation == 0 || key != "Rotate"))
                 {
                     dictionary.Append(' ').Append(Name(key)).Append(' ');
-                    Write(value, dictionary);
+                    if (repeated && key == "Annots")
+                    {
+                        WriteAnnotationCopies(value, ids[index], dictionary);
+                    }
+                    else
+                    {
+                        Write(value, dictionary);
+                    }
                 }
             }
 
@@ -126,12 +157,20 @@ internal sealed class PdfImporter : IDisposable
                 dictionary.Append(" /Resources << >>");
             }
 
+            if (rotation != 0)
+            {
+                dictionary.Append(CultureInfo.InvariantCulture, $" /Rotate {(Rotation(page.Attributes) + rotation) % 360}");
+            }
+
             writer.Set(ids[index], dictionary.Append(" >>").ToString());
         }
 
         Flush();
         return ids;
     }
+
+    /// <summary>The number of pages in the document's page tree.</summary>
+    public int PageCount => Pages().Count;
 
     /// <summary>
     /// Copies one page as a Form XObject, so it can be drawn (vectorially) under other content. The
@@ -180,8 +219,36 @@ internal sealed class PdfImporter : IDisposable
     }
 
     /// <summary>
+    /// Writes the document information dictionary changed by <paramref name="overrides"/> (see
+    /// <see cref="InfoDictionary.Build"/>) and returns its id, or null when no entry is left.
+    /// </summary>
+    public int? ImportInfo(DocumentInfoOverride overrides)
+    {
+        List<(string Key, string Value)> entries = [];
+        if (!overrides.ClearAll && TryResolve(document.Structure.Trailer.Info) is DictionaryToken info)
+        {
+            // A value that is replaced or removed is never written, so it cannot be left behind.
+            IReadOnlyDictionary<string, string> changes = InfoDictionary.Changes(overrides);
+            foreach ((string key, IToken value) in info.Data)
+            {
+                StringBuilder text = new();
+                if (!changes.ContainsKey(key))
+                {
+                    Write(value, text);
+                }
+
+                entries.Add((key, text.ToString()));
+            }
+
+            Flush();
+        }
+
+        return InfoDictionary.Build(entries, overrides) is string body ? writer.Add(body) : null;
+    }
+
+    /// <summary>
     /// Copies the top-level items of the document outline (bookmarks) with their subtrees. Call it
-    /// after <see cref="ImportPages"/> so destinations point at the copied pages. Each item is
+    /// after <see cref="ImportPages(int, IReadOnlyList{int}, int)"/> so destinations point at the copied pages. Each item is
     /// returned without /Parent, /Prev and /Next, for the caller to chain under its own root.
     /// </summary>
     public IReadOnlyList<OutlineItem> ImportOutline()
@@ -190,6 +257,11 @@ internal sealed class PdfImporter : IDisposable
         if (TryResolve(Catalog.GetValueOrDefault("Outlines")) is not DictionaryToken root)
         {
             return items;
+        }
+
+        if (dropped is not null)
+        {
+            return KeptOutline(root);
         }
 
         List<(int Id, DictionaryToken Item)> top = [];
@@ -228,9 +300,89 @@ internal sealed class PdfImporter : IDisposable
     }
 
     /// <summary>
+    /// The outline rebuilt for a page selection: an item pointing at a page left out is dropped and
+    /// its kept children take its place; every other item keeps its entries and its open state.
+    /// </summary>
+    private List<OutlineItem> KeptOutline(DictionaryToken root)
+    {
+        List<OutlineItem> items = [];
+        foreach (OutlineNode node in OutlineNodes(root.Data.GetValueOrDefault("First"), [], 0))
+        {
+            int id = writer.Reserve();
+            (string entries, int shown) = OutlineEntries(node, id);
+            items.Add(new OutlineItem(id, entries, 1 + shown));
+        }
+
+        Flush();
+        return items;
+    }
+
+    /// <summary>The kept items of an outline level and their kept children (cycles, size and depth bounded).</summary>
+    private List<OutlineNode> OutlineNodes(IToken? first, HashSet<IndirectReference> seen, int depth)
+    {
+        List<OutlineNode> nodes = [];
+        IToken? next = first;
+        while (depth <= MaxPageTreeDepth && next is IndirectReferenceToken reference && seen.Add(reference.Data) && seen.Count <= 100_000 && TryResolve(next) is DictionaryToken item)
+        {
+            List<OutlineNode> children = OutlineNodes(item.Data.GetValueOrDefault("First"), seen, depth + 1);
+            if (TargetsDropped(item.Data.GetValueOrDefault("Dest")) || GoesToDropped(item.Data.GetValueOrDefault("A")))
+            {
+                nodes.AddRange(children);
+            }
+            else
+            {
+                nodes.Add(new OutlineNode(item, children, TryResolve(item.Data.GetValueOrDefault("Count")) is NumericToken { Int: > 0 }));
+            }
+
+            next = item.Data.GetValueOrDefault("Next");
+        }
+
+        return nodes;
+    }
+
+    /// <summary>
+    /// The entries of a kept outline item, without its links to its parent and siblings, after
+    /// writing its children under <paramref name="id"/>; also how many descendants it shows.
+    /// </summary>
+    private (string Entries, int Shown) OutlineEntries(OutlineNode node, int id)
+    {
+        StringBuilder entries = new();
+        foreach ((string key, IToken value) in node.Item.Data)
+        {
+            if (key is not ("Parent" or "Prev" or "Next" or "First" or "Last" or "Count"))
+            {
+                entries.Append(' ').Append(Name(key)).Append(' ');
+                Write(value, entries);
+            }
+        }
+
+        if (node.Children.Count == 0)
+        {
+            return (entries.ToString(), 0);
+        }
+
+        List<int> ids = [.. node.Children.Select(_ => writer.Reserve())];
+        int total = 0;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            (string child, int shown) = OutlineEntries(node.Children[i], ids[i]);
+            string previous = i > 0 ? $" /Prev {ids[i - 1]} 0 R" : string.Empty;
+            string following = i < ids.Count - 1 ? $" /Next {ids[i + 1]} 0 R" : string.Empty;
+            writer.Set(ids[i], $"<<{child} /Parent {id} 0 R{previous}{following} >>");
+            total += 1 + shown;
+        }
+
+        // A positive count opens the item; a closed one gives the negated count it would show.
+        entries.Append(CultureInfo.InvariantCulture, $" /First {ids[0]} 0 R /Last {ids[^1]} 0 R /Count {(node.Open ? total : -total)}");
+        return (entries.ToString(), node.Open ? total : 0);
+    }
+
+    private sealed record OutlineNode(DictionaryToken Item, List<OutlineNode> Children, bool Open);
+
+    /// <summary>
     /// Copies the optional content groups of the document and the parts of its default
     /// configuration that say what is visible: which groups are off (honouring /BaseState),
-    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages"/>.
+    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages(int, IReadOnlyList{int}, int)"/>.
     /// </summary>
     public OptionalContent ImportOptionalContent()
     {
@@ -277,6 +429,11 @@ internal sealed class PdfImporter : IDisposable
     /// </summary>
     public string ImportNamedDestinations()
     {
+        if (dropped is not null)
+        {
+            return KeptNamedDestinations();
+        }
+
         StringBuilder entries = new();
         if (Catalog.GetValueOrDefault("Dests") is IToken dests && TryResolve(dests) is DictionaryToken)
         {
@@ -289,6 +446,45 @@ internal sealed class PdfImporter : IDisposable
             entries.Append(" /Names << /Dests ");
             Write(tree, entries);
             entries.Append(" >>");
+        }
+
+        Flush();
+        return entries.ToString();
+    }
+
+    /// <summary>
+    /// The named destinations rebuilt for a page selection, without those pointing at a page left
+    /// out: the catalog /Dests dictionary, and the /Dests name tree as one leaf in its key order.
+    /// </summary>
+    private string KeptNamedDestinations()
+    {
+        StringBuilder entries = new();
+        if (TryResolve(Catalog.GetValueOrDefault("Dests")) is DictionaryToken dests)
+        {
+            StringBuilder kept = new();
+            foreach ((string key, IToken value) in dests.Data.Where(entry => !TargetsDropped(entry.Value)))
+            {
+                kept.Append(' ').Append(Name(key)).Append(' ');
+                Write(value, kept);
+            }
+
+            entries.Append(" /Dests <<").Append(kept).Append(" >>");
+        }
+
+        if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && TryResolve(names.Data.GetValueOrDefault("Dests")) is DictionaryToken)
+        {
+            List<(string Key, IToken Value)> pairs = [];
+            CollectDestinations(names.Data.GetValueOrDefault("Dests"), [], 0, pairs);
+            StringBuilder kept = new();
+            HashSet<string> seen = new(StringComparer.Ordinal);
+            foreach ((string key, IToken value) in pairs.Where(pair => seen.Add(pair.Key) && !TargetsDropped(pair.Value)))
+            {
+                kept.Append('<').Append(Convert.ToHexString(Encoding.Latin1.GetBytes(key))).Append("> ");
+                Write(value, kept);
+                kept.Append(' ');
+            }
+
+            entries.Append(" /Names << /Dests << /Names [").Append(kept).Append("] >> >>");
         }
 
         Flush();
@@ -683,6 +879,10 @@ internal sealed class PdfImporter : IDisposable
     {
         switch (token)
         {
+            case IndirectReferenceToken reference when dropped?.Contains(reference.Data) == true:
+                // A page left out of a selection is gone: copying it would drag its page tree along.
+                output.Append("null");
+                break;
             case IndirectReferenceToken reference:
                 if (!map.TryGetValue(reference.Data, out int id))
                 {
@@ -710,7 +910,7 @@ internal sealed class PdfImporter : IDisposable
                 break;
             case ArrayToken array:
                 output.Append('[');
-                foreach (IToken item in array.Data)
+                foreach (IToken item in array.Data.Where(item => !OnDroppedPage(item)))
                 {
                     Write(item, output);
                     output.Append(' ');
@@ -723,6 +923,12 @@ internal sealed class PdfImporter : IDisposable
                 output.Append("<<");
                 foreach ((string key, IToken value) in dictionary.Data)
                 {
+                    // A link to a page left out of a selection loses its target rather than dangling.
+                    if (dropped is not null && ((key == "Dest" && TargetsDropped(value)) || (key == "A" && GoesToDropped(value))))
+                    {
+                        continue;
+                    }
+
                     output.Append(' ').Append(Name(key)).Append(' ');
                     bool named = !keepNamedDestinations && (key == "Dest" || (goTo && key == "D")) && DestinationName(TryResolve(value)) is not null;
                     Write(named ? NamedDestination(TryResolve(value)!) : value, output);
@@ -735,6 +941,21 @@ internal sealed class PdfImporter : IDisposable
                 break;
         }
     }
+
+    /// <summary>True when a destination (explicit, named, or wrapped in a /D dictionary) points at a page left out of a selection.</summary>
+    private bool TargetsDropped(IToken? destination)
+    {
+        IToken? target = TryResolve(destination);
+        target = DestinationName(target) is not null ? NamedDestination(target!) : target;
+        target = target is DictionaryToken wrapped ? TryResolve(wrapped.Data.GetValueOrDefault("D")) : target;
+        return dropped is not null && target is ArrayToken { Length: > 0 } array && array.Data[0] is IndirectReferenceToken page && dropped.Contains(page.Data);
+    }
+
+    /// <summary>True when an action is a GoTo to a page left out of a selection.</summary>
+    private bool GoesToDropped(IToken? action) =>
+        TryResolve(action) is DictionaryToken dictionary
+        && TryResolve(dictionary.Data.GetValueOrDefault("S")) is NameToken { Data: "GoTo" }
+        && TargetsDropped(dictionary.Data.GetValueOrDefault("D"));
 
     /// <summary>The explicit destination a destination name stands for in this document, or null.</summary>
     private IToken NamedDestination(IToken name)
@@ -752,7 +973,12 @@ internal sealed class PdfImporter : IDisposable
 
             if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names)
             {
-                CollectDestinations(names.Data.GetValueOrDefault("Dests"), [], 0);
+                List<(string Key, IToken Value)> pairs = [];
+                CollectDestinations(names.Data.GetValueOrDefault("Dests"), [], 0, pairs);
+                foreach ((string key, IToken value) in pairs)
+                {
+                    destinations.TryAdd(key, value);
+                }
             }
         }
 
@@ -761,21 +987,21 @@ internal sealed class PdfImporter : IDisposable
         return target as ArrayToken ?? (IToken)NullToken.Instance;
     }
 
-    /// <summary>Adds the entries of a /Dests name tree node and its kids (cycles and depth bounded).</summary>
-    private void CollectDestinations(IToken? token, HashSet<IndirectReference> visited, int depth)
+    /// <summary>Adds the entries of a /Dests name tree node and its kids to <paramref name="pairs"/>, in key order (cycles and depth bounded).</summary>
+    private void CollectDestinations(IToken? token, HashSet<IndirectReference> visited, int depth, List<(string Key, IToken Value)> pairs)
     {
         if ((token is IndirectReferenceToken reference && !visited.Add(reference.Data)) || depth > MaxPageTreeDepth || TryResolve(token) is not DictionaryToken node)
         {
             return;
         }
 
-        if (TryResolve(node.Data.GetValueOrDefault("Names")) is ArrayToken pairs)
+        if (TryResolve(node.Data.GetValueOrDefault("Names")) is ArrayToken names)
         {
-            for (int i = 0; i + 1 < pairs.Length; i += 2)
+            for (int i = 0; i + 1 < names.Length; i += 2)
             {
-                if (DestinationName(TryResolve(pairs.Data[i])) is string key)
+                if (DestinationName(TryResolve(names.Data[i])) is string key)
                 {
-                    destinations!.TryAdd(key, pairs.Data[i + 1]);
+                    pairs.Add((key, names.Data[i + 1]));
                 }
             }
         }
@@ -784,7 +1010,7 @@ internal sealed class PdfImporter : IDisposable
         {
             foreach (IToken kid in kids.Data)
             {
-                CollectDestinations(kid, visited, depth + 1);
+                CollectDestinations(kid, visited, depth + 1, pairs);
             }
         }
     }
@@ -817,6 +1043,59 @@ internal sealed class PdfImporter : IDisposable
         return asForm
             ? PdfWriter.Deflate(decoded)
             : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({cause?.Message ?? "damaged data"})", cause);
+    }
+
+    /// <summary>
+    /// True for an annotation (or bead) whose /P is a page left out of a selection: arrays such as a
+    /// form field's /Kids drop it, so the removed page's widgets and their appearances are not copied.
+    /// </summary>
+    private bool OnDroppedPage(IToken item) =>
+        dropped is not null
+        && item is IndirectReferenceToken
+        && TryResolve(item) is DictionaryToken dictionary
+        && dictionary.Data.GetValueOrDefault("P") is IndirectReferenceToken page
+        && dropped.Contains(page.Data);
+
+    /// <summary>
+    /// Writes the /Annots of a page selected more than once as new annotation dictionaries for this
+    /// copy, so no annotation is shared between pages; their /P names this copy. What the
+    /// annotations refer to (appearances, fields, popups) is shared with the first copy.
+    /// </summary>
+    private void WriteAnnotationCopies(IToken annotations, int pageId, StringBuilder output)
+    {
+        if (TryResolve(annotations) is not ArrayToken array)
+        {
+            Write(annotations, output);
+            return;
+        }
+
+        output.Append('[');
+        foreach (IToken item in array.Data.Where(item => !OnDroppedPage(item)))
+        {
+            if (TryResolve(item) is not DictionaryToken annotation)
+            {
+                Write(item, output);
+                output.Append(' ');
+                continue;
+            }
+
+            // While this copy is written, its page stands for this occurrence rather than the first.
+            StringBuilder copy = new();
+            if (annotation.Data.GetValueOrDefault("P") is IndirectReferenceToken page && map.TryGetValue(page.Data, out int first))
+            {
+                map[page.Data] = pageId;
+                Write(annotation, copy);
+                map[page.Data] = first;
+            }
+            else
+            {
+                Write(annotation, copy);
+            }
+
+            output.Append(CultureInfo.InvariantCulture, $"{writer.Add(copy.ToString())} 0 R ");
+        }
+
+        output.Append(']');
     }
 }
 
