@@ -8,7 +8,7 @@
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
     <Navigating>
-        @* Shown only while /merge waits for its PDF reader; it fades in late, so a quick load never flashes it. *@
+        @* Shown only while a tool waits for its PDF reader; it fades in late, so a quick load never flashes it. *@
         <LayoutView Layout="typeof(MainLayout)">
             <div role="status" class="route-loading flex min-h-[40vh] items-center justify-center gap-3 text-base-content/70">
                 <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
@@ -20,11 +20,12 @@
 
 @code {
     /// <summary>
-    /// The assemblies only the Merge page needs: PdfPig reads the files to merge, and CodePages is used only by
-    /// PdfPig. They are left out of the boot download (<c>BlazorWebAssemblyLazyLoad</c> in the project file) and
-    /// fetched the first time the router goes to /merge, including a deep link or a reload of that page.
+    /// The PDF reader, needed only by the tools that read PDFs (<see cref="ToolInfo.NeedsPdfReader"/>): PdfPig, and
+    /// CodePages, which only PdfPig uses. They are left out of the boot download (<c>BlazorWebAssemblyLazyLoad</c> in
+    /// the project file) and fetched the first time the router goes to such a tool, including a deep link or a reload
+    /// of its page.
     /// </summary>
-    private static readonly string[] MergeAssemblies =
+    private static readonly string[] PdfReaderAssemblies =
     [
         "UglyToad.PdfPig.wasm",
         "UglyToad.PdfPig.Core.wasm",
@@ -35,25 +36,24 @@
         "System.Text.Encoding.CodePages.wasm",
     ];
 
-    private bool _mergeAssembliesLoaded;
+    private bool _pdfReaderLoaded;
 
     private async Task OnNavigateAsync(NavigationContext context)
     {
-        string path = context.Path.Split('?', '#')[0].Trim('/');
-        if (_mergeAssembliesLoaded || !path.Equals("merge", StringComparison.OrdinalIgnoreCase))
+        if (_pdfReaderLoaded || ToolCatalog.FindByPath(context.Path) is not { NeedsPdfReader: true } tool)
         {
             return;
         }
 
         try
         {
-            await AssemblyLoader.LoadAssembliesAsync(MergeAssemblies);
-            _mergeAssembliesLoaded = true;
+            await AssemblyLoader.LoadAssembliesAsync(PdfReaderAssemblies);
+            _pdfReaderLoaded = true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The page still opens; merging then fails with its own message, and the next visit tries again.
-            Logger.LogError(exception, "The PDF reader for the Merge page could not be loaded.");
+            // The page still opens; reading a PDF then fails with the tool's own message, and the next visit tries again.
+            Logger.LogError(exception, "The PDF reader for {Tool} could not be loaded.", tool.Title);
         }
     }
 }

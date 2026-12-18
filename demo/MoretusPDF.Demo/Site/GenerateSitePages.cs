@@ -18,6 +18,8 @@ public sealed class GenerateSitePages : Task
     private const string HeadEnd = "<!-- /site:head -->";
     private const string IntroStart = "<!-- site:intro -->";
     private const string IntroEnd = "<!-- /site:intro -->";
+    private const string ToolsStart = "<!-- site:tools -->";
+    private const string ToolsEnd = "<!-- /site:tools -->";
 
     /// <summary>The published wwwroot folder, holding index.html.</summary>
     [Required]
@@ -60,7 +62,7 @@ public sealed class GenerateSitePages : Task
         }
 
         string template = File.ReadAllText(Path.Combine(SiteDirectory, "index.html"));
-        foreach ((string start, string end) in new[] { (HeadStart, HeadEnd), (IntroStart, IntroEnd) })
+        foreach ((string start, string end) in new[] { (HeadStart, HeadEnd), (IntroStart, IntroEnd), (ToolsStart, ToolsEnd) })
         {
             if (!template.Contains(start) || !template.Contains(end))
             {
@@ -68,6 +70,12 @@ public sealed class GenerateSitePages : Task
                 return false;
             }
         }
+
+        // The loading shell's Tools menu: a link to every route but home, by its heading. The app renders its own
+        // from ToolCatalog, whose routes a test keeps equal to these.
+        template = Replace(template, ToolsStart, ToolsEnd, string.Concat(Routes
+            .Where(route => route.ItemSpec.Trim('/').Length > 0)
+            .Select(route => $"<li><a href=\"{Html(route.ItemSpec.Trim('/'))}\" class=\"flex rounded-field px-3 py-2 font-medium hover:bg-base-200\">{Html(route.GetMetadata("Heading"))}</a></li>\n")));
 
         foreach (ITaskItem route in Routes)
         {

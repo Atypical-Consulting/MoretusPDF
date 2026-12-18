@@ -4,6 +4,7 @@
 @implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
+@inject Workspace Workspace
 @inject ILogger<Merge> Logger
 
 <SiteHead Route="SiteRoutes.Merge" />
@@ -16,31 +17,13 @@
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
     @* ---------- Files and options ---------- *@
     <div class="min-w-0 space-y-6">
-        <label class="@($"relative flex cursor-pointer flex-col items-center gap-3 rounded-box border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {(_dragging ? "border-primary bg-primary/5" : "border-base-300 bg-base-100 hover:border-primary/50")}")"
-               @ondragenter="() => _dragging = true" @ondragleave="() => _dragging = false" @ondrop="() => _dragging = false">
-            <UiIcon Name="files" Class="size-10 text-primary" StrokeWidth="1.5" />
-            <span class="text-base font-semibold">Drop PDF files here</span>
-            <span class="text-sm text-base-content/60">or</span>
-            <span class="btn btn-primary btn-sm pointer-events-none gap-1.5" aria-hidden="true">
-                <UiIcon Name="upload" />
-                Choose PDFs
-            </span>
-            <span class="text-xs text-base-content/60">Up to @MaxFiles files, @Formatting.Bytes(MaxFileBytes) each.</span>
-            <InputFile OnChange="AddFilesAsync" multiple accept=".pdf,application/pdf" name="pdf-files"
-                       class="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="Choose PDF files to merge" />
-        </label>
-
-        @if (_rejections.Count > 0)
+        <FileDropZone Accept=".pdf,application/pdf" MaxFiles="MaxFiles" FileCount="_files.Count" MaxFileBytes="MaxFileBytes"
+                      Title="Drop PDF files here" ButtonLabel="Choose PDFs" AriaLabel="Choose PDF files to merge" Name="pdf-files"
+                      OnFilesAdded="files => { AddFiles(files); }" @ref="_dropZone" />
+        @if (_receivedLeftOut > 0)
         {
-            <ProblemAlert Warning="true" Title="@(_rejections.Count == 1 ? "One file was not added" : $"{_rejections.Count} files were not added")"
-                          OnDismiss="() => _rejections.Clear()">
-                <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
-                    @foreach (string rejection in _rejections)
-                    {
-                        <li>@rejection</li>
-                    }
-                </ul>
-            </ProblemAlert>
+            <ProblemAlert Warning="true" Title="@($"{_receivedLeftOut} sent {(_receivedLeftOut == 1 ? "file was" : "files were")} not added")"
+                          Message="@($"Up to {MaxFiles} files can be merged at once.")" OnDismiss="() => _receivedLeftOut = 0" />
         }
 
         <section aria-labelledby="files-heading">
@@ -171,10 +154,13 @@
                     <span class="badge badge-sm badge-warning badge-soft">Files changed: merge again</span>
                 }
             </div>
-            <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
-                <UiIcon Name="download" />
-                Download merged.pdf
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile("merged.pdf", _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                    <UiIcon Name="download" />
+                    Download merged.pdf
+                </button>
+            </div>
         </div>
 
         <div aria-live="polite" class="space-y-3">
@@ -221,6 +207,7 @@
 </div>
 
 @code {
+    private const string ToolId = "merge";
     private const int MaxFiles = 30;
     private const long MaxFileBytes = 25L * 1024 * 1024;
 
@@ -236,9 +223,9 @@
     }
 
     private readonly List<MergeFile> _files = [];
-    private readonly List<string> _rejections = [];
     private int _nextId;
-    private bool _dragging;
+    private FileDropZone? _dropZone;
+    private int _receivedLeftOut;
 
     private bool _addCover = true;
     private string _coverTitle = string.Empty;
@@ -263,7 +250,12 @@
         }
     }
 
-    protected override void OnInitialized() => Fonts.Changed += OnFontsChanged;
+    // A result another tool sent here ("Continue with..."): it is in the list already, no download needed.
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        _receivedLeftOut = AddFiles(Workspace.Receive(ToolId));
+    }
 
     // The sample-files and Merge buttons follow the font state.
     private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
@@ -274,54 +266,18 @@
 
     private MergeFile NewFile(string fileName, byte[] data, string title = "") => new($"pdf-{++_nextId}", fileName, data, title);
 
-    private async Task AddFilesAsync(InputFileChangeEventArgs e)
+    /// <summary>Adds files up to <see cref="MaxFiles"/> and returns how many did not fit.</summary>
+    private int AddFiles(IReadOnlyList<WorkFile> files)
     {
-        _dragging = false;
-        _rejections.Clear();
-        // Ask for every file so that extra ones can be named in the message instead of throwing.
-        IReadOnlyList<IBrowserFile> picked = e.GetMultipleFiles(int.MaxValue);
-        int skippedForCount = 0;
-        foreach (IBrowserFile file in picked)
+        int added = 0;
+        foreach (WorkFile file in files.Take(MaxFiles - _files.Count))
         {
-            if (_files.Count >= MaxFiles)
-            {
-                skippedForCount++;
-                continue;
-            }
-
-            bool looksLikePdf = file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
-            if (!looksLikePdf)
-            {
-                _rejections.Add($"{file.Name} is not a PDF file.");
-                continue;
-            }
-
-            if (file.Size > MaxFileBytes)
-            {
-                _rejections.Add($"{file.Name} is {Formatting.Bytes(file.Size)}: the limit is {Formatting.Bytes(MaxFileBytes)} per file.");
-                continue;
-            }
-
-            try
-            {
-                await using Stream stream = file.OpenReadStream(MaxFileBytes);
-                using MemoryStream buffer = new((int)file.Size);
-                await stream.CopyToAsync(buffer);
-                _files.Add(NewFile(file.Name, buffer.ToArray()));
-                Changed();
-            }
-            catch (IOException exception)
-            {
-                AppLog.FileReadFailed(Logger, exception, file.Name);
-                _rejections.Add($"{file.Name} could not be read by the browser.");
-            }
+            _files.Add(NewFile(file.Name, file.Bytes));
+            added++;
         }
 
-        if (skippedForCount > 0)
-        {
-            _rejections.Add($"{skippedForCount} more {(skippedForCount == 1 ? "file was" : "files were")} left out: up to {MaxFiles} files can be merged at once.");
-        }
+        Changed();
+        return files.Count - added;
     }
 
     private void AddSamples()
@@ -352,7 +308,8 @@
     private void ClearFiles()
     {
         _files.Clear();
-        _rejections.Clear();
+        _receivedLeftOut = 0;
+        _dropZone?.ClearMessages();
         Changed();
     }
 

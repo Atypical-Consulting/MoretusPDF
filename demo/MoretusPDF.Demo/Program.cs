@@ -11,6 +11,8 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddDaisyBlazor(options => options.DefaultButtonVariant = Variant.Filled);
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<PdfInterop>();
+// Files handed from one tool to another ("Continue with..."): memory only, one per browser tab.
+builder.Services.AddScoped<Workspace>();
 
 // MoretusPDF has no built-in font: the app downloads its own. Nothing font-related runs before the first render:
 // MainLayout starts the download once it is on screen, and pages wait for FontStatus before generating.
