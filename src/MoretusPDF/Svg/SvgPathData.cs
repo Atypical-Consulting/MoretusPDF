@@ -319,7 +319,7 @@ internal static class SvgPathData
     }
 
     private static InvalidDataException Invalid(string data, int position) =>
-        new($"SVG path data is not valid at character {position}: '{Snippet(data, position)}'.");
+        new($"SVG path data '{Snippet(data, 0)}{(data.Length > 20 ? "…" : string.Empty)}' is not valid at character {position}: '{Snippet(data, position)}'.");
 
     private static string Snippet(string data, int position)
     {

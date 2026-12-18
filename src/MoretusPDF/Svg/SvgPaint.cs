@@ -328,5 +328,5 @@ internal static class SvgNumbers
     public static double Check(double value, string source) =>
         double.IsFinite(value) && Math.Abs(value) <= Limit
             ? value
-            : throw new InvalidDataException($"SVG value '{source}' is out of range.");
+            : throw new InvalidDataException($"SVG value '{source}' is out of range ({value.ToString(CultureInfo.InvariantCulture)}).");
 }

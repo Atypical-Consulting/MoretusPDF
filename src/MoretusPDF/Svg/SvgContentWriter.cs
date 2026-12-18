@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MoretusPDF.Rendering;
 using static MoretusPDF.Pdf.PdfFormat;
@@ -316,7 +317,7 @@ internal sealed class SvgContentWriter
         (double formX, double formY) = Transform.Apply(x, y);
         if (!(Math.Abs(formX) <= SvgNumbers.Limit && Math.Abs(formY) <= SvgNumbers.Limit))
         {
-            throw new InvalidDataException("SVG coordinates are out of range.");
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"SVG coordinates ({x}, {y}) are out of range."));
         }
 
         Numbers(x, y);
