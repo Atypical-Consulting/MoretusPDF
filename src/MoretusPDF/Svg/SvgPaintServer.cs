@@ -275,13 +275,17 @@ internal static class SvgPaintServers
         if (Math.Abs(dr) >= centres)
         {
             // Nested circles: each lies within the next (growing) or the one before (shrinking), so the
-            // area lies within the circle of its extreme t, and that circle passes through a corner.
+            // area lies within the circle of its extreme t, and that circle passes through a corner. A
+            // corner no circle passes through (behind a focal point on the end circle) has no bound.
             (low, high) = dr > 0 ? (-fr / dr, double.NegativeInfinity) : (double.PositiveInfinity, fr / -dr);
             foreach ((double x, double y) in corners)
             {
                 double t = Through(x - fx, y - fy, fr, dcx, dcy, dr);
                 (low, high) = dr > 0 ? (low, Math.Max(high, t)) : (Math.Min(low, t), high);
             }
+
+            // The other end is the first circle whose disc reaches the area, not the circle of radius 0.
+            (low, high) = dr > 0 ? (Reach(low, high, corners, c), high) : (low, Reach(high, low, corners, c));
         }
         else
         {
@@ -316,7 +320,9 @@ internal static class SvgPaintServers
         double a = (dcx * dcx) + (dcy * dcy) - (dr * dr);
         double b = -2 * ((qx * dcx) + (qy * dcy) + (fr * dr));
         double c = (qx * qx) + (qy * qy) - (fr * fr);
-        double root = Math.Sqrt((b * b) - (4 * a * c));
+
+        // Never negative for nested circles: one that rounds below 0 (a point at the centre of the circle of radius 0) is 0.
+        double root = Math.Sqrt(Math.Max(0, (b * b) - (4 * a * c)));
         double q = -(b + (b < 0 ? -root : root)) / 2;
         double best = double.NaN;
         foreach (double t in new[] { q / a, c / q })
@@ -328,6 +334,60 @@ internal static class SvgPaintServers
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// For nested circles, the t nearest <paramref name="from"/> whose disc reaches the area, given that the
+    /// disc of <paramref name="to"/> covers it: the discs only grow (or only shrink) from one to the other,
+    /// so a fixed number of halvings finds it, deterministically, erring towards <paramref name="to"/>.
+    /// </summary>
+    private static double Reach(double from, double to, (double X, double Y)[] area, double[] coords)
+    {
+        bool Touches(double t)
+        {
+            double x = coords[0] + (t * (coords[3] - coords[0])), y = coords[1] + (t * (coords[4] - coords[1]));
+            return Distance(x, y, area) <= coords[2] + (t * (coords[5] - coords[2]));
+        }
+
+        if (Touches(from))
+        {
+            return from;
+        }
+
+        for (int step = 0; step < 64; step++)
+        {
+            double middle = (from + to) / 2;
+            (from, to) = Touches(middle) ? (from, middle) : (middle, to);
+        }
+
+        return to;
+    }
+
+    /// <summary>The distance from a point to the area, a parallelogram given by its corners in the order top left, top right, bottom left, bottom right; 0 inside.</summary>
+    private static double Distance(double x, double y, (double X, double Y)[] area)
+    {
+        int[] around = [0, 1, 3, 2];
+        double nearest = double.PositiveInfinity;
+        int side = 0;
+        bool inside = true;
+        for (int index = 0; index < 4; index++)
+        {
+            (double ax, double ay) = area[around[index]];
+            (double bx, double by) = area[around[(index + 1) % 4]];
+            double ex = bx - ax, ey = by - ay, length = (ex * ex) + (ey * ey);
+            int turn = Math.Sign((ex * (y - ay)) - (ey * (x - ax)));
+            if (turn != 0)
+            {
+                inside &= side == 0 || turn == side;
+                side = turn;
+            }
+
+            double f = length > 0 ? Math.Clamp((((x - ax) * ex) + ((y - ay) * ey)) / length, 0, 1) : 0;
+            double dx = x - (ax + (f * ex)), dy = y - (ay + (f * ey));
+            nearest = Math.Min(nearest, Math.Sqrt((dx * dx) + (dy * dy)));
+        }
+
+        return inside ? 0 : nearest;
     }
 
     /// <summary>

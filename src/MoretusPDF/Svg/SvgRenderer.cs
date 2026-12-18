@@ -597,7 +597,9 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
                     bounds ??= Bounds(path);
                     try
                     {
-                        return Server(server, style, bounds.Value, stroke ? style.StrokeWidth * Math.Max(1, style.MiterLimit) / 2 : 0);
+                        // A stroke reaches half its width past the geometry, times the miter limit at a
+                        // join, or times the square root of 2 at the corner of a square cap.
+                        return Server(server, style, bounds.Value, stroke ? style.StrokeWidth * Math.Max(Math.Sqrt(2), style.MiterLimit) / 2 : 0);
                     }
                     catch (InvalidDataException error) when (!SvgNode.Blames(error))
                     {

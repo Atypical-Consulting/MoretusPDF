@@ -805,4 +805,73 @@ public sealed class SvgPaintServerTests
         // veraPDF last: without it, the check skips the test.
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
+
+    [Fact]
+    public void A_reflected_gradient_mirrors_the_periods_before_its_start_too()
+    {
+        // t runs from -5 to 5 over the shape, so the first period laid out is an odd one.
+        byte[] pdf = Draw($"""<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="50" x2="60" spreadMethod="reflect">{RedBlueStops}</linearGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(IsBlue(Pixel(page, 41, 50)) && IsRed(Pixel(page, 49, 50)), "the period before the start runs blue to red");
+        Assert.True(IsRed(Pixel(page, 51, 50)) && IsBlue(Pixel(page, 59, 50)), "the first period runs red to blue");
+    }
+
+    [Fact]
+    public void A_repeated_radial_gradient_with_its_focal_circle_outside_paints_a_cone()
+    {
+        // Focal circle (90, 50) r 5, end circle (50, 50) r 10: a cone. On the axis, x = 70 lies on the circle of
+        // t = 5/7 and x = 45 on the circle of t = 10/7, which repeat paints as t = 3/7.
+        byte[] pdf = Draw($"""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="10" fx="90" fr="5" spreadMethod="repeat">{RedBlueStops}</radialGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        SKColor near = Pixel(page, 70, 50), far = Pixel(page, 45, 50);
+        Assert.True(near.Blue > near.Red, $"t = 5/7: {near}");
+        Assert.True(far.Red > far.Blue, $"t = 10/7: {far}");
+    }
+
+    [Fact]
+    public void A_reflected_radial_gradient_that_shrinks_ends_at_its_circle_of_no_radius()
+    {
+        // Radius 20 at t = 0 down to 5 at t = 1 and 0 at t = 4/3, the centre: red at 20 units out, blue at 5
+        // and at 35 (t = -1, mirrored), and two thirds of the way to blue at the centre (t = 4/3, mirrored).
+        byte[] pdf = Draw($"""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="5" fr="20" spreadMethod="reflect">{RedBlueStops}</radialGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(IsRed(Pixel(page, 70, 50)), $"20 units out: {Pixel(page, 70, 50)}");
+        Assert.True(IsBlue(Pixel(page, 85, 50)), $"35 units out: {Pixel(page, 85, 50)}");
+        SKColor centre = Pixel(page, 50, 50);
+        Assert.True(centre.Blue > centre.Red, $"centre {centre}");
+    }
+
+    [Fact]
+    public void A_spread_radial_gradient_lays_out_only_the_periods_its_shape_reaches()
+    {
+        // The circles grow by 0.001 per period from radius 10, so the circle of radius 0 is 10 000 periods in;
+        // the thin rectangle 50 to 54 units away reaches only about 4 000 of them.
+        byte[] pdf = Draw($"""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="0" cy="50" r="10.001" fr="10" spreadMethod="repeat">{RedBlueStops}</radialGradient><rect x="50" y="49.9" width="4" height="0.2" fill="url(#g)"/>""");
+
+        Assert.InRange(CountOf(Text(pdf), "/FunctionType 2"), 3_990, 4_010);
+    }
+
+    [Fact]
+    public void A_spread_radial_gradient_centred_on_a_corner_of_its_shape_paints()
+    {
+        // The corner at the centre of the circles rounds its equation just below zero.
+        byte[] pdf = Draw($"""<radialGradient id="g" cx="0" cy="0" r="0.5" fr="0.2" spreadMethod="repeat">{RedBlueStops}</radialGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        Assert.Equal(1, CountOf(Text(pdf), "/ShadingType 3"));
+    }
+
+    [Fact]
+    public void A_spread_gradient_covers_the_square_cap_of_a_diagonal_stroke()
+    {
+        // The cap's corner at (15.9, 30) lies past the line's bounds widened by half the stroke width; t = 1.7
+        // there, which repeat paints closer to blue than to red.
+        byte[] pdf = Draw($"""<linearGradient id="g" gradientUnits="userSpaceOnUse" x2="10" spreadMethod="repeat">{RedBlueStops}</linearGradient><line x1="30" y1="30" x2="70" y2="70" stroke-width="20" stroke-linecap="square" stroke-miterlimit="1" stroke="url(#g)"/>""");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        SKColor cap = Pixel(page, 17, 30);
+        Assert.True(cap.Blue > cap.Red, $"cap corner {cap}");
+    }
 }
