@@ -85,6 +85,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("organize", "Organize pages", "Organize", "/organize", "files",
+            "Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.",
+            ["reorder", "rotate", "delete", "remove", "extract", "split", "pages", "sort", "zip", "thumbnails"])
+        {
+            Action = "Organize pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("inspect", "Inspect PDF", "Organize", "/inspect", "search",
             "See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.",
             ["info", "metadata", "text", "extract", "repair", "fix", "damaged", "fonts", "properties", "pdf/a"])

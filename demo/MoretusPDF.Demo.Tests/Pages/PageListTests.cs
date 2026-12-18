@@ -189,4 +189,22 @@ public sealed class PageListTests
         Assert.False(list.MoveTo([99], 1));
         Assert.Equal([1, 2, 3, 4], Order(list));
     }
+
+    [Fact]
+    public void Append_adds_untouched_pages_after_every_source_page_and_keeps_the_arrangement()
+    {
+        PageList list = new(3);
+        list.MoveTo([3], 1);
+        list.Rotate([1], 90);
+        list.Delete([2]);
+        list.Select(3);
+
+        list.Append(2);
+
+        Assert.Equal([3, 1, 4, 5], Order(list));
+        Assert.Equal(5, list.SourceCount);
+        Assert.Equal(90, list.Pages[1].Rotation);
+        Assert.Equal([3], list.Selection);
+        Assert.Throws<ArgumentOutOfRangeException>(() => list.Append(-1));
+    }
 }
