@@ -105,8 +105,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
-    check('sitemap lists the four routes by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+    check('sitemap lists the five routes by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -206,8 +206,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const grid = page.locator('[data-testid="tools-grid"]');
     const categories = await grid.locator('h3').allInnerTexts();
     const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
-    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'merge', 'gallery']), links.join(' '));
+    check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,edit,learn', categories.join(', '));
+    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'merge', 'page-numbers', 'gallery']), links.join(' '));
   });
 
   // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
@@ -221,7 +221,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Control+k');
     await dialog.waitFor({ timeout: 10000 });
     check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
-    check('the palette lists every tool before a search', (await results.count()) === 3);
+    check('the palette lists every tool before a search', (await results.count()) === 4);
     await input.fill('combine');
     const options = await results.allInnerTexts();
     check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
@@ -337,7 +337,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.getByRole('button', { name: 'Open menu' }).click();
     const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('the mobile menu lists every tool', ['invoice', 'merge', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    check('the mobile menu lists every tool', ['invoice', 'merge', 'page-numbers', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
     await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
     await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -422,6 +422,40 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('merge deep link reload boots the app and merges', (await page.getByText(/skipped/i).count()) > 0);
   });
 
+  // Page numbers, through a deep link (page-numbers.html): the sample PDF is numbered, the notice about lost links
+  // stays visible before and after, and the download is a PDF.
+  await step('page numbers', async () => {
+    await page.goto(`${base}/MoretusPDF/page-numbers`);
+    const sample = page.getByRole('button', { name: /sample pdf/i }).first();
+    await sample.waitFor({ timeout: 60000 });
+    const notice = page.locator('#redraw-notice');
+    check('page numbers: the notice about links, forms and annotations is visible before', await notice.isVisible() && /links, form fields and annotations/.test(await notice.innerText()));
+    await page.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find(x => /sample pdf/i.test(x.textContent)); return b && !b.disabled; }, null, { timeout: 60000 });
+    await sample.click();
+    await page.getByTestId('source-info').getByText(/5 pages/).waitFor({ timeout: 30000 });
+    await page.getByRole('button', { name: /add page numbers/i }).first().click();
+    await page.getByText(/Numbered 5 pages/).waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1500);
+    check('page numbers: the notice stays visible after', await notice.isVisible());
+    check('page numbers: the C# panel shows the code for the settings', /PdfPage\(source, pageNumber\)/.test(await page.locator('main').innerText()));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-numbers.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-numbered\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /^download/i }).first().click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    check('page numbers: the download is a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('page numbers: no horizontal overflow', overflow <= 0, `${overflow}px`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(600);
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('page numbers: no horizontal overflow on mobile', mobileOverflow <= 0, `${mobileOverflow}px`);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-numbers-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
   // "Continue with...": the invoice goes to Merge through the in-memory workspace, without a download; then the drop
   // zone takes a PDF and turns a file of another type away, by name.
   await step('continue with', async () => {
@@ -445,7 +479,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 1 && /Merge PDFs/.test(targets[0]), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 2 && /Merge PDFs/.test(targets[0]) && /Page numbers/.test(targets[1]), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
