@@ -90,6 +90,7 @@ jobs:
           if [ "$CACHE_HIT" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
 
       - name: Verify the published site in a browser
+        timeout-minutes: 15
         run: |
           mkdir -p verify-site
           cp -r publish/wwwroot verify-site/MoretusPDF

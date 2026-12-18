@@ -259,7 +259,7 @@ public sealed class PdfMergeServiceTests
     }
 
     [Fact]
-    public void Without_a_cover_the_group_index_of_a_late_failure_is_counted_after_the_base_document()
+    public void Without_a_cover_a_late_failure_is_mapped_past_the_base_document_to_the_right_file()
     {
         IReadOnlyList<MergeInput> samples = MergeSamples.Create();
         MergeInput baseFile = new("base.pdf", "Base", samples[0].Data);
@@ -286,7 +286,8 @@ public sealed class PdfMergeServiceTests
 
         MergeOutcome outcome = PdfMergeService.Merge([a, b, c, d], new MergeOptions { AddCoverPage = true }, FailingLate(b.Data, d.Data));
 
-        Assert.Equal(["b.pdf", "d.pdf"], outcome.Skipped.Select(skip => skip.FileName).Order(StringComparer.Ordinal));
+        Assert.Equal(["b.pdf", "d.pdf"], outcome.Skipped.Select(skip => skip.FileName));
+        Assert.Equal(1 + Pages(a.Data) + Pages(c.Data), Pages(outcome.Pdf));
         Assert.Equal(2, outcome.IncludedCount);
         Assert.Equal(["A", "C"], Bookmarks(outcome.Pdf));
     }
