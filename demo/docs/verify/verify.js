@@ -1,5 +1,5 @@
 // Drives the PUBLISHED MoretusPDF Studio under /MoretusPDF/ with a GitHub-Pages-like server
-// (unknown paths serve 404.html). Usage: node verify.js <site-root-containing-MoretusPDF> <screenshot-dir>
+// (/invoice serves invoice.html, unknown paths serve 404.html). Usage: node verify.js <site-root-containing-MoretusPDF> <screenshot-dir>
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -10,19 +10,30 @@ const shots = path.resolve(process.argv[3]);
 fs.mkdirSync(shots, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2',
-  '.dat': 'application/octet-stream', '.dll': 'application/octet-stream', '.pdb': 'application/octet-stream', '.txt': 'text/plain', '.md': 'text/plain', '.ico': 'image/x-icon' };
+  '.dat': 'application/octet-stream', '.dll': 'application/octet-stream', '.pdb': 'application/octet-stream', '.txt': 'text/plain', '.xml': 'application/xml', '.md': 'text/plain', '.ico': 'image/x-icon' };
 
+// Resolves a path the way GitHub Pages does (measured on the live site): a file is served as is; a folder redirects
+// to its trailing-slash form, which serves its index.html; "/x" serves "x.html" (/MoretusPDF/404 answers 200 with
+// 404.html); anything else is a 404 with 404.html.
+const isFile = file => fs.existsSync(file) && fs.statSync(file).isFile();
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
-  let file = path.join(root, url);
-  if (url.endsWith('/')) file = path.join(file, 'index.html');
+  const file = path.join(root, url);
   const rel = path.relative(root, file); // "/../<root>-sibling/x" passes a startsWith(root) test
-  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  const inside = !(rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel));
+  let served = null;
+  if (inside && url.endsWith('/')) served = isFile(path.join(file, 'index.html')) ? path.join(file, 'index.html') : null;
+  else if (inside && fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    res.writeHead(301, { location: url + '/' });
+    return res.end();
+  } else if (inside && isFile(file)) served = file;
+  else if (inside && isFile(file + '.html')) served = file + '.html';
+  if (!served) {
     res.writeHead(404, { 'content-type': 'text/html' });
     return res.end(fs.readFileSync(path.join(root, 'MoretusPDF', '404.html')));
   }
-  res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
+  res.writeHead(200, { 'content-type': types[path.extname(served)] || 'application/octet-stream' });
+  fs.createReadStream(served).pipe(res);
 });
 
 const results = [];
@@ -67,6 +78,93 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   };
   const step = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, e.message.split('\n')[0]); } };
 
+  // The static entry points, as a crawler or a link preview without JavaScript reads them. The routes are the
+  // sitemap's: the publish writes it from the same list as the pages (demo/MoretusPDF.Demo/Site/Site.targets).
+  const staticH1 = {};
+  let siteUrl = '';
+  let routes = [];
+  const local = absolute => `${base}/MoretusPDF/${absolute.slice(siteUrl.length)}`;
+  await step('static entry points', async () => {
+    const sitemap = await context.request.get(`${base}/MoretusPDF/sitemap.xml`);
+    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    siteUrl = locs[0] ?? '';
+    routes = locs.map(loc => loc.slice(siteUrl.length));
+    check('sitemap lists the four routes by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+    const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
+    const robotsText = await robots.text();
+    check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
+      && /^Allow: \/$/m.test(robotsText) && robotsText.includes(`Sitemap: ${siteUrl}sitemap.xml`), robotsText.replace(/\n/g, ' | '));
+
+    const noJs = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const p = await noJs.newPage();
+      const seen = { title: new Set(), description: new Set() };
+      for (const route of routes) {
+        const response = await p.goto(`${base}/MoretusPDF/${route}`);
+        const head = await p.evaluate(() => {
+          const content = selector => document.querySelector(selector)?.getAttribute('content') ?? null;
+          return {
+            title: document.title,
+            description: content('meta[name="description"]'),
+            canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')),
+            robots: content('meta[name="robots"]'),
+            og: Object.fromEntries([...document.querySelectorAll('meta[property^="og:"]')].map(m => [m.getAttribute('property'), m.getAttribute('content')])),
+            twitter: content('meta[name="twitter:card"]'),
+            themeColor: content('meta[name="theme-color"]'),
+            touchIcon: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? null,
+            h1: document.querySelector('#app h1')?.textContent.trim() ?? '',
+            lead: document.querySelector('#app h1 + p')?.textContent.trim() ?? '',
+            links: [...document.querySelectorAll('#app a[href]')].map(a => a.getAttribute('href')),
+            jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
+          };
+        });
+        const url = siteUrl + route;
+        const name = `/${route}`;
+        staticH1[route] = head.h1;
+        seen.title.add(head.title); seen.description.add(head.description);
+        check(`${name} answers 200`, response.status() === 200, `${response.status()} ${response.headers()['content-type']}`);
+        check(`${name} title and description`, head.title.length > 0 && head.title.length <= 60 && head.description?.length >= 120 && head.description.length <= 160,
+          `${head.title} | ${head.description}`);
+        check(`${name} canonical and og:url are its absolute URL`, head.canonical.length === 1 && head.canonical[0] === url && head.og['og:url'] === url, head.canonical.join(' '));
+        check(`${name} open graph and twitter card`, head.og['og:type'] === 'website' && head.og['og:site_name'] === 'MoretusPDF Studio'
+          && head.og['og:title'] === head.title && head.og['og:description'] === head.description
+          && head.og['og:image'] === `${siteUrl}social-card.png` && head.og['og:image:width'] === '1280' && head.og['og:image:height'] === '640'
+          && (head.og['og:image:alt'] ?? '').length > 20 && head.twitter === 'summary_large_image' && !!head.themeColor && !!head.touchIcon,
+          JSON.stringify(head.og));
+        check(`${name} is indexable`, head.robots === null);
+        check(`${name} shows its heading and lead without JavaScript`, head.h1.length > 0 && head.lead.length > 0, `${head.h1} | ${head.lead.slice(0, 60)}…`);
+        check(`${name} links to the other routes`, routes.filter(r => r !== route).every(r => head.links.includes(r)), head.links.join(' '));
+        if (route === '') {
+          const graph = head.jsonLd.length === 1 ? JSON.parse(head.jsonLd[0])['@graph'] : [];
+          const app = graph.find(n => [].concat(n['@type']).includes('SoftwareApplication')) ?? {};
+          check('/ structured data: WebSite and SoftwareApplication', graph.some(n => n['@type'] === 'WebSite' && n.url === siteUrl)
+            && app.applicationCategory === 'DeveloperApplication' && app.offers?.price === '0' && /github\.com/.test(app.codeRepository ?? '') && !!app.license,
+            JSON.stringify(app).slice(0, 200));
+        } else {
+          check(`${name} has no structured data`, head.jsonLd.length === 0);
+        }
+      }
+      check('titles and descriptions differ per route', seen.title.size === routes.length && seen.description.size === routes.length);
+
+      // The share image: fetchable, a PNG of the declared size.
+      const image = await context.request.get(local(`${siteUrl}social-card.png`));
+      const png = await image.body();
+      const size = png.length >= 24 ? [png.readUInt32BE(16), png.readUInt32BE(20)] : [];
+      check('og:image is fetchable at its declared size', image.status() === 200 && png.subarray(12, 16).toString() === 'IHDR'
+        && size.join('x') === '1280x640' && png.length < 300 * 1024, `${size.join('x')}, ${png.length} bytes`);
+
+      // Any other path: 404.html, with a 404 status, kept out of the index.
+      for (const other of ['nothing-here', 'gallery/svg-vectors']) {
+        const response = await p.goto(`${base}/MoretusPDF/${other}`);
+        const robotsMeta = await p.evaluate(() => document.querySelector('meta[name="robots"]')?.getAttribute('content'));
+        check(`/${other} gets 404.html, noindex`, response.status() === 404 && robotsMeta === 'noindex', `${response.status()} ${robotsMeta}`);
+      }
+    } finally {
+      await noJs.close();
+    }
+  });
+
   // Home
   await step('home loads', async () => {
     await page.goto(`${base}/MoretusPDF/`);
@@ -86,7 +184,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('home "Run this code" generates', /\d+ ms/.test(await stats.innerText()), (await stats.innerText()).replace(/\s+/g, ' ').trim());
   });
 
-  // Invoice via deep link (served by 404.html, like GitHub Pages)
+  // Invoice via deep link (served by invoice.html, like GitHub Pages)
   await step('invoice deep link + generate + download', async () => {
     const t0 = Date.now();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -228,7 +326,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 
   check('PdfPig and CodePages are fetched for /merge', lazy.some(f => /^UglyToad\.PdfPig\./.test(f)) && lazy.some(f => /^System\.Text\.Encoding\.CodePages/.test(f)), [...new Set(lazy)].join(', '));
 
-  // Merge through a deep link (a reload served by 404.html): the router loads PdfPig on the first navigation too.
+  // Merge through a deep link (a reload served by merge.html): the router loads PdfPig on the first navigation too.
   await step('merge deep link reload', async () => {
     await page.goto(`${base}/MoretusPDF/merge`);
     await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
@@ -236,6 +334,34 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.getByRole('button', { name: /^merge/i }).first().click();
     await page.getByText(/same input/i).first().waitFor({ timeout: 30000 });
     check('merge deep link reload boots the app and merges', (await page.getByText(/skipped/i).count()) > 0);
+  });
+
+  // The app keeps the head in step: once it runs, each route has one canonical URL and its own title, also after an
+  // in-app navigation, and the heading it renders is the one the static entry point showed.
+  await step('head in step', async () => {
+    const headNow = () => page.evaluate(() => ({
+      title: document.title,
+      canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')),
+      descriptions: document.querySelectorAll('meta[name="description"]').length,
+      ogUrl: [...document.querySelectorAll('meta[property="og:url"]')].map(m => m.getAttribute('content')),
+      h1: document.querySelector('h1')?.textContent.trim(),
+    }));
+    for (const route of routes) {
+      await page.goto(`${base}/MoretusPDF/${route}`);
+      await page.waitForFunction(() => !document.querySelector('.app-loading') && document.querySelector('h1'), null, { timeout: 60000 });
+      await page.waitForFunction(() => !document.querySelector('head [data-site-head]'), null, { timeout: 10000 });
+      const head = await headNow();
+      check(`/${route} after boot: one canonical, its own, same heading`, head.canonical.length === 1 && head.canonical[0] === siteUrl + route
+        && head.ogUrl.length === 1 && head.ogUrl[0] === siteUrl + route && head.descriptions === 1 && head.h1 === staticH1[route], JSON.stringify(head));
+    }
+    await page.goto(`${base}/MoretusPDF/`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    const before = await headNow();
+    await page.locator('header nav a[href="invoice"]').first().click();
+    await page.waitForFunction(title => document.title !== title, before.title, { timeout: 10000 });
+    const after = await headNow();
+    check('in-app navigation updates the title, canonical and og:url', after.title !== before.title && after.canonical.length === 1
+      && after.canonical[0] === `${siteUrl}invoice` && after.ogUrl.join() === `${siteUrl}invoice`, `${before.title} -> ${after.title}`);
   });
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
