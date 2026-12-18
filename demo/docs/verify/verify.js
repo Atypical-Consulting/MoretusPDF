@@ -63,6 +63,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   const lazy = [];
   page.on('request', r => { if (/\/_framework\/(UglyToad\.PdfPig|System\.Text\.Encoding\.CodePages)/.test(r.url())) lazy.push(path.basename(r.url())); });
   const settle = () => page.waitForTimeout(600);
+  // Every entry point shows its route's h1 before the app starts: the app is running once it has replaced the
+  // loading shell, not when an h1 appears.
+  const booted = (p = page) => p.waitForFunction(() => !document.querySelector('.app-loading') && document.querySelector('h1'), null, { timeout: 60000 });
   // A highlighted code block: its text content must be exactly what its Copy button copies (the raw source), and
   // the tokenizer must have produced spans of several kinds.
   const checkHighlighted = async (name, block, copy) => {
@@ -80,7 +83,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
 
   // The static entry points, as a crawler or a link preview without JavaScript reads them. The routes are the
   // sitemap's: the publish writes it from the same list as the pages (demo/MoretusPDF.Demo/Site/Site.targets).
-  const staticH1 = {};
+  const staticHead = {};
   let siteUrl = '';
   let routes = [];
   const local = absolute => `${base}/MoretusPDF/${absolute.slice(siteUrl.length)}`;
@@ -96,7 +99,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
       && /^Allow: \/$/m.test(robotsText) && robotsText.includes(`Sitemap: ${siteUrl}sitemap.xml`), robotsText.replace(/\n/g, ' | '));
 
-    const noJs = await browser.newContext({ javaScriptEnabled: false });
+    const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
     try {
       const p = await noJs.newPage();
       const seen = { title: new Set(), description: new Set() };
@@ -114,6 +117,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
             themeColor: content('meta[name="theme-color"]'),
             touchIcon: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? null,
             h1: document.querySelector('#app h1')?.textContent.trim() ?? '',
+            h1Box: (({ x, y }) => ({ x, y }))(document.querySelector('#app h1')?.getBoundingClientRect() ?? {}),
             lead: document.querySelector('#app h1 + p')?.textContent.trim() ?? '',
             links: [...document.querySelectorAll('#app a[href]')].map(a => a.getAttribute('href')),
             jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
@@ -121,7 +125,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
         });
         const url = siteUrl + route;
         const name = `/${route}`;
-        staticH1[route] = head.h1;
+        staticHead[route] = head;
         seen.title.add(head.title); seen.description.add(head.description);
         check(`${name} answers 200`, response.status() === 200, `${response.status()} ${response.headers()['content-type']}`);
         check(`${name} title and description`, head.title.length > 0 && head.title.length <= 60 && head.description?.length >= 120 && head.description.length <= 160,
@@ -168,7 +172,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // Home
   await step('home loads', async () => {
     await page.goto(`${base}/MoretusPDF/`);
-    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await booted();
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'home.png'), fullPage: true });
     check('home loads', true, await page.getByRole('heading', { level: 1 }).first().innerText());
@@ -216,7 +220,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // Gallery: the overview, a sample deep link, then every sample in turn through the sample list
   await step('gallery', async () => {
     await page.goto(`${base}/MoretusPDF/gallery`);
-    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await booted();
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'gallery.png'), fullPage: true });
     await page.goto(`${base}/MoretusPDF/gallery/svg-vectors`);
@@ -231,12 +235,14 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const samples = page.locator('nav[aria-label="Samples"] a');
     const count = await samples.count();
     const generated = [];
+    const tabTitles = []; // [sample, document.title]: SiteHead's Title parameter names the sample in the tab
     let previous = await page.locator('[data-testid="generation-stats"] code').first().getAttribute('title');
     for (let i = 0; i < count; i++) {
       const link = samples.nth(i);
       const title = (await link.locator('span').first().innerText()).trim();
       await link.click();
       await page.locator('#sample-heading', { hasText: title }).waitFor({ timeout: 30000 });
+      tabTitles.push([title, await page.title()]);
       // Done when the stats show another hash than the previous sample's (or the page reports a failure).
       await page.waitForFunction(prev => {
         const code = document.querySelector('#sample-detail [data-testid="generation-stats"] code');
@@ -249,6 +255,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     }
     const unique = new Set(generated.map(g => g.split(' ').pop())).size;
     check(`every gallery sample generates a preview (${generated.length}/${count})`, count === 6 && generated.length === count && unique === count, generated.join(', '));
+    const wrongTitles = tabTitles.filter(([sample, tab]) => !tab.startsWith(`${sample} · `));
+    check('each gallery sample names itself in the tab title', tabTitles.length === count && wrongTitles.length === 0, (wrongTitles.length ? wrongTitles : tabTitles.slice(0, 2)).map(t => t.join(' => ')).join(' | '));
   });
 
   // Mobile layout
@@ -256,7 +264,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.setViewportSize({ width: 390, height: 844 });
     // Home: the hero's code sample is wider than a phone; it must scroll inside its block, not widen the page.
     await page.goto(`${base}/MoretusPDF/`);
-    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await booted();
     await page.waitForTimeout(600);
     const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
@@ -304,7 +312,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // Merge, reached through the menu (in-app navigation): the router fetches PdfPig first.
   await step('merge', async () => {
     await page.goto(`${base}/MoretusPDF/`);
-    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await booted();
     await page.getByRole('link', { name: 'Merge', exact: true }).first().click();
     await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
     await page.getByRole('button', { name: /sample files/i }).first().click();
@@ -344,24 +352,35 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')),
       descriptions: document.querySelectorAll('meta[name="description"]').length,
       ogUrl: [...document.querySelectorAll('meta[property="og:url"]')].map(m => m.getAttribute('content')),
+      description: document.querySelector('meta[name="description"]')?.getAttribute('content'),
+      ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content'),
       h1: document.querySelector('h1')?.textContent.trim(),
+      h1Box: (({ x, y }) => ({ x, y }))(document.querySelector('h1').getBoundingClientRect()),
     }));
     for (const route of routes) {
       await page.goto(`${base}/MoretusPDF/${route}`);
-      await page.waitForFunction(() => !document.querySelector('.app-loading') && document.querySelector('h1'), null, { timeout: 60000 });
+      await booted();
       await page.waitForFunction(() => !document.querySelector('head [data-site-head]'), null, { timeout: 10000 });
       const head = await headNow();
+      const before = staticHead[route] ?? {};
       check(`/${route} after boot: one canonical, its own, same heading`, head.canonical.length === 1 && head.canonical[0] === siteUrl + route
-        && head.ogUrl.length === 1 && head.ogUrl[0] === siteUrl + route && head.descriptions === 1 && head.h1 === staticH1[route], JSON.stringify(head));
+        && head.ogUrl.length === 1 && head.ogUrl[0] === siteUrl + route && head.descriptions === 1 && head.h1 === before.h1, JSON.stringify(head));
+      check(`/${route} after boot: the same title, description and og:title as the static page`, head.title === before.title
+        && head.description === before.description && head.ogTitle === before.og?.['og:title'], `${head.title} | ${head.ogTitle}`);
+      check(`/${route} after boot: the heading has not moved`, head.h1Box.x === before.h1Box?.x && head.h1Box.y === before.h1Box?.y,
+        `${JSON.stringify(before.h1Box)} -> ${JSON.stringify(head.h1Box)}`);
     }
     await page.goto(`${base}/MoretusPDF/`);
-    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await booted();
     const before = await headNow();
+    // A marker on window survives an in-app navigation and is gone after a document load.
+    await page.evaluate(() => { window.inAppNavigation = true; });
     await page.locator('header nav a[href="invoice"]').first().click();
     await page.waitForFunction(title => document.title !== title, before.title, { timeout: 10000 });
     const after = await headNow();
-    check('in-app navigation updates the title, canonical and og:url', after.title !== before.title && after.canonical.length === 1
-      && after.canonical[0] === `${siteUrl}invoice` && after.ogUrl.join() === `${siteUrl}invoice`, `${before.title} -> ${after.title}`);
+    const inApp = await page.evaluate(() => window.inAppNavigation === true);
+    check('in-app navigation updates the title, canonical and og:url', inApp && after.title === staticHead.invoice?.title && after.canonical.length === 1
+      && after.canonical[0] === `${siteUrl}invoice` && after.ogUrl.join() === `${siteUrl}invoice`, `${inApp ? 'in-app' : 'DOCUMENT LOAD'}: ${before.title} -> ${after.title}`);
   });
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
