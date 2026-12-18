@@ -37,6 +37,12 @@ public sealed record ToolInfo(
 
     /// <summary>True when the tool takes a file of this media type.</summary>
     public bool AcceptsMediaType(string mediaType) => Accepts.Contains(mediaType, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The page parses Markdown with Markdig: the router loads Markdig (lazily, see App.razor) before showing it, so no
+    /// other page pays for the download.
+    /// </summary>
+    public bool NeedsMarkdown { get; init; }
 }
 
 /// <summary>
@@ -64,11 +70,26 @@ public static class ToolCatalog
         {
             Action = "Convert images",
         },
+        new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
+            "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
+            ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])
+        {
+            Action = "Write Markdown",
+            NeedsMarkdown = true,
+        },
         new("merge", "Merge PDFs", "Organize", "/merge", "merge",
             "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
             ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])
         {
             Action = "Merge files",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("organize", "Organize pages", "Organize", "/organize", "files",
+            "Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.",
+            ["reorder", "rotate", "delete", "remove", "extract", "split", "pages", "sort", "zip", "thumbnails"])
+        {
+            Action = "Organize pages",
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },

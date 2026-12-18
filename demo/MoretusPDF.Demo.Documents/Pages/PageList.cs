@@ -15,6 +15,21 @@ public sealed class PageList
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageCount);
         pages = [.. Enumerable.Range(1, pageCount).Select(number => new PageState(number))];
+        SourceCount = pageCount;
+    }
+
+    /// <summary>The number of source pages the list was made from, deleted ones included.</summary>
+    public int SourceCount { get; private set; }
+
+    /// <summary>
+    /// Adds <paramref name="pageCount"/> untouched pages at the end, numbered after <see cref="SourceCount"/>: the
+    /// source document grew (more files laid end to end) and the arrangement so far stays as it is.
+    /// </summary>
+    public void Append(int pageCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(pageCount);
+        pages.AddRange(Enumerable.Range(SourceCount + 1, pageCount).Select(number => new PageState(number)));
+        SourceCount += pageCount;
     }
 
     /// <summary>The pages in their current order.</summary>

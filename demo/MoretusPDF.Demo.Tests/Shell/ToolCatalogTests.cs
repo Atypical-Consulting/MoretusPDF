@@ -40,16 +40,20 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "merge", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "merge", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData("rotate", new[] { "organize" })]
+    [InlineData("split", new[] { "organize" })]
     [InlineData("merge", new[] { "merge" })]
     [InlineData("MERGE", new[] { "merge" })]
     [InlineData("combine", new[] { "merge" })]
     [InlineData("vat", new[] { "invoice" })]
-    [InlineData("table", new[] { "gallery" })]
+    [InlineData("table", new[] { "markdown-to-pdf", "gallery" })]
     [InlineData("booklet", new[] { "page-layout" })]
     [InlineData("n-up", new[] { "page-layout" })]
     [InlineData("signature", new[] { "watermark" })]
+    [InlineData("readme", new[] { "markdown-to-pdf" })]
+    [InlineData("markdown", new[] { "markdown-to-pdf" })]
     [InlineData("merge book", new[] { "merge" })]
     [InlineData("merge vat", new string[0])]
     [InlineData("nothing", new string[0])]
@@ -61,8 +65,16 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Search_ranks_a_title_match_above_a_keyword_match()
     {
-        // "PDF" and "PDFs" start a word of the Images to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
-        Assert.Equal(["images-to-pdf", "merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
+        // "PDF" and "PDFs" start a word of the Images to PDF, Markdown to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
+        Assert.Equal(["images-to-pdf", "markdown-to-pdf", "merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
+    }
+
+    [Fact]
+    public void Only_the_markdown_tool_loads_the_markdown_parser()
+    {
+        Assert.Equal(["markdown-to-pdf"], Ids(ToolCatalog.All.Where(tool => tool.NeedsMarkdown)));
+        Assert.False(ToolCatalog.Find("markdown-to-pdf")!.NeedsPdfReader);
+        Assert.DoesNotContain(ToolCatalog.Accepting(ToolCatalog.Pdf), tool => tool.NeedsMarkdown);
     }
 
     [Theory]
@@ -81,8 +93,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Only_tools_that_read_pdfs_accept_them_and_load_the_pdf_reader()
     {
-        Assert.Equal(["merge", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
-        Assert.Equal(["merge", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
         Assert.Empty(ToolCatalog.Accepting("image/png"));
         Assert.All(ToolCatalog.Accepting(ToolCatalog.Pdf), tool => Assert.True(tool.NeedsPdfReader, tool.Id));
         Assert.Equal("merge", ToolCatalog.Find("merge")?.Href);
