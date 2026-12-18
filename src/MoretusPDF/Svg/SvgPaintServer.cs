@@ -11,7 +11,15 @@ internal readonly record struct SvgGradientStop(double Offset, SvgColor Color, d
 /// gradientTransform) maps them to the bounding box units when <see cref="BoundingBox"/> is true,
 /// to user space otherwise.
 /// </summary>
-internal sealed record SvgGradient(bool Radial, bool BoundingBox, Affine Transform, double[] Coords, IReadOnlyList<SvgGradientStop> Stops);
+internal sealed record SvgGradient(bool Radial, bool BoundingBox, Affine Transform, double[] Coords, IReadOnlyList<SvgGradientStop> Stops, SvgSpreadMethod Spread = SvgSpreadMethod.Pad);
+
+/// <summary>How a gradient paints past its ends: pad holds the end colours, reflect mirrors the stops back and forth, repeat starts them over.</summary>
+internal enum SvgSpreadMethod
+{
+    Pad,
+    Reflect,
+    Repeat,
+}
 
 /// <summary>
 /// A pattern, read through its href chain: the element whose children draw a tile, the tile's
@@ -44,10 +52,14 @@ internal static class SvgPaintServers
     public static SvgGradient Gradient(SvgNode server, IReadOnlyDictionary<string, SvgNode> ids, SvgColor currentColor, double viewportWidth, double viewportHeight)
     {
         List<SvgNode> chain = Chain(server, ids);
-        if (Attribute(chain, "spreadMethod")?.Trim() is string spread && spread != "pad")
+        string? spreadMethod = Attribute(chain, "spreadMethod")?.Trim();
+        SvgSpreadMethod spread = spreadMethod switch
         {
-            throw new NotSupportedException($"SVG spreadMethod=\"{spread}\" is not supported; only pad is.");
-        }
+            null or "pad" => SvgSpreadMethod.Pad,
+            "reflect" => SvgSpreadMethod.Reflect,
+            "repeat" => SvgSpreadMethod.Repeat,
+            _ => throw new NotSupportedException($"SVG spreadMethod=\"{spreadMethod}\" is not supported; only pad, reflect and repeat are."),
+        };
 
         bool box = Attribute(chain, "gradientUnits")?.Trim() != "userSpaceOnUse";
         Affine transform = Attribute(chain, "gradientTransform") is string text ? SvgParser.ParseTransform(text) : Affine.Identity;
@@ -104,7 +116,7 @@ internal static class SvgPaintServers
             }
         }
 
-        return new SvgGradient(server.Name == "radialGradient", box, transform, coords, stops);
+        return new SvgGradient(server.Name == "radialGradient", box, transform, coords, stops, spread);
     }
 
     /// <summary>A pattern's tile and content. User-space percentages are of the viewport.</summary>
@@ -206,6 +218,194 @@ internal static class SvgPaintServers
         }
 
         return new SvgGradientStop(offset, color with { Alpha = 1 }, opacity * color.Alpha);
+    }
+
+    /// <summary>
+    /// A reflected or repeated gradient as a shading can draw it. A PDF shading only pads, so the stops
+    /// are laid out period after period over the range of the gradient's parameter t (0 at the start
+    /// point or focal circle, 1 at the end point or end circle) that the painted area reaches, and the
+    /// geometry is stretched to that range. Null when the gradient pads, when its space is singular
+    /// (nothing shows) or when its two circles coincide; the gradient is then drawn as written.
+    /// </summary>
+    /// <param name="gradient">A gradient with at least two stops and some length or radius.</param>
+    /// <param name="space">The map from gradient space to user space.</param>
+    /// <param name="area">The painted area in user space (the shape's bounds, widened by a stroke's reach).</param>
+    /// <param name="maxStops">Most stops the laid-out periods may hold.</param>
+    public static (double[] Coords, List<SvgGradientStop> Stops)? Spread(SvgGradient gradient, Affine space, (double Left, double Top, double Right, double Bottom) area, int maxStops)
+    {
+        if (gradient.Spread == SvgSpreadMethod.Pad || SvgContentWriter.Inverse(space) is not Affine inverse)
+        {
+            return null;
+        }
+
+        (double X, double Y)[] corners =
+        [
+            inverse.Apply(area.Left, area.Top),
+            inverse.Apply(area.Right, area.Top),
+            inverse.Apply(area.Left, area.Bottom),
+            inverse.Apply(area.Right, area.Bottom),
+        ];
+        double[] c = gradient.Coords;
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        if (!gradient.Radial)
+        {
+            // t is the projection on the gradient vector, so its extremes over the area are at corners.
+            double dx = c[2] - c[0], dy = c[3] - c[1], length = (dx * dx) + (dy * dy);
+            foreach ((double x, double y) in corners)
+            {
+                double t = (((x - c[0]) * dx) + ((y - c[1]) * dy)) / length;
+                (low, high) = (Math.Min(low, t), Math.Max(high, t));
+            }
+
+            (low, high) = (Math.Floor(low), Math.Ceiling(high));
+            return Laid(gradient, low, high, maxStops) is List<SvgGradientStop> stops
+                ? ([c[0] + (low * dx), c[1] + (low * dy), c[0] + (high * dx), c[1] + (high * dy)], stops)
+                : null;
+        }
+
+        // The circle of t has its centre at f + t (c - f) and the radius fr + t (r - fr); a point takes the
+        // largest t whose circle passes through it, among circles of radius 0 or more.
+        double fx = c[0], fy = c[1], fr = c[2], dcx = c[3] - c[0], dcy = c[4] - c[1], dr = c[5] - c[2];
+        double centres = Math.Sqrt((dcx * dcx) + (dcy * dcy));
+        if (dr == 0 && centres == 0)
+        {
+            return null;
+        }
+
+        if (Math.Abs(dr) >= centres)
+        {
+            // Nested circles: each lies within the next (growing) or the one before (shrinking), so the
+            // area lies within the circle of its extreme t, and that circle passes through a corner.
+            (low, high) = dr > 0 ? (-fr / dr, double.NegativeInfinity) : (double.PositiveInfinity, fr / -dr);
+            foreach ((double x, double y) in corners)
+            {
+                double t = Through(x - fx, y - fy, fr, dcx, dcy, dr);
+                (low, high) = dr > 0 ? (low, Math.Max(high, t)) : (Math.Min(low, t), high);
+            }
+        }
+        else
+        {
+            // A cone: from |q - t dc| = fr + t dr, the triangle inequality bounds t on both sides by the
+            // area's farthest point from the focal point.
+            double far = corners.Max(corner => Math.Sqrt(((corner.X - fx) * (corner.X - fx)) + ((corner.Y - fy) * (corner.Y - fy))));
+            (low, high) = (-(far + fr) / (centres + dr), (far + fr) / (centres - dr));
+        }
+
+        // Whole periods, but never a circle of negative radius: the shading starts or ends there.
+        (low, high) = (Math.Floor(low), Math.Ceiling(high));
+        if (dr > 0)
+        {
+            low = Math.Max(low, -fr / dr);
+        }
+        else if (dr < 0)
+        {
+            high = Math.Min(high, fr / -dr);
+        }
+
+        return Laid(gradient, low, high, maxStops) is List<SvgGradientStop> laid
+            ? ([fx + (low * dcx), fy + (low * dcy), Math.Max(0, fr + (low * dr)), fx + (high * dcx), fy + (high * dcy), Math.Max(0, fr + (high * dr))], laid)
+            : null;
+    }
+
+    /// <summary>
+    /// The largest t whose circle passes through the point q (relative to the focal point) with a radius of
+    /// 0 or more, or NaN when none does: |q - t dc| = fr + t dr, a quadratic in t solved the stable way.
+    /// </summary>
+    private static double Through(double qx, double qy, double fr, double dcx, double dcy, double dr)
+    {
+        double a = (dcx * dcx) + (dcy * dcy) - (dr * dr);
+        double b = -2 * ((qx * dcx) + (qy * dcy) + (fr * dr));
+        double c = (qx * qx) + (qy * qy) - (fr * fr);
+        double root = Math.Sqrt((b * b) - (4 * a * c));
+        double q = -(b + (b < 0 ? -root : root)) / 2;
+        double best = double.NaN;
+        foreach (double t in new[] { q / a, c / q })
+        {
+            if (double.IsFinite(t) && fr + (t * dr) >= 0 && !(t <= best))
+            {
+                best = t;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// The stops laid out over t from <paramref name="low"/> to <paramref name="high"/> as offsets from 0 to
+    /// 1: one period per whole t, mirrored on odd periods under reflect, cut where the range starts or ends
+    /// within a period. Null for an empty range; too many stops are invalid data.
+    /// </summary>
+    private static List<SvgGradientStop>? Laid(SvgGradient gradient, double low, double high, int maxStops)
+    {
+        // One period from offset 0 to 1: its end colours pad out to the ends of the period.
+        List<SvgGradientStop> period = [.. gradient.Stops];
+        if (period[0].Offset > 0)
+        {
+            period.Insert(0, period[0] with { Offset = 0 });
+        }
+
+        if (period[^1].Offset < 1)
+        {
+            period.Add(period[^1] with { Offset = 1 });
+        }
+
+        double first = Math.Floor(low);
+        if (!((Math.Ceiling(high) - first) * period.Count <= maxStops))
+        {
+            string name = gradient.Spread == SvgSpreadMethod.Reflect ? "reflect" : "repeat";
+            throw new InvalidDataException($"SVG gradient spreadMethod=\"{name}\" would paint more than {maxStops} stops over the shape it fills or strokes; make the gradient longer.");
+        }
+
+        if (!(high > low))
+        {
+            return null;
+        }
+
+        // Counted from the first period, so that a t far from 0 keeps its precision.
+        double start = low - first, end = high - first, span = end - start;
+        bool odd = Math.Abs(first % 2) == 1;
+        List<SvgGradientStop> stops = [];
+        for (int k = 0; k < end; k++)
+        {
+            bool mirrored = gradient.Spread == SvgSpreadMethod.Reflect && (k % 2 == 1) != odd;
+            if (k < start)
+            {
+                stops.Add(At(period, mirrored ? 1 - (start - k) : start - k) with { Offset = 0 });
+            }
+
+            for (int index = 0; index < period.Count; index++)
+            {
+                SvgGradientStop stop = period[mirrored ? period.Count - 1 - index : index];
+                double t = k + (mirrored ? 1 - stop.Offset : stop.Offset);
+                if (t >= start && t <= end)
+                {
+                    stops.Add(stop with { Offset = (t - start) / span });
+                }
+            }
+
+            if (k + 1 > end)
+            {
+                stops.Add(At(period, mirrored ? 1 - (end - k) : end - k) with { Offset = 1 });
+            }
+        }
+
+        return stops;
+    }
+
+    /// <summary>The colour and opacity of a period (stops from offset 0 to 1) at an offset, joined linearly between stops.</summary>
+    private static SvgGradientStop At(List<SvgGradientStop> period, double offset)
+    {
+        int index = 0;
+        while (index < period.Count - 2 && period[index + 1].Offset < offset)
+        {
+            index++;
+        }
+
+        SvgGradientStop from = period[index], to = period[index + 1];
+        double f = to.Offset > from.Offset ? Math.Clamp((offset - from.Offset) / (to.Offset - from.Offset), 0, 1) : 1;
+        static byte Mix(byte a, byte b, double f) => (byte)Math.Round(a + ((b - a) * f), MidpointRounding.AwayFromZero);
+        SvgColor colour = new(Mix(from.Color.R, to.Color.R, f), Mix(from.Color.G, to.Color.G, f), Mix(from.Color.B, to.Color.B, f), from.Color.Alpha);
+        return new SvgGradientStop(offset, colour, from.Opacity + ((to.Opacity - from.Opacity) * f));
     }
 }
 

@@ -167,15 +167,67 @@ public sealed class SvgPaintServerTests
         Assert.Contains(detail, error.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("reflect")]
-    [InlineData("repeat")]
-    public void A_spread_method_other_than_pad_is_not_supported(string spread)
+    [Fact]
+    public void A_spread_method_other_than_pad_reflect_or_repeat_is_not_supported()
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() =>
-            Gradient($"""<linearGradient id="g" spreadMethod="{spread}"><stop/></linearGradient>"""));
-        Assert.Contains($"spreadMethod=\"{spread}\"", error.Message, StringComparison.Ordinal);
+            Gradient("""<linearGradient id="g" spreadMethod="mirror"><stop/></linearGradient>"""));
+        Assert.Contains("spreadMethod=\"mirror\"", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_gradient_reads_its_spread_method_through_its_href_chain()
+    {
+        Assert.Equal(SvgSpreadMethod.Pad, Gradient(RedToBlue).Spread);
+        Assert.Equal(SvgSpreadMethod.Reflect, Gradient("""<linearGradient id="g" spreadMethod=" reflect "/>""").Spread);
+        Assert.Equal(SvgSpreadMethod.Repeat, Gradient("""<radialGradient id="g" href="#base"/><linearGradient id="base" spreadMethod="repeat"/>""").Spread);
+    }
+
+    [Theory]
+    [InlineData("reflect", true)]
+    [InlineData("repeat", false)]
+    public void A_linear_gradient_spread_repeats_its_stops_across_the_shape(string spread, bool mirrored)
+    {
+        byte[] pdf = Draw(
+            $"""<linearGradient id="g" gradientUnits="userSpaceOnUse" x2="25" spreadMethod="{spread}"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>""",
+            $"svg-linear-{spread}.pdf");
+
+        Assert.Contains("/ShadingType 2", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+
+        // Each 25-unit period runs red to blue; reflect runs every other one blue to red.
+        for (int period = 0; period < 4; period++)
+        {
+            bool reversed = mirrored && period % 2 == 1;
+            SKColor start = Pixel(page, (period * 25) + 2, 50), end = Pixel(page, (period * 25) + 23, 50);
+            Assert.True(reversed ? IsBlue(start) && IsRed(end) : IsRed(start) && IsBlue(end), $"period {period}: {start} then {end}");
+        }
+    }
+
+    [Theory]
+    [InlineData("reflect", true)]
+    [InlineData("repeat", false)]
+    public void A_radial_gradient_spread_repeats_its_stops_out_to_the_shape_edges(string spread, bool mirrored)
+    {
+        byte[] pdf = Draw(
+            $"""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="20" spreadMethod="{spread}"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></radialGradient><rect width="100" height="100" fill="url(#g)"/>""",
+            $"svg-radial-{spread}.pdf");
+
+        Assert.Contains("/ShadingType 3", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+
+        // Rings of 20 units: red at the centre to blue at 20, then repeated or mirrored out to the corners
+        // (22 units out is 0.1 into the second ring, 38 is 0.9 into it, a corner is 0.39 into the fourth).
+        Assert.True(IsRed(Pixel(page, 51, 50)) && IsBlue(Pixel(page, 68, 50)), "first ring");
+        SKColor start = Pixel(page, 72, 50), end = Pixel(page, 50, 88);
+        Assert.True(mirrored ? IsBlue(start) && IsRed(end) : IsRed(start) && IsBlue(end), $"second ring: {start} then {end}");
+        SKColor corner = Pixel(page, 2, 2);
+        Assert.True(mirrored ? corner.Blue > corner.Red : corner.Red > corner.Blue, $"corner {corner}");
+    }
+
+    private static bool IsRed(SKColor color) => color.Red > 200 && color.Blue < 60;
+
+    private static bool IsBlue(SKColor color) => color.Blue > 200 && color.Red < 60;
 
     [Fact]
     public void A_linear_gradient_fill_paints_an_axial_shading_across_the_bounding_box()
@@ -678,5 +730,79 @@ public sealed class SvgPaintServerTests
         }
 
         return count;
+    }
+
+    [Fact]
+    public void Reflected_and_repeated_gradients_match_their_golden()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(200).Svg(Open +
+            """
+            <defs>
+              <linearGradient id="mirror" x2="0.25" spreadMethod="reflect">
+                <stop offset="0" stop-color="#1f77b4"/><stop offset="1" stop-color="#ff7f0e"/>
+              </linearGradient>
+              <linearGradient id="stripes" x2="0.2" y2="0.2" spreadMethod="repeat">
+                <stop offset="0.2" stop-color="#2ca02c"/><stop offset="0.5" stop-color="white"/><stop offset="0.5" stop-color="#d62728"/>
+              </linearGradient>
+              <radialGradient id="rings" r="0.2" fx="0.6" fy="0.4" spreadMethod="reflect">
+                <stop offset="0" stop-color="white"/><stop offset="1" stop-color="#9467bd"/>
+              </radialGradient>
+              <radialGradient id="targets" gradientUnits="userSpaceOnUse" cx="75" cy="75" r="9" fr="3" spreadMethod="repeat">
+                <stop offset="0" stop-color="#8c564b"/><stop offset="1" stop-color="#e377c2" stop-opacity="0.2"/>
+              </radialGradient>
+            </defs>
+            <rect x="5" y="5" width="40" height="40" fill="url(#mirror)"/>
+            <rect x="55" y="5" width="40" height="40" fill="url(#stripes)"/>
+            <rect x="5" y="55" width="40" height="40" fill="url(#rings)"/>
+            <circle cx="75" cy="75" r="20" fill="none" stroke="url(#targets)" stroke-width="8"/>
+            </svg>
+            """));
+        Visual.AssertMatchesGolden("svg-spread", pdf, 0);
+    }
+
+    private const string RedBlueStops = """<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>""";
+
+    [Theory]
+    [InlineData("""<linearGradient id="g" gradientUnits="userSpaceOnUse" x2="0.001" spreadMethod="repeat">""" + RedBlueStops + """</linearGradient><rect width="100" height="100" fill="url(#g)"/>""", "repeat")]
+    [InlineData("""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="0.001" spreadMethod="reflect">""" + RedBlueStops + """</radialGradient><rect width="100" height="100" fill="url(#g)"/>""", "reflect")]
+    [InlineData("""<linearGradient id="g" gradientUnits="userSpaceOnUse" spreadMethod="reflect" x2="1">""" + RedBlueStops + """</linearGradient><line x2="100" y1="50" y2="50" stroke-width="1000000" stroke="url(#g)"/>""", "reflect")]
+    [InlineData("""<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="50" cy="50" r="20" fx="70" spreadMethod="repeat">""" + RedBlueStops + """</radialGradient><rect width="100" height="100" fill="url(#g)"/>""", "repeat")]
+    public void A_spread_gradient_with_too_many_stops_over_its_painted_bounds_is_invalid_data(string elements, string spread)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + elements + "</svg>"));
+
+        Assert.Contains($"spreadMethod=\"{spread}\"", error.Message, StringComparison.Ordinal);
+        Assert.Contains("100000 stops", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Gradient", error.Message, StringComparison.Ordinal);
+        Assert.Contains("id=\"g\"", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_spread_gradient_within_the_limit_lays_out_every_period()
+    {
+        // 10 000 periods of two stops, under the limit: one stitched function of a segment per period.
+        byte[] pdf = Draw($"""<linearGradient id="g" gradientUnits="userSpaceOnUse" x2="0.01" spreadMethod="reflect">{RedBlueStops}</linearGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        Assert.Equal(1, CountOf(Text(pdf), "/PatternType 2"));
+        Assert.Equal(10_000, CountOf(Text(pdf), "/FunctionType 2"));
+    }
+
+    [Fact]
+    public void A_spread_gradient_with_a_soft_mask_in_a_PDFA_document_stays_valid()
+    {
+        byte[] pdf = Document
+            .Create(container => container.Page(page => page.Content().Width(50).Svg(Open +
+                """
+                <linearGradient id="g" x2="0.3" spreadMethod="reflect"><stop stop-color="red"/><stop offset="1" stop-color="blue" stop-opacity="0.3"/></linearGradient>
+                <radialGradient id="r" r="0.2" fr="0.05" spreadMethod="repeat"><stop stop-color="white"/><stop offset="1" stop-color="green"/></radialGradient>
+                <rect width="100" height="50" fill="url(#g)"/><rect y="50" width="100" height="50" fill="url(#r)"/></svg>
+                """)))
+            .WithMetadata(new DocumentMetadata { Title = "SVG", CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_2B })
+            .GeneratePdf();
+        Assets.Save("svg-pdfa-spread.pdf", pdf);
+
+        // veraPDF last: without it, the check skips the test.
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
 }

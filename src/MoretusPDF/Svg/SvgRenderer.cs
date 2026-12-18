@@ -643,16 +643,23 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             return new SvgBrush(last.Color, last.Opacity);
         }
 
+        // A reflected or repeated gradient has its stops laid out over the painted area (a stroke reaches past the geometry).
         Affine space = gradient.BoundingBox ? gradient.Transform.Then(new Affine(width, 0, 0, height, bounds.Left, bounds.Top)) : gradient.Transform;
-        SvgShading colours = new(gradient.Radial, coords, space, [.. gradient.Stops.Select(stop => (stop.Offset, stop.Color))]);
-        double opacity = gradient.Stops[0].Opacity;
-        if (gradient.Stops.All(stop => stop.Opacity == opacity))
+        IReadOnlyList<SvgGradientStop> stops = gradient.Stops;
+        if (SvgPaintServers.Spread(gradient, space, (bounds.Left - reach, bounds.Top - reach, bounds.Right + reach, bounds.Bottom + reach), SvgContentWriter.MaxStops) is (double[] spreadCoords, List<SvgGradientStop> spreadStops))
+        {
+            (coords, stops) = (spreadCoords, spreadStops);
+        }
+
+        SvgShading colours = new(gradient.Radial, coords, space, [.. stops.Select(stop => (stop.Offset, stop.Color))]);
+        double opacity = stops[0].Opacity;
+        if (stops.All(stop => stop.Opacity == opacity))
         {
             return new SvgBrush(default, opacity, colours);
         }
 
         // Opacities that vary are drawn as a grey gradient: the luminosity of a soft mask.
-        SvgShading opacities = colours with { Stops = [.. gradient.Stops.Select(stop => (stop.Offset, Grey(stop.Opacity)))] };
+        SvgShading opacities = colours with { Stops = [.. stops.Select(stop => (stop.Offset, Grey(stop.Opacity)))] };
         return new SvgBrush(default, 1, colours, opacities);
     }
 
