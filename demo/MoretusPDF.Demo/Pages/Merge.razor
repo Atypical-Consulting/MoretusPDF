@@ -96,7 +96,7 @@
                                             @onclick="() => Move(index, 1)" aria-label="@($"Move {file.FileName} down")" title="Move down">
                                         <UiIcon Name="down" />
                                     </button>
-                                    <button type="button" class="btn btn-ghost btn-sm btn-square hover:text-error"
+                                    <button type="button" id="@($"{file.Id}-remove")" class="btn btn-ghost btn-sm btn-square hover:text-error"
                                             @onclick="() => Remove(index)" aria-label="@($"Remove {file.FileName}")" title="Remove">
                                         <UiIcon Name="x" />
                                     </button>
@@ -104,8 +104,20 @@
                             </div>
                             <div class="mt-2 sm:pl-8">
                                 <label for="@($"{file.Id}-title")" class="text-xs text-base-content/70">Bookmark title</label>
-                                <input id="@($"{file.Id}-title")" class="input input-sm mt-1 w-full" value="@file.Title"
-                                       placeholder="@Path.GetFileNameWithoutExtension(file.FileName)" @oninput="e => SetTitle(file, e)" autocomplete="off" />
+                                @if (HasNoBookmark(index))
+                                {
+                                    @* Without a cover the first file is the base document: PdfMerger bookmarks only what it appends. *@
+                                    <input id="@($"{file.Id}-title")" class="input input-sm mt-1 w-full" value="@file.Title" disabled
+                                           placeholder="@Path.GetFileNameWithoutExtension(file.FileName)" aria-describedby="@($"{file.Id}-title-help")" />
+                                    <p id="@($"{file.Id}-title-help")" class="mt-1 text-xs text-base-content/60">
+                                        Opens the merged PDF: no bookmark without a cover page.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <input id="@($"{file.Id}-title")" class="input input-sm mt-1 w-full" value="@file.Title"
+                                           placeholder="@Path.GetFileNameWithoutExtension(file.FileName)" @oninput="e => SetTitle(file, e)" autocomplete="off" />
+                                }
                             </div>
                         </li>
                     }
@@ -334,6 +346,9 @@
         Changed();
     }
 
+    /// <summary>Without a cover page the first file is the base document, which gets no bookmark of its own.</summary>
+    private bool HasNoBookmark(int index) => index == 0 && !_addCover;
+
     private void SetTitle(MergeFile file, ChangeEventArgs e)
     {
         file.Title = e.Value as string ?? string.Empty;
@@ -359,7 +374,10 @@
     private void Remove(int index)
     {
         _files.RemoveAt(index);
-        _focusAfterRender = _files.Count == 0 ? null : $"{_files[Math.Min(index, _files.Count - 1)].Id}-title";
+        int next = Math.Min(index, _files.Count - 1);
+        _focusAfterRender = _files.Count == 0 ? null
+            : HasNoBookmark(next) ? $"{_files[next].Id}-remove" // its title field is disabled
+            : $"{_files[next].Id}-title";
         Changed();
     }
 

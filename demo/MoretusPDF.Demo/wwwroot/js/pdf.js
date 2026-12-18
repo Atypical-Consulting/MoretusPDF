@@ -7,9 +7,6 @@ export function createObjectUrl(bytes, mime) {
     return URL.createObjectURL(blob);
 }
 
-/** Alias of createObjectUrl, named after its main use. */
-export const setPreview = createObjectUrl;
-
 /** Releases a URL made by createObjectUrl. */
 export function revokeObjectUrl(url) {
     if (url) {

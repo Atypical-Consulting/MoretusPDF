@@ -1,5 +1,6 @@
 @page "/"
 @using MoretusPDF.Demo.Documents.Generation
+@implements IAsyncDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<Home> Logger
@@ -170,6 +171,7 @@
     private string? _url;
     private string? _error;
     private bool _busy;
+    private bool _disposed;
 
     private async Task RunAsync()
     {
@@ -180,6 +182,13 @@
         {
             GenerationResult result = PdfGenerator.Generate(HelloSample.Create);
             string url = await Interop.CreateObjectUrlAsync(result.Pdf);
+            if (_disposed)
+            {
+                // The user left while the URL was being made: nothing will show it.
+                await Interop.RevokeObjectUrlAsync(url);
+                return;
+            }
+
             await Interop.RevokeObjectUrlAsync(_url);
             _url = url;
             _result = result;
@@ -204,5 +213,21 @@
         {
             await Interop.DownloadAsync("hello-moretuspdf.pdf", _result.Pdf);
         }
+    }
+
+    /// <summary>Leaving the page releases the PDF behind "Open the PDF".</summary>
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        try
+        {
+            await Interop.RevokeObjectUrlAsync(_url);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is going away: the browser drops its blob URLs with it.
+        }
+
+        _url = null;
     }
 }

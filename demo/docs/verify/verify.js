@@ -70,8 +70,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     if (await confirm.isVisible().catch(() => false)) await confirm.click();
     await page.getByText(/same input/i).first().waitFor({ timeout: 30000 });
     await page.waitForTimeout(1500);
-    const stats = await page.locator('[data-testid="generation-stats"]').first().innerText().catch(() => '');
-    check('invoice generates (stats shown)', true, stats.replace(/\s+/g, ' ').trim());
+    const stats = (await page.locator('[data-testid="generation-stats"]').first().innerText()).replace(/\s+/g, ' ').trim();
+    check('invoice generates (stats shown, timed in the published app)', /\d+ ms/.test(stats), stats);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'invoice.png'), fullPage: true });
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 30000, predicate: d => /^invoice-/.test(d.suggestedFilename()) }),
