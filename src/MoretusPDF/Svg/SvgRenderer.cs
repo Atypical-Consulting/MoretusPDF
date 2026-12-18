@@ -77,6 +77,9 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     /// <summary>Most elements one drawing may visit, use expansions included (bounds uses of empty groups).</summary>
     public const int MaxVisits = 100_000;
 
+    /// <summary>Most tiles one pattern fill or stroke may paint over the bounds of its shape.</summary>
+    public const int MaxPatternTiles = 1_000_000;
+
     // The elements being expanded by a use, to reject reference cycles.
     private readonly HashSet<SvgNode> active = [];
     private int visits;
@@ -580,7 +583,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     /// Resolves a fill or stroke for one shape: a colour, a gradient or a pattern tile, or null when
     /// nothing is painted. A reference to no paint server paints its fallback, or nothing.
     /// </summary>
-    private SvgBrush? Paint(SvgPaintValue paint, SvgStyle style, List<SvgSegment> path, ref (double Left, double Top, double Right, double Bottom)? bounds)
+    private SvgBrush? Paint(SvgPaintValue paint, SvgStyle style, List<SvgSegment> path, bool stroke, ref (double Left, double Top, double Right, double Bottom)? bounds)
     {
         switch (paint.Kind)
         {
@@ -594,7 +597,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
                     bounds ??= Bounds(path);
                     try
                     {
-                        return Server(server, style, bounds.Value);
+                        return Server(server, style, bounds.Value, stroke ? style.StrokeWidth * Math.Max(1, style.MiterLimit) / 2 : 0);
                     }
                     catch (InvalidDataException error) when (!SvgNode.Blames(error))
                     {
@@ -602,7 +605,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
                     }
                 }
 
-                return Paint(paint with { Kind = paint.Fallback, Reference = null }, style, path, ref bounds);
+                return Paint(paint with { Kind = paint.Fallback, Reference = null }, style, path, stroke, ref bounds);
             default:
                 return null;
         }
@@ -612,13 +615,13 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     /// A gradient or pattern for a shape with the given bounding box; null when it paints nothing (no
     /// stops, an empty tile, or bounding box units on a box without width or height).
     /// </summary>
-    private SvgBrush? Server(SvgNode server, SvgStyle style, (double Left, double Top, double Right, double Bottom) bounds)
+    private SvgBrush? Server(SvgNode server, SvgStyle style, (double Left, double Top, double Right, double Bottom) bounds, double reach)
     {
         double width = bounds.Right - bounds.Left;
         double height = bounds.Bottom - bounds.Top;
         if (server.Name == "pattern")
         {
-            return Pattern(server, bounds.Left, bounds.Top, width, height);
+            return Pattern(server, bounds.Left, bounds.Top, width, height, reach);
         }
 
         if (!gradients.TryGetValue((server, style.Color), out SvgGradient? gradient))
@@ -658,7 +661,7 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     /// fits in it, and where the tile sits (the tile's corner, then the patternTransform). Null for
     /// a tile without width or height.
     /// </summary>
-    private SvgBrush? Pattern(SvgNode server, double left, double top, double width, double height)
+    private SvgBrush? Pattern(SvgNode server, double left, double top, double width, double height, double reach)
     {
         if (!patterns.TryGetValue(server, out SvgPatternTile? pattern))
         {
@@ -674,21 +677,33 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
             return null;
         }
 
-        // The viewer paints one tile per cell across the painted area, so the cells are counted
-        // (in the shape's space, through the patternTransform) before anything is written. A tile
-        // too small to be written (nine decimals) or a singular transformation paints nothing.
-        double cellWidth = tileWidth * Math.Sqrt((pattern.Transform.A * pattern.Transform.A) + (pattern.Transform.B * pattern.Transform.B));
-        double cellHeight = tileHeight * Math.Sqrt((pattern.Transform.C * pattern.Transform.C) + (pattern.Transform.D * pattern.Transform.D));
-        double tiles = Math.Max(1, Math.Ceiling(width / cellWidth)) * Math.Max(1, Math.Ceiling(height / cellHeight));
-        if (tileWidth >= 5e-10 && tileHeight >= 5e-10 && cellWidth > 0 && cellHeight > 0 && !(tiles <= MaxPatternTiles))
+        // The viewer paints one tile per cell across the painted area, so the cells are counted before
+        // anything is written: the painted area (a stroke reaches past the geometry) is taken into
+        // tile space, where the cells are tileWidth x tileHeight. A tile too small to be written
+        // (nine decimals) or a singular transformation paints nothing.
+        Affine place = new Affine(1, 0, 0, 1, x, y).Then(pattern.Transform);
+        double determinant = (place.A * place.D) - (place.B * place.C);
+        if (tileWidth >= 5e-10 && tileHeight >= 5e-10 && determinant != 0 && !double.IsNaN(determinant))
         {
-            throw new InvalidDataException($"SVG pattern would paint more than {MaxPatternTiles} tiles over the shape it fills.");
+            double minU = double.PositiveInfinity, maxU = double.NegativeInfinity, minV = double.PositiveInfinity, maxV = double.NegativeInfinity;
+            foreach ((double cornerX, double cornerY) in new[] { (left - reach, top - reach), (left + width + reach, top - reach), (left - reach, top + height + reach), (left + width + reach, top + height + reach) })
+            {
+                double u = ((place.D * (cornerX - place.E)) - (place.C * (cornerY - place.F))) / determinant;
+                double v = ((place.A * (cornerY - place.F)) - (place.B * (cornerX - place.E))) / determinant;
+                (minU, maxU, minV, maxV) = (Math.Min(minU, u), Math.Max(maxU, u), Math.Min(minV, v), Math.Max(maxV, v));
+            }
+
+            double tiles = Math.Max(1, Math.Ceiling((maxU - minU) / tileWidth)) * Math.Max(1, Math.Ceiling((maxV - minV) / tileHeight));
+            if (!(tiles <= MaxPatternTiles))
+            {
+                throw new InvalidDataException($"SVG pattern would paint more than {MaxPatternTiles} tiles over the shape it fills or strokes; make its width and height larger.");
+            }
         }
 
         Affine content = pattern.ViewBox is (double, double, double, double) viewBox
             ? SvgParser.ViewBoxTransform(pattern.PreserveAspectRatio, viewBox, tileWidth, tileHeight, flipY: false)
             : pattern.ContentBoundingBox ? new Affine(width, 0, 0, height, 0, 0) : Affine.Identity;
-        SvgTileUse tile = new(server, pattern.Content, tileWidth, tileHeight, content, new Affine(1, 0, 0, 1, x, y).Then(pattern.Transform));
+        SvgTileUse tile = new(server, pattern.Content, tileWidth, tileHeight, content, place);
         return new SvgBrush(default, 1, Tile: tile);
     }
 
@@ -875,9 +890,9 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
         }
 
         (double Left, double Top, double Right, double Bottom)? bounds = null;
-        SvgBrush? fill = fillable ? Paint(style.Fill, style, path, ref bounds) : null;
+        SvgBrush? fill = fillable ? Paint(style.Fill, style, path, false, ref bounds) : null;
         double fillAlpha = (fill?.Alpha ?? 0) * style.FillOpacity * style.Opacity;
-        SvgBrush? stroke = style.StrokeWidth > 0 ? Paint(style.Stroke, style, path, ref bounds) : null;
+        SvgBrush? stroke = style.StrokeWidth > 0 ? Paint(style.Stroke, style, path, true, ref bounds) : null;
         double strokeAlpha = (stroke?.Alpha ?? 0) * style.StrokeOpacity * style.Opacity;
         fill = fillAlpha > 0 ? fill : null;
         stroke = strokeAlpha > 0 ? stroke : null;
@@ -1031,7 +1046,4 @@ internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> i
     public const int MaxNesting = 512;
 
     private int depth;
-
-    /// <summary>Most tiles one pattern fill or stroke may paint over the bounds of its shape.</summary>
-    public const int MaxPatternTiles = 1_000_000;
 }

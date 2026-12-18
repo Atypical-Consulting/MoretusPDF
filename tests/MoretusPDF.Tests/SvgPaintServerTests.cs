@@ -450,6 +450,8 @@ public sealed class SvgPaintServerTests
     [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01"><rect width="0.005" height="0.005"/></pattern><rect width="100" height="100" fill="none" stroke="url(#p)"/>""")]
     [InlineData("""<pattern id="p" width="0.00001" height="0.00001"><rect width="1" height="1"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
     [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="scale(0.001)"><rect width="5" height="5"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01" patternTransform="skewX(89.99)"><rect width="0.005" height="0.005"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.01" height="0.01"><rect width="0.005" height="0.005"/></pattern><line x2="100" y1="50" y2="50" stroke-width="1000" stroke="url(#p)"/>""")]
     public void A_pattern_with_too_many_tiles_over_its_painted_bounds_is_invalid_data(string elements)
     {
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + elements + "</svg>"));
