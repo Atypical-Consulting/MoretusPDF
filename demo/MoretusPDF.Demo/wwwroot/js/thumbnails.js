@@ -20,9 +20,10 @@ function loadPdfjs() {
 export async function open(bytes) {
     const pdfjs = await loadPdfjs();
     // pdf.js transfers the buffer to its worker: hand it a copy so the caller's bytes stay usable.
-    const pdf = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    const task = pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false });
+    const pdf = await task.promise;
     const id = nextId++;
-    documents.set(id, { pdf, queue: [], active: 0, observer: null, closed: false });
+    documents.set(id, { pdf, task, queue: [], active: 0, observer: null, closed: false });
     return { id, pageCount: pdf.numPages };
 }
 
@@ -55,10 +56,11 @@ async function renderPage(doc, pageNumber, width, img) {
 }
 
 /**
- * Renders page `pageNumber` (1-based) into `img` once `img`'s box nears the viewport (200 px margin), at most three
- * pages at a time. Offscreen pages are not rendered until scrolled near.
+ * Watches every `img[data-source-page]` under `container` that is not watched yet and renders its page (the 1-based
+ * number in the attribute) once the image's box comes within 200 px of the viewport, at most three pages at a time.
+ * Offscreen pages are not rendered until scrolled near. Safe to call after every render: watched images are skipped.
  */
-export function observe(id, img, pageNumber, width) {
+export function attach(id, container, width) {
     const doc = documents.get(id);
     if (!doc) {
         return;
@@ -71,20 +73,44 @@ export function observe(id, img, pageNumber, width) {
             }
 
             doc.observer.unobserve(entry.target);
-            const job = entry.target.__thumbJob;
-            if (job) {
-                doc.queue.push(job);
-                pump(doc);
-            }
+            doc.queue.push(entry.target.__thumbJob);
+            pump(doc);
         }
     }, { rootMargin: "200px" });
-    img.__thumbJob = () => renderPage(doc, pageNumber, width, img).catch(() => { img.dataset.failed = "true"; });
-    doc.observer.observe(img);
+    for (const img of container.querySelectorAll("img[data-source-page]")) {
+        if (!img.__thumbJob) {
+            const pageNumber = Number(img.dataset.sourcePage);
+            img.__thumbJob = () => renderPage(doc, pageNumber, width, img).catch(() => { img.dataset.failed = "true"; });
+            doc.observer.observe(img);
+        }
+    }
 }
 
-/** Stops watching `img` (its page was deleted). */
-export function unobserve(id, img) {
-    documents.get(id)?.observer?.unobserve(img);
+const KEYS = new Set([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Delete"]);
+
+/**
+ * One-time wiring of the page grid. Blazor cannot cancel a key's default action per event, so it is done here: the
+ * keys the grid handles never scroll the page, and Ctrl/Cmd+A selects pages rather than the whole document. Firefox
+ * only starts a drag when the drag carries data, which Blazor cannot set.
+ */
+export function wire(container) {
+    if (container.__wired) {
+        return;
+    }
+
+    container.__wired = true;
+    container.addEventListener("keydown", e => {
+        if (e.target.tagName === "BUTTON" || !e.target.closest("[role='option']")) {
+            return;
+        }
+
+        if (KEYS.has(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a")) {
+            e.preventDefault();
+        }
+    });
+    container.addEventListener("dragstart", e => {
+        e.dataTransfer?.setData("text/plain", "page");
+    });
 }
 
 /** Releases the document and its worker. */
@@ -98,5 +124,5 @@ export async function close(id) {
     doc.observer?.disconnect();
     doc.queue.length = 0;
     documents.delete(id);
-    await doc.pdf.destroy();
+    await doc.task.destroy();
 }

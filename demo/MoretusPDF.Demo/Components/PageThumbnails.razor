@@ -1,0 +1,330 @@
+@using MoretusPDF.Demo.Documents.Pages
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+@inject PdfInterop Interop
+
+@* A grid of page thumbnails for a PDF, drawn by pdf.js. pdf.js and ./js/thumbnails.js are fetched when the first
+   document is opened (never at startup), and a page is only drawn when it nears the viewport.
+   It is pure UI state: it arranges a PageList (order, rotation, deletion, selection) and raises events, it never
+   changes the PDF. Mouse: click, Shift/Ctrl (Cmd) click, drag to reorder, the buttons on each page.
+   Keyboard: arrows move the focus, Space toggles, Enter selects, Ctrl+A selects all, Alt+arrows move the selected
+   pages (or the focused one), R / Shift+R rotate, Delete removes. *@
+@if (_error is not null)
+{
+    <ProblemAlert Title="The pages could not be shown" Message="@_error" />
+}
+else if (_list is null)
+{
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4" aria-busy="true" aria-label="Loading pages">
+        @for (int i = 0; i < 4; i++)
+        {
+            <div class="skeleton aspect-[1/1.414] w-full"></div>
+        }
+    </div>
+}
+else
+{
+    <p class="sr-only" role="status">@_list.Count pages, @_list.Selection.Count selected</p>
+    <ul @ref="_grid" id="@_id" role="listbox" aria-multiselectable="true" aria-label="Pages"
+        class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
+        @foreach ((PageState pg, int position) in _list.Pages.Select((pg, index) => (pg, index + 1)))
+        {
+            bool selected = _list.IsSelected(pg.SourcePage);
+            string label = $"Page {position} of {_list.Count}";
+            <li @key="pg.SourcePage" id="@ItemId(pg.SourcePage)" role="option" aria-selected="@(selected ? "true" : "false")" aria-label="@label"
+                tabindex="@(pg.SourcePage == FocusPage ? 0 : -1)" draggable="true"
+                class="@($"group relative flex cursor-pointer flex-col items-center gap-1 rounded-box border-2 p-2 outline-none focus-visible:ring-2 focus-visible:ring-primary {(selected ? "border-primary bg-primary/10" : "border-base-300 bg-base-200")} {(_dropTarget == pg.SourcePage ? "ring-2 ring-secondary" : "")}")"
+                @onclick="e => Click(pg, e)" @onfocus="() => _focus = pg.SourcePage" @onkeydown="e => KeyAsync(pg, e)"
+                @ondragstart="() => DragStartAsync(pg)" @ondragenter="() => _dropTarget = pg.SourcePage" @ondragover:preventDefault
+                @ondragover="DragOver" @ondrop="() => DropAsync(pg)" @ondragend="DragEnd">
+                <div class="flex aspect-square w-full items-center justify-center overflow-hidden">
+                    <img data-source-page="@pg.SourcePage" alt="@label" draggable="false"
+                         style="@($"transform: rotate({pg.Rotation}deg)")"
+                         class="max-h-full max-w-full bg-white object-contain opacity-0 shadow-sm transition-[opacity,transform] duration-200 data-[rendered=true]:opacity-100" />
+                </div>
+                <span class="text-xs tabular-nums text-base-content/70" aria-hidden="true">@position</span>
+                <div class="absolute right-1 top-1 flex gap-0.5 rounded-field bg-base-100/90 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100">
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} left")"
+                            @onclick="() => RotateAsync([pg.SourcePage], -90)" @onclick:stopPropagation>
+                        <UiIcon Name="rotate-left" />
+                    </button>
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} right")"
+                            @onclick="() => RotateAsync([pg.SourcePage], 90)" @onclick:stopPropagation>
+                        <UiIcon Name="rotate-right" />
+                    </button>
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square text-error" aria-label="@($"Delete {label.ToLowerInvariant()}")"
+                            @onclick="() => DeleteAsync([pg.SourcePage])" @onclick:stopPropagation>
+                        <UiIcon Name="trash" />
+                    </button>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private static int s_instances;
+
+    private readonly string _id = $"page-grid-{Interlocked.Increment(ref s_instances)}";
+    private ElementReference _grid;
+    private IJSObjectReference? _module;
+    private PageList? _owned;
+    private PageList? _list;
+    private int _documentId;
+    private byte[]? _openedPdf;
+    private bool _opening;
+    private string? _error;
+    private int _focus;
+    private int? _focusRequest;
+    private int? _dragPage;
+    private int? _dropTarget;
+
+    /// <summary>The PDF to show. Its bytes are only read: they are never changed.</summary>
+    [Parameter] public byte[]? Pdf { get; set; }
+
+    /// <summary>The page state to arrange. Leave it out and the component starts from the PDF's own pages.</summary>
+    [Parameter] public PageList? Pages { get; set; }
+
+    /// <summary>Width in CSS pixels the thumbnails are drawn at.</summary>
+    [Parameter] public int ThumbnailWidth { get; set; } = 160;
+
+    /// <summary>The order changed (drag, Alt+arrows); gets the pages in their new order.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<PageState>> OnReorder { get; set; }
+
+    /// <summary>Pages were turned; gets the pages with their new rotation.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<PageState>> OnRotate { get; set; }
+
+    /// <summary>Pages were deleted; gets the pages that are left.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<PageState>> OnDelete { get; set; }
+
+    /// <summary>The selection changed; gets the source page numbers of the selected pages.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<int>> OnSelectionChanged { get; set; }
+
+    private int FocusPage => _list is { Count: > 0 } && _list.IndexOf(_focus) >= 0 ? _focus : _list?.Pages.FirstOrDefault()?.SourcePage ?? 0;
+
+    private string ItemId(int sourcePage) => $"{_id}-{sourcePage}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!ReferenceEquals(Pdf, _openedPdf) && !_opening)
+        {
+            await OpenAsync();
+        }
+
+        _list = Pages ?? _owned;
+    }
+
+    private async Task OpenAsync()
+    {
+        _opening = true;
+        _openedPdf = Pdf;
+        _error = null;
+        _owned = null;
+        _list = null;
+        try
+        {
+            await CloseAsync();
+            if (Pdf is null)
+            {
+                return;
+            }
+
+            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/thumbnails.js");
+            DocumentInfo info = await _module.InvokeAsync<DocumentInfo>("open", Pdf);
+            _documentId = info.Id;
+            _owned = new PageList(info.PageCount);
+        }
+        catch (JSException)
+        {
+            _error = "This file is not a PDF the browser can read, or it is damaged.";
+        }
+        finally
+        {
+            _opening = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_module is null || _documentId == 0 || _list is null)
+        {
+            return;
+        }
+
+        // Every render may add images (a new document): watch the ones not watched yet.
+        await _module.InvokeVoidAsync("wire", _grid);
+        await _module.InvokeVoidAsync("attach", _documentId, _grid, ThumbnailWidth);
+        if (_focusRequest is { } page)
+        {
+            _focusRequest = null;
+            await Interop.FocusAsync(ItemId(page));
+        }
+    }
+
+    private async Task NotifySelectionAsync() => await OnSelectionChanged.InvokeAsync(_list!.Selection);
+
+    private async Task Click(PageState page, MouseEventArgs e)
+    {
+        if (e.ShiftKey)
+        {
+            _list!.SelectRange(page.SourcePage);
+        }
+        else if (e.CtrlKey || e.MetaKey)
+        {
+            _list!.Toggle(page.SourcePage);
+        }
+        else
+        {
+            _list!.Select(page.SourcePage);
+        }
+
+        _focus = page.SourcePage;
+        await NotifySelectionAsync();
+    }
+
+    /// <summary>The pages an action on <paramref name="page"/> applies to: the selection when the page is in it, else the page alone.</summary>
+    private int[] Targets(PageState page) => _list!.IsSelected(page.SourcePage) ? [.. _list.Selection] : [page.SourcePage];
+
+    private async Task KeyAsync(PageState page, KeyboardEventArgs e)
+    {
+        PageList list = _list!;
+        int index = list.IndexOf(page.SourcePage);
+        int step = e.Key switch { "ArrowLeft" or "ArrowUp" => -1, "ArrowRight" or "ArrowDown" => 1, _ => 0 };
+        bool command = e.CtrlKey || e.MetaKey;
+
+        if (step != 0 && e.AltKey)
+        {
+            if (list.MoveBy(Targets(page), step))
+            {
+                _focusRequest = page.SourcePage;
+                await OnReorder.InvokeAsync(list.Pages);
+            }
+        }
+        else if (step != 0 || e.Key is "Home" or "End")
+        {
+            int target = e.Key switch { "Home" => 0, "End" => list.Count - 1, _ => Math.Clamp(index + step, 0, list.Count - 1) };
+            _focus = list.Pages[target].SourcePage;
+            _focusRequest = _focus;
+        }
+        else if (e.Key == " " && e.ShiftKey)
+        {
+            list.SelectRange(page.SourcePage);
+            await NotifySelectionAsync();
+        }
+        else if (e.Key == " ")
+        {
+            list.Toggle(page.SourcePage);
+            await NotifySelectionAsync();
+        }
+        else if (e.Key == "Enter")
+        {
+            list.Select(page.SourcePage);
+            await NotifySelectionAsync();
+        }
+        else if (command && e.Key.Equals("a", StringComparison.OrdinalIgnoreCase))
+        {
+            list.SelectAll();
+            await NotifySelectionAsync();
+        }
+        else if (!command && e.Key.Equals("r", StringComparison.OrdinalIgnoreCase))
+        {
+            await RotateAsync(Targets(page), e.ShiftKey ? -90 : 90);
+        }
+        else if (e.Key == "Delete")
+        {
+            await DeleteAsync(Targets(page));
+        }
+    }
+
+    private async Task RotateAsync(int[] pages, int degrees)
+    {
+        if (_list!.Rotate(pages, degrees))
+        {
+            await OnRotate.InvokeAsync(_list.Pages);
+        }
+    }
+
+    private async Task DeleteAsync(int[] pages)
+    {
+        PageList list = _list!;
+        int next = list.IndexOf(pages.Min(page => page));
+        bool selectionHad = list.Selection.Any(pages.Contains);
+        if (!list.Delete(pages))
+        {
+            return;
+        }
+
+        // Keep the focus where the user was: on the page that took the place of the first deleted one.
+        if (list.Count > 0)
+        {
+            _focus = list.Pages[Math.Clamp(next, 0, list.Count - 1)].SourcePage;
+            _focusRequest = _focus;
+        }
+
+        await OnDelete.InvokeAsync(list.Pages);
+        if (selectionHad)
+        {
+            await NotifySelectionAsync();
+        }
+    }
+
+    private async Task DragStartAsync(PageState page)
+    {
+        _dragPage = page.SourcePage;
+        if (!_list!.IsSelected(page.SourcePage))
+        {
+            _list.Select(page.SourcePage);
+            await NotifySelectionAsync();
+        }
+    }
+
+    private async Task DropAsync(PageState page)
+    {
+        int? dragged = _dragPage;
+        DragEnd();
+        if (dragged is { } source && _list!.MoveTo(Targets(_list.Pages[_list.IndexOf(source)]), page.SourcePage))
+        {
+            _focus = source;
+            await OnReorder.InvokeAsync(_list.Pages);
+        }
+    }
+
+    // Handling dragover (with its default cancelled above) is what makes a page a drop target.
+    private void DragOver()
+    {
+    }
+
+    private void DragEnd()
+    {
+        _dragPage = null;
+        _dropTarget = null;
+    }
+
+    private async ValueTask CloseAsync()
+    {
+        if (_module is not null && _documentId != 0)
+        {
+            int id = _documentId;
+            _documentId = 0;
+            await _module.InvokeVoidAsync("close", id);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await CloseAsync();
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The runtime is already gone: nothing left to release.
+        }
+    }
+
+    private sealed record DocumentInfo(int Id, int PageCount);
+}
