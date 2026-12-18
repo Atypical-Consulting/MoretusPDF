@@ -1,7 +1,7 @@
 namespace MoretusPDF.Demo.Services;
 
 /// <summary>A tool of MoretusPDF Studio, as the Home grid, the navbar's Tools menu and the search palette show it.</summary>
-/// <param name="Id">Stable identifier, e.g. "merge": what the <c>Workspace</c> addresses files to.</param>
+/// <param name="Id">Stable identifier, e.g. "merge": what <see cref="Workspace"/> addresses files to.</param>
 /// <param name="Title">Short name, e.g. "Merge PDFs".</param>
 /// <param name="Category">The group the tool is listed under; groups appear in the order of their first tool.</param>
 /// <param name="Route">The page's route as written in Site/Site.targets, e.g. "/merge".</param>

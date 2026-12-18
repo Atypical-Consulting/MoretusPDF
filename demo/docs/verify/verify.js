@@ -188,6 +188,51 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('home "Run this code" generates', /\d+ ms/.test(await stats.innerText()), (await stats.innerText()).replace(/\s+/g, ' ').trim());
   });
 
+  // The tools grid: one column per ToolCatalog category, a card per tool (demo/MoretusPDF.Demo/Services/ToolCatalog.cs).
+  await step('tools grid', async () => {
+    const grid = page.locator('[data-testid="tools-grid"]');
+    const categories = await grid.locator('h3').allInnerTexts();
+    const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
+    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'merge', 'gallery']), links.join(' '));
+  });
+
+  // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
+  // focus back where it was, and opens the chosen tool with Enter (an in-app navigation).
+  await step('command palette', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Search the tools' });
+    const input = page.getByRole('combobox', { name: 'Search the tools' });
+    const trigger = page.getByRole('button', { name: 'Search the tools' });
+    const results = page.locator('#palette-results').getByRole('option');
+    await trigger.focus();
+    await page.keyboard.press('Control+k');
+    await dialog.waitFor({ timeout: 10000 });
+    check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
+    check('the palette lists every tool before a search', (await results.count()) === 3);
+    await input.fill('combine');
+    const options = await results.allInnerTexts();
+    check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
+    await input.fill('zzz');
+    check('no match says so', (await results.count()) === 0 && await dialog.getByText(/No tool matches/).isVisible());
+    await input.fill('pdf');
+    await page.screenshot({ path: path.join(shots, 'palette.png') });
+    let trapped = true;
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Tab');
+      trapped &&= await page.evaluate(() => !!document.activeElement?.closest('#command-palette') || document.activeElement === document.body);
+    }
+    check('the focus stays in the palette', trapped);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 10000 });
+    check('Escape closes the palette and gives the focus back', await trigger.evaluate(el => el === document.activeElement));
+    await page.evaluate(() => { window.inAppNavigation = true; });
+    await page.keyboard.press('Control+k');
+    await input.fill('invoice');
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/invoice$/, { timeout: 10000 });
+    check('Enter opens the chosen tool in the app', await page.evaluate(() => window.inAppNavigation === true) && !(await dialog.isVisible()), page.url());
+  });
+
   // Invoice via deep link (served by invoice.html, like GitHub Pages)
   await step('invoice deep link + generate + download', async () => {
     const t0 = Date.now();
@@ -268,6 +313,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.waitForTimeout(600);
     const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    check('the mobile menu lists every tool', ['invoice', 'merge', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
+    await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
     await page.getByRole('button', { name: /load sample/i }).first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
@@ -343,6 +393,35 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.getByRole('button', { name: /^merge/i }).first().click();
     await page.getByText(/same input/i).first().waitFor({ timeout: 30000 });
     check('merge deep link reload boots the app and merges', (await page.getByText(/skipped/i).count()) > 0);
+  });
+
+  // "Continue with...": the invoice goes to Merge through the in-memory workspace, without a download; then the drop
+  // zone takes a PDF and turns a file of another type away, by name.
+  await step('continue with', async () => {
+    await page.goto(`${base}/MoretusPDF/invoice`);
+    await page.waitForFunction(() => /\d+ ms/.test(document.querySelector('[data-testid="generation-stats"]')?.innerText ?? ''), null, { timeout: 60000 });
+    const downloads = [];
+    page.on('download', d => downloads.push(d.suggestedFilename()));
+    await page.getByText('Continue with…').click();
+    const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 1 && /Merge PDFs/.test(targets[0]), targets.join(' | '));
+    await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
+    await page.locator('#files-heading').waitFor({ timeout: 60000 });
+    const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
+    check('the merge page receives the invoice without a download', files.length === 1 && /^invoice-.*\.pdf$/.test(files[0]) && downloads.length === 0,
+      `${files.join(' | ')}; downloads: ${downloads.length}`);
+
+    const pdfFile = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));
+    await page.locator('input[name="pdf-files"]').setInputFiles([
+      { name: pdfFile, mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(shots, '..', pdfFile)) },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a pdf') },
+    ]);
+    await page.getByText('One file was not added').waitFor({ timeout: 10000 });
+    const added = await page.locator('[data-testid="drop-zone-added"]').innerText();
+    check('the drop zone takes the PDF and shows its size', added.includes(`${pdfFile} (`) && /\(\d[\d.,]* (bytes|KB|MB)\)/.test(added), added);
+    check('the drop zone names the file it turned away', await page.getByText('notes.txt is not a PDF file.').isVisible());
+    check('the merge list holds both PDFs', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 2);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'merge-received.png'), fullPage: true });
   });
 
   // The app keeps the head in step: once it runs, each route has one canonical URL and its own title, also after an
