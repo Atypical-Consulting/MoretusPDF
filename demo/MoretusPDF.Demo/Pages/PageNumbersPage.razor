@@ -1,0 +1,341 @@
+@page "/page-numbers"
+@using System.Globalization
+@using MoretusPDF.Demo.Documents.Overlay
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+@inject ILogger<PageNumbersPage> Logger
+
+<SiteHead Route="SiteRoutes.PageNumbers" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.PageNumbers.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.PageNumbers.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- File and settings ---------- *@
+    <div class="min-w-0 space-y-6">
+        <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="redraw-notice">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
+            <p class="text-sm">
+                The pages are redrawn to stamp them: their text, vectors and images are kept, but <strong>links, form fields and annotations of the
+                source are not</strong>. Nothing is uploaded.
+            </p>
+        </div>
+
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="MaxFileBytes"
+                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose the PDF to number" Name="pdf-file"
+                      OnFilesAdded="files => { SetSource(files.FirstOrDefault()); }" @ref="_dropZone" />
+
+        <section aria-labelledby="source-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="source-heading" class="text-lg font-semibold">PDF</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <FontLoadingHint />
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample" disabled="@(!Fonts.IsReady)">
+                        <UiIcon Name="sparkle" />
+                        Try with a sample PDF
+                    </button>
+                </div>
+            </div>
+            @if (_source is null)
+            {
+                <p class="mt-2 text-sm text-base-content/60">No PDF yet.</p>
+            }
+            else
+            {
+                <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="source-info">
+                    <span class="min-w-0 truncate font-medium" title="@_source.Name">@_source.Name</span>
+                    <span class="text-base-content/60">@Formatting.Bytes(_source.Size) · @_sourcePages @(_sourcePages == 1 ? "page" : "pages")</span>
+                </p>
+            }
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" class="text-base font-semibold">Page numbers</h2>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <Select T="string" Label="Format" @bind-Value="_formatChoice" @bind-Value:after="Changed" name="format">
+                    <SelectItem Value="@PageOfTotal">Page 1 of 5</SelectItem>
+                    <SelectItem Value="@NumberOnly">1</SelectItem>
+                    <SelectItem Value="@CustomFormat">Custom text</SelectItem>
+                </Select>
+                <Select T="PageNumberPosition" Label="Position" @bind-Value="_position" @bind-Value:after="Changed" name="position">
+                    <SelectItem Value="PageNumberPosition.TopLeft">Top left</SelectItem>
+                    <SelectItem Value="PageNumberPosition.TopCenter">Top centre</SelectItem>
+                    <SelectItem Value="PageNumberPosition.TopRight">Top right</SelectItem>
+                    <SelectItem Value="PageNumberPosition.BottomLeft">Bottom left</SelectItem>
+                    <SelectItem Value="PageNumberPosition.BottomCenter">Bottom centre</SelectItem>
+                    <SelectItem Value="PageNumberPosition.BottomRight">Bottom right</SelectItem>
+                </Select>
+                @if (_formatChoice == CustomFormat)
+                {
+                    <div class="sm:col-span-2">
+                        <FormText Label="Custom text" @bind-Value="_customFormat" @bind-Value:after="Changed" Placeholder="Page {n} of {total}"
+                                  HelperText="@("Use {n} for the page number and {total} for the last one.")" />
+                    </div>
+                }
+                <label class="flex flex-col gap-1 text-sm">
+                    Start at
+                    <input id="start-number" name="start-number" type="number" step="1" inputmode="numeric" class="input input-sm w-full tabular-nums @(StartError is not null ? "input-error" : null)"
+                           aria-invalid="@(StartError is not null ? "true" : null)" aria-describedby="@(StartError is not null ? "start-number-error" : null)"
+                           value="@_startText" @oninput="e => { _startText = e.Value as string ?? string.Empty; Changed(); }" />
+                    @if (StartError is not null)
+                    {
+                        <span id="start-number-error" class="text-xs text-error">@StartError</span>
+                    }
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    Font size (points)
+                    <input id="font-size" name="font-size" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(SizeError is not null ? "input-error" : null)"
+                           aria-invalid="@(SizeError is not null ? "true" : null)" aria-describedby="@(SizeError is not null ? "font-size-error" : null)"
+                           value="@_sizeText" @oninput="e => { _sizeText = e.Value as string ?? string.Empty; Changed(); }" />
+                    @if (SizeError is not null)
+                    {
+                        <span id="font-size-error" class="text-xs text-error">@SizeError</span>
+                    }
+                </label>
+            </div>
+            <div class="mt-3">
+                <Switch Label="Skip the first page" Color="Color.Primary" @bind-Value="_skipFirst" @bind-Value:after="Changed" aria-describedby="skip-help" name="skip-first" />
+                <p id="skip-help" class="mt-1 pl-14 text-xs text-base-content/60">
+                    The first page stays bare (a cover, say); the second page then shows the start number.
+                </p>
+            </div>
+
+            <h3 class="mt-5 text-sm font-semibold">Header and footer</h3>
+            <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                <FormText Label="Header text" @bind-Value="_header" @bind-Value:after="Changed" Placeholder="e.g. Confidential" />
+                <FormText Label="Footer text" @bind-Value="_footer" @bind-Value:after="Changed" Placeholder="e.g. Acme Ltd" />
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+                <button type="button" class="btn btn-primary gap-1.5" @onclick="StampAsync" disabled="@(_source is null || _busy || HasInputError)"
+                        aria-describedby="stamp-help">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                        <span>Numbering…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="hash" />
+                        <span>Add page numbers</span>
+                    }
+                </button>
+                <p id="stamp-help" class="text-xs text-base-content/60">
+                    @(_source is null ? "Add a PDF to number." : HasInputError ? "Fix the highlighted field first." : "Header, footer and numbers are drawn over every page.")
+                </p>
+            </div>
+        </section>
+
+        <section aria-labelledby="code-heading">
+            <h2 id="code-heading" class="mb-2 text-lg font-semibold">The C# behind it</h2>
+            <CodePanel Source="@CodeSource" FileName="StampPageNumbers.cs" AriaLabel="C# code that numbers the pages" CopyLabel="Copy the page numbers code"
+                       CodeClass="max-h-96" />
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="page-numbers-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                @if (_result is not null && _resultVersion != _version)
+                {
+                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: add the numbers again</span>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(OutputName, _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                    <UiIcon Name="download" />
+                    Download
+                </button>
+            </div>
+        </div>
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="@_errorTitle" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_result is not null)
+            {
+                <p class="flex items-center gap-2 text-sm">
+                    <UiIcon Name="check" Class="size-4 text-success" />
+                    <span>Numbered @_result.PageCount @(_result.PageCount == 1 ? "page" : "pages"): @OutputName</span>
+                </p>
+            }
+        </div>
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="Numbered PDF preview" BusyLabel="Numbering…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="hash" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Add a PDF and press Add page numbers: the result appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Numbered in" />
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "page-numbers";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+    private const string PageOfTotal = "Page {n} of {total}";
+    private const string NumberOnly = "{n}";
+    private const string CustomFormat = "custom";
+
+    private WorkFile? _source;
+    private int _sourcePages;
+    private FileDropZone? _dropZone;
+    private string _formatChoice = PageOfTotal;
+    private string _customFormat = string.Empty;
+    private PageNumberPosition _position = PageNumberPosition.BottomCenter;
+    private string _startText = "1";
+    private string _sizeText = "10";
+    private bool _skipFirst;
+    private string _header = string.Empty;
+    private string _footer = string.Empty;
+    private bool _busy;
+    private int _version;
+    private int _resultVersion;
+    private GenerationResult? _result;
+    private string _errorTitle = "Nothing could be numbered";
+    private string? _error;
+
+    private string OutputName => _source is null ? "numbered.pdf" : Path.GetFileNameWithoutExtension(_source.Name) + "-numbered.pdf";
+
+    private string Format => _formatChoice == CustomFormat ? _customFormat : _formatChoice;
+
+    private string? StartError => int.TryParse(_startText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int start)
+        && start is >= 0 and <= PageNumbersOptions.MaxStartNumber ? null : "Enter a whole number from 0 to 1,000,000.";
+
+    private string? SizeError => float.TryParse(_sizeText, NumberStyles.Float, CultureInfo.InvariantCulture, out float size)
+        && size is >= PageNumbersOptions.MinFontSize and <= PageNumbersOptions.MaxFontSize ? null : "Enter a size from 6 to 48 points.";
+
+    private bool HasInputError => StartError is not null || SizeError is not null;
+
+    private string CodeSource => PageNumbers.Source(Options());
+
+    private PageNumbersOptions Options() => new()
+    {
+        Format = Format,
+        Position = _position,
+        StartNumber = StartError is null ? int.Parse(_startText, CultureInfo.InvariantCulture) : 1,
+        SkipFirstPage = _skipFirst,
+        FontSize = SizeError is null ? float.Parse(_sizeText, CultureInfo.InvariantCulture) : 10,
+        HeaderText = Clip(_header),
+        FooterText = Clip(_footer),
+    };
+
+    private static string Clip(string text) => text.Length > PageNumbersOptions.MaxTextLength ? text[..PageNumbersOptions.MaxTextLength] : text;
+
+    // A result another tool sent here ("Continue with..."): it is the PDF to number, no download needed.
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        SetSource(Workspace.Receive(ToolId).FirstOrDefault());
+    }
+
+    // The sample button follows the font state.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    private void Changed() => _version++;
+
+    private void SetSource(WorkFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            _sourcePages = PageOverlay.Measure(file.Bytes).Count;
+            _source = file;
+            _result = null;
+        }
+        catch (InvalidDataException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "page numbers (read)");
+            _source = null;
+            _result = null;
+            _errorTitle = "This file cannot be read";
+            _error = $"{file.Name}: {exception.Message} It may be damaged or protected by a password.";
+        }
+
+        Changed();
+    }
+
+    private void UseSample()
+    {
+        try
+        {
+            SetSource(new WorkFile(PageNumbersSample.FileName, PageNumbersSample.Create(), ToolCatalog.Pdf));
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "sample file");
+            _errorTitle = "Nothing could be numbered";
+            _error = "The sample PDF could not be generated. Reload the page and try again.";
+        }
+    }
+
+    private async Task StampAsync()
+    {
+        if (_source is null || HasInputError)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; stamping then holds the only WebAssembly thread
+        PageNumbersOptions options = Options();
+        byte[] pdf = _source.Bytes;
+        int version = _version;
+        try
+        {
+            _result = PdfGenerator.Generate(() => PageNumbers.Create(pdf, options));
+            _resultVersion = version;
+            AppLog.Generated(Logger, "page numbers", _result.PageCount, _result.Size, _result.Elapsed.TotalMilliseconds);
+        }
+        catch (InvalidDataException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "page numbers");
+            _errorTitle = "This file cannot be numbered";
+            _error = exception.Message;
+            _result = null;
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "page numbers");
+            _errorTitle = "Nothing could be numbered";
+            _error = "MoretusPDF could not number this PDF. Try another file.";
+            _result = null;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("page-numbers-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(OutputName, _result.Pdf);
+        }
+    }
+}
