@@ -294,6 +294,9 @@ public sealed class SvgPaintServerTests
     [Theory]
     [InlineData("""<linearGradient id="g"/><rect width="100" height="100" fill="url(#g)"/>""")]
     [InlineData(RedToBlue + """<path d="M0 50H100" fill="none" stroke="url(#g)" stroke-width="10"/>""")]
+    [InlineData(RedToBlue + """<rect width="100" height="100" transform="scale(0)" fill="url(#g)"/>""")]
+    [InlineData("""<linearGradient id="g" gradientTransform="matrix(0 0 0 0 0 0)"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="scale(0 1)"><rect width="5" height="5" fill="red"/></pattern><rect width="100" height="100" fill="url(#p)"/>""")]
     public void No_stops_or_an_empty_bounding_box_paint_nothing(string elements)
     {
         byte[] pdf = Draw(elements);
@@ -424,6 +427,7 @@ public sealed class SvgPaintServerTests
     [Theory]
     [InlineData("""<pattern id="p" width="0" height="1"><rect width="1" height="1"/></pattern>""")]
     [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="10"><rect width="1" height="1"/></pattern>""")]
+    [InlineData("""<pattern id="p" patternUnits="userSpaceOnUse" width="0.0000000001" height="10"><rect width="1" height="1"/></pattern>""")]
     public void An_empty_pattern_tile_paints_nothing(string pattern)
     {
         byte[] pdf = Draw(pattern + """<rect width="100" height="100" fill="url(#p)"/>""");
@@ -534,6 +538,99 @@ public sealed class SvgPaintServerTests
             </svg>
             """));
         Visual.AssertMatchesGolden("svg-paint", pdf, 0);
+    }
+
+    [Fact]
+    public void A_gradient_reused_by_many_shapes_counts_its_stops_once()
+    {
+        string stops = string.Concat(Enumerable.Range(0, 1_000).Select(index => $"""<stop offset="{index / 1000.0:0.###}" stop-color="{(index % 2 == 0 ? "red" : "blue")}"/>"""));
+        string rects = string.Concat(Enumerable.Range(0, 200).Select(index => $"""<rect x="{index % 100}" width="1" height="1" fill="url(#g)"/>"""));
+
+        byte[] pdf = Draw($"""<linearGradient id="g" gradientUnits="userSpaceOnUse" x2="100">{stops}</linearGradient>{rects}""");
+
+        Assert.Equal(1, CountOf(Text(pdf), "/PatternType 2"));
+    }
+
+    [Fact]
+    public void Too_many_gradient_stops_or_patterns_are_invalid_data()
+    {
+        string stops = string.Concat(Enumerable.Range(0, 1_000).Select(index => $"""<stop offset="{index / 1000.0:0.###}" stop-color="red"/>"""));
+        string sized = string.Concat(Enumerable.Range(1, 101).Select(index => $"""<rect width="{index}" height="1" fill="url(#g)"/>"""));
+        InvalidDataException manyStops = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + $"""<linearGradient id="g">{stops}<stop offset="1" stop-color="blue"/></linearGradient>{sized}</svg>"""));
+        Assert.Contains("100000 stops", manyStops.Message, StringComparison.Ordinal);
+
+        string twoEach = string.Concat(Enumerable.Range(1, 5_001).Select(index => $"""<rect width="{index}" height="1" fill="url(#g)" stroke="url(#h)"/>"""));
+        InvalidDataException manyPatterns = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(
+            Open + RedToBlue + """<linearGradient id="h" href="#g" x2="0" y2="1"/>""" + twoEach + "</svg>"));
+        Assert.Contains("patterns", manyPatterns.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Drawings_differing_only_in_their_paint_are_written_apart()
+    {
+        static string Rect(string colour) =>
+            Open + $"""<linearGradient id="g"><stop stop-color="{colour}"/><stop offset="1" stop-color="white"/></linearGradient><rect width="100" height="100" fill="url(#g)"/></svg>""";
+        static string Tiled(string colour) =>
+            Open + $"""<pattern id="p" patternUnits="userSpaceOnUse" width="10" height="10"><rect width="5" height="5" fill="{colour}"/></pattern><rect width="100" height="100" fill="url(#p)"/></svg>""";
+
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Width(50).Svg(Rect("red"));
+            column.Item().Width(50).Svg(Rect("lime"));
+            column.Item().Width(50).Svg(Tiled("red"));
+            column.Item().Width(50).Svg(Tiled("lime"));
+        }));
+
+        Assert.Equal(4, CountOf(Text(pdf), "/Subtype /Form"));
+    }
+
+    [Fact]
+    public void Shapes_of_two_sizes_get_a_bounding_box_pattern_tile_each()
+    {
+        byte[] pdf = Draw(
+            """<pattern id="p" width="0.5" height="1"><rect width="10" height="100" fill="blue"/></pattern><rect width="40" height="40" fill="url(#p)"/><rect x="50" width="50" height="40" fill="url(#p)"/>""");
+
+        Assert.Equal(2, CountOf(Text(pdf), "/PatternType 1"));
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 5, 20)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 15, 20)));
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 25, 20)));
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 55, 20)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 72, 20)));
+        Assert.Equal((0, 0, 255), Rgb(Pixel(page, 80, 20)));
+    }
+
+    [Fact]
+    public void A_soft_mask_in_tiles_of_two_sizes_covers_each_tile()
+    {
+        byte[] pdf = Draw(
+            """
+            <clipPath id="c"><path d="M0 0H1000V500H0Z"/><path d="M0 400H1000V1000H0Z"/></clipPath>
+            <pattern id="p" width="0.5" height="0.5"><rect width="1000" height="1000" fill="red" clip-path="url(#c)"/></pattern>
+            <rect width="20" height="20" fill="url(#p)"/>
+            <rect y="40" width="60" height="60" fill="url(#p)"/>
+            """);
+
+        Assert.Contains("/SMask", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 5, 5)));
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 25, 65)));
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 55, 95)));
+    }
+
+    [Fact]
+    public void A_stroke_whose_stop_opacity_varies_paints_only_the_outline()
+    {
+        byte[] pdf = Draw(
+            """<linearGradient id="fade"><stop stop-color="blue"/><stop offset="1" stop-color="blue" stop-opacity="0"/></linearGradient><rect x="20" y="20" width="60" height="60" fill="none" stroke="url(#fade)" stroke-width="10"/>""");
+
+        Assert.Contains("/S /Luminosity", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        SKColor outline = Pixel(page, 18, 50);
+        Assert.True(outline.Blue > 200 && outline.Red < 80, $"{outline}");
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 50, 50)));
+        Assert.Equal((255, 255, 255), Rgb(Pixel(page, 5, 50)));
     }
 
     private static (int, int, int) Rgb(SKColor color) => (color.Red, color.Green, color.Blue);

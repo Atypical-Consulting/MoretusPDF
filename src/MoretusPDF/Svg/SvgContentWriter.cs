@@ -26,7 +26,8 @@ internal sealed class SvgContentWriter
     // The patterns written so far, and their names by dictionary and content, so that shapes painting
     // one gradient in one box share it.
     private readonly List<SvgPattern> patterns = [];
-    private readonly Dictionary<string, string> patternNames = new(StringComparer.Ordinal);
+    // Patterns by dictionary and tile; a tile is matched by reference, as the renderer draws each tile once.
+    private readonly Dictionary<(string Dictionary, byte[]? Tile), string> patternNames = [];
 
     // The transformation and tile box to restore when a tile ends; the box of the tile being drawn
     // (null outside tiles, where the drawing's box bounds the nested forms).
@@ -47,8 +48,9 @@ internal sealed class SvgContentWriter
     /// <summary>Most nested forms (transparency groups and soft masks), pattern tiles and patterns one drawing may write.</summary>
     public const int MaxForms = 10_000;
 
-    // The soft masks written so far, by content and user space, so that elements sharing a clipPath share its mask.
-    private readonly Dictionary<(string Content, Affine Inverse), string> masks = [];
+    // The soft masks written so far, by content, user space and tile box (which bounds the mask in a tile),
+    // so that elements sharing a clipPath share its mask.
+    private readonly Dictionary<(string Content, Affine Inverse, (double Width, double Height)? Box), string> masks = [];
 
     /// <summary>The current transformation matrix, from user space to the form's space.</summary>
     public Affine Transform { get; private set; } = Affine.Identity;
@@ -292,7 +294,7 @@ internal sealed class SvgContentWriter
         content = outer;
 
         // Elements clipped by one clipPath in one user space share its mask.
-        if (masks.TryGetValue((text, inverse), out string? shared))
+        if (masks.TryGetValue((text, inverse, tileBox), out string? shared))
         {
             return shared;
         }
@@ -300,7 +302,7 @@ internal sealed class SvgContentWriter
         CountForm();
         string name = $"Mk{forms.Count + 1}";
         forms.Add(new Nested(name, IsMask: true, Luminosity: false, inverse, Encoding.ASCII.GetBytes(text), [], tileBox));
-        masks.Add((text, inverse), name);
+        masks.Add((text, inverse, tileBox), name);
         return name;
     }
 
@@ -313,19 +315,20 @@ internal sealed class SvgContentWriter
     }
 
     /// <summary>
-    /// Writes a gradient as a shading pattern and returns its name. Its matrix maps the gradient's
-    /// space to the space of the form (or tile) being drawn, which is where PDF places a pattern.
+    /// Writes a gradient as a shading pattern and returns its name, or null under a singular
+    /// transformation, where nothing would show. Its matrix maps the gradient's space to the space
+    /// of the form (or tile) being drawn, which is where PDF places a pattern.
     /// </summary>
-    public string Shading(SvgShading shading)
+    public string? Shading(SvgShading shading)
     {
-        stopCount += shading.Stops.Count;
-        if (stopCount > MaxStops)
+        Affine matrix = shading.Space.Then(Transform).Then(FrameInverse);
+        if (Inverse(matrix) is null)
         {
-            throw new InvalidDataException($"SVG gradients have more than {MaxStops} stops.");
+            return null;
         }
 
         StringBuilder text = new(" /Type /Pattern /PatternType 2 /Matrix ");
-        AppendMatrix(text, shading.Space.Then(Transform).Then(FrameInverse));
+        AppendMatrix(text, matrix);
         text.Append(" /Shading << /ShadingType ").Append(shading.Radial ? '3' : '2').Append(" /ColorSpace /DeviceRGB /Coords [");
         for (int index = 0; index < shading.Coords.Length; index++)
         {
@@ -335,26 +338,35 @@ internal sealed class SvgContentWriter
         text.Append("] /Function ");
         AppendFunction(text, shading.Stops);
         text.Append(" /Extend [true true] >>");
-        return Pattern(text.ToString(), null, []);
+        return Pattern(text.ToString(), null, [], shading.Stops.Count);
     }
 
     // The inverse of the transformation the innermost open form (or tile) is painted under: it maps
     // the drawing's space, or the tile's, back to that form's own space.
     private Affine FrameInverse => open.Count > 0 ? open.Peek().Inverse : Affine.Identity;
 
-    /// <summary>Registers a pattern, or finds the identical one written before, and returns its name.</summary>
-    private string Pattern(string dictionary, byte[]? tile, List<string> tileForms)
+    /// <summary>
+    /// Registers a pattern, or finds the identical one written before, and returns its name. A tile
+    /// is matched by the tile drawn, not by its content, so a pattern used by many shapes is not
+    /// compared byte by byte each time. Only a new pattern counts its <paramref name="stops"/>.
+    /// </summary>
+    private string Pattern(string dictionary, byte[]? tile, List<string> tileForms, int stops = 0)
     {
-        string key = tile is null ? dictionary : dictionary + "\n" + Encoding.ASCII.GetString(tile);
-        if (patternNames.TryGetValue(key, out string? shared))
+        if (patternNames.TryGetValue((dictionary, tile), out string? shared))
         {
             return shared;
+        }
+
+        stopCount += stops;
+        if (stopCount > MaxStops)
+        {
+            throw new InvalidDataException($"SVG gradients have more than {MaxStops} stops.");
         }
 
         CountForm();
         string name = $"Pa{patterns.Count + 1}";
         patterns.Add(new SvgPattern(name, dictionary, tile, tileForms));
-        patternNames.Add(key, name);
+        patternNames.Add((dictionary, tile), name);
         return name;
     }
 
@@ -545,14 +557,21 @@ internal sealed class SvgContentWriter
 
     /// <summary>
     /// Writes a tiling pattern repeating a tile, placed by <paramref name="space"/> (from the
-    /// tile's space to user space), and returns its name.
+    /// tile's space to user space), and returns its name; null for a tile too small to write or
+    /// under a singular transformation, where nothing would show.
     /// </summary>
-    public string TilePattern(SvgTile tile, Affine space)
+    public string? TilePattern(SvgTile tile, Affine space)
     {
         string width = Precise(SvgNumbers.Check(tile.Width, "pattern width"));
         string height = Precise(SvgNumbers.Check(tile.Height, "pattern height"));
+        Affine matrix = space.Then(Transform).Then(FrameInverse);
+        if (width == "0" || height == "0" || Inverse(matrix) is null)
+        {
+            return null;
+        }
+
         StringBuilder text = new($" /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 {width} {height}] /XStep {width} /YStep {height} /Matrix ");
-        AppendMatrix(text, space.Then(Transform).Then(FrameInverse));
+        AppendMatrix(text, matrix);
         return Pattern(text.ToString(), tile.Content, tile.Forms);
     }
 }

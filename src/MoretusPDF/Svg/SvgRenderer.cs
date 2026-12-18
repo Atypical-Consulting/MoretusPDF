@@ -826,7 +826,13 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         if (fill?.Opacities is null && stroke?.Opacities is null)
         {
-            Writer.Draw(path, fill is null ? null : Ink(fill), fillAlpha, style.FillEvenOdd, stroke is null ? null : Outline(Ink(stroke), style), strokeAlpha);
+            SvgInk? fillInk = fill is null ? null : Ink(fill);
+            SvgInk? strokeInk = stroke is null ? null : Ink(stroke);
+            if (fillInk is not null || strokeInk is not null)
+            {
+                Writer.Draw(path, fillInk, fillAlpha, style.FillEvenOdd, strokeInk is SvgInk ink ? Outline(ink, style) : null, strokeAlpha);
+            }
+
             return;
         }
 
@@ -870,21 +876,39 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
     /// <summary>Fills, or strokes, a path with one brush.</summary>
     private void Fill(List<SvgSegment> path, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
     {
+        if (Ink(brush) is not SvgInk ink)
+        {
+            return;
+        }
+
         if (stroking)
         {
-            Writer.Draw(path, null, 0, evenOdd: false, Outline(Ink(brush), style), alpha);
+            Writer.Draw(path, null, 0, evenOdd: false, Outline(ink, style), alpha);
         }
         else
         {
-            Writer.Draw(path, Ink(brush), alpha, style.FillEvenOdd, null, 0);
+            Writer.Draw(path, ink, alpha, style.FillEvenOdd, null, 0);
         }
     }
 
-    /// <summary>Selects what a brush paints with: its colour, or a pattern written for it in the current form.</summary>
-    private SvgInk Ink(SvgBrush brush) =>
-        brush.Shading is SvgShading shading ? new SvgInk(default, Writer.Shading(shading))
-        : brush.Tile is SvgTileUse tile ? new SvgInk(default, Writer.TilePattern(Tile(tile), tile.Space))
-        : new SvgInk(brush.Color);
+    /// <summary>
+    /// Selects what a brush paints with: its colour, or a pattern written for it in the current
+    /// form; null when the pattern would show nothing (a singular transformation, a tile too small).
+    /// </summary>
+    private SvgInk? Ink(SvgBrush brush)
+    {
+        if (brush.Shading is SvgShading shading)
+        {
+            return Writer.Shading(shading) is string name ? new SvgInk(default, name) : null;
+        }
+
+        if (brush.Tile is SvgTileUse tile)
+        {
+            return Writer.TilePattern(Tile(tile), tile.Space) is string name ? new SvgInk(default, name) : null;
+        }
+
+        return new SvgInk(brush.Color);
+    }
 
     private static SvgStroke Outline(SvgInk ink, SvgStyle style) =>
         new(ink, SvgNumbers.Check(style.StrokeWidth, "stroke-width"), style.LineCap, style.LineJoin, style.MiterLimit, style.DashArray, style.DashOffset);
