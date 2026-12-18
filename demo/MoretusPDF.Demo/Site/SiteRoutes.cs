@@ -31,6 +31,10 @@ public static class SiteRoutes
 
     public static SiteRoute Merge { get; } = Read("/merge");
 
+    public static SiteRoute Inspect { get; } = Read("/inspect");
+    public static SiteRoute PageLayout { get; } = Read("/page-layout");
+    public static SiteRoute PageNumbers { get; } = Read("/page-numbers");
+
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
     public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
