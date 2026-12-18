@@ -216,6 +216,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no match says so', (await results.count()) === 0 && await dialog.getByText(/No tool matches/).isVisible());
     await input.fill('pdf');
     await page.screenshot({ path: path.join(shots, 'palette.png') });
+    // A modal dialog makes the rest of the page inert: Tab cycles through the dialog, and past its last control the
+    // focus may go to the browser's own UI (document.body here), never to an element of the page behind.
     let trapped = true;
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab');
@@ -226,11 +228,17 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await dialog.waitFor({ state: 'hidden', timeout: 10000 });
     check('Escape closes the palette and gives the focus back', await trigger.evaluate(el => el === document.activeElement));
     await page.evaluate(() => { window.inAppNavigation = true; });
-    await page.keyboard.press('Control+k');
-    await input.fill('invoice');
+    await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
+    await dialog.waitFor({ timeout: 10000 });
+    check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
+    await input.fill('pdf'); // Merge PDFs, then Gallery
+    await page.keyboard.press('ArrowDown');
+    const selected = await page.locator('#palette-results [aria-selected="true"]').innerText();
+    const active = await input.getAttribute('aria-activedescendant');
+    check('the arrow keys move the selection', /Gallery/.test(selected) && active === 'palette-option-gallery', `${active}: ${selected.split('\n')[0]}`);
     await page.keyboard.press('Enter');
-    await page.waitForURL(/\/invoice$/, { timeout: 10000 });
-    check('Enter opens the chosen tool in the app', await page.evaluate(() => window.inAppNavigation === true) && !(await dialog.isVisible()), page.url());
+    await page.waitForURL(/\/gallery$/, { timeout: 10000 });
+    check('Enter opens the selected tool in the app', await page.evaluate(() => window.inAppNavigation === true) && !(await dialog.isVisible()), page.url());
   });
 
   // Invoice via deep link (served by invoice.html, like GitHub Pages)
@@ -366,6 +374,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.locator('header').getByRole('button', { name: 'Tools', exact: true }).click();
     await page.locator('#tools-menu a[href="merge"]').click();
     await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
+    const menuOpen = await page.locator('#tools-menu').evaluate(el => el.matches(':popover-open'));
+    const toolsActive = await page.locator('header').getByRole('button', { name: 'Tools', exact: true }).evaluate(el => el.classList.contains('menu-active'));
+    check('the Tools menu closes after opening a tool, and marks it current', !menuOpen && toolsActive, `open: ${menuOpen}, active: ${toolsActive}`);
     await page.getByRole('button', { name: /sample files/i }).first().click();
     await page.getByRole('button', { name: /^merge/i }).first().click();
     await page.getByText(/scan-damaged\.pdf/i).last().waitFor({ timeout: 30000 });
@@ -400,9 +411,23 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   await step('continue with', async () => {
     await page.goto(`${base}/MoretusPDF/invoice`);
     await page.waitForFunction(() => /\d+ ms/.test(document.querySelector('[data-testid="generation-stats"]')?.innerText ?? ''), null, { timeout: 60000 });
+    // An out-of-date PDF is not sent: with the live preview off, an edit disables "Continue with" until the update.
+    const summary = page.locator('summary', { hasText: 'Continue with' });
+    const liveSwitch = page.getByLabel('Live preview');
+    const bic = page.getByLabel('BIC').first();
+    const bicValue = await bic.inputValue();
+    await liveSwitch.uncheck();
+    await bic.fill(`${bicValue}X`);
+    await bic.press('Tab');
+    const staleDisabled = await page.waitForFunction(() => document.querySelector('summary[aria-disabled="true"]'), null, { timeout: 10000 }).then(() => true, () => false);
+    await bic.fill(bicValue);
+    await bic.press('Tab');
+    await liveSwitch.check();
+    const freshEnabled = await page.waitForFunction(() => [...document.querySelectorAll('summary')].some(s => /Continue with/.test(s.textContent) && !s.hasAttribute('aria-disabled')), null, { timeout: 60000 }).then(() => true, () => false);
+    check('"Continue with" waits for an up-to-date PDF', staleDisabled && freshEnabled, `stale disabled: ${staleDisabled}, fresh enabled: ${freshEnabled}`);
     const downloads = [];
     page.on('download', d => downloads.push(d.suggestedFilename()));
-    await page.getByText('Continue with…').click();
+    await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
     check('"Continue with" lists only the tools that take a PDF', targets.length === 1 && /Merge PDFs/.test(targets[0]), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
@@ -410,6 +435,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
     check('the merge page receives the invoice without a download', files.length === 1 && /^invoice-.*\.pdf$/.test(files[0]) && downloads.length === 0,
       `${files.join(' | ')}; downloads: ${downloads.length}`);
+
+    // The picker opens from the keyboard: the drop zone is a native file input.
+    const dropInput = page.locator('input[name="pdf-files"]');
+    await dropInput.focus();
+    const chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')]).then(([c]) => c, () => null);
+    check('Enter on the drop zone opens the file picker', !!chooser && chooser.isMultiple());
 
     const pdfFile = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));
     await page.locator('input[name="pdf-files"]').setInputFiles([
@@ -421,6 +452,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('the drop zone takes the PDF and shows its size', added.includes(`${pdfFile} (`) && /\(\d[\d.,]* (bytes|KB|MB)\)/.test(added), added);
     check('the drop zone names the file it turned away', await page.getByText('notes.txt is not a PDF file.').isVisible());
     check('the merge list holds both PDFs', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 2);
+    // The cap counts the files already there: 2 held, 29 picked, 28 fit.
+    const pdfBytes = fs.readFileSync(path.join(shots, '..', pdfFile));
+    await dropInput.setInputFiles(Array.from({ length: 29 }, (_, i) => ({ name: `copy-${i + 1}.pdf`, mimeType: 'application/pdf', buffer: pdfBytes })));
+    await page.getByText('1 more file was left out').waitFor({ timeout: 30000 });
+    check('the drop zone keeps the merge under 30 files and says how many it left out', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 30);
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    check('Clear also clears the drop zone messages', (await page.getByText('1 more file was left out').count()) === 0 && (await page.locator('[data-testid="drop-zone-added"]').count()) === 0);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'merge-received.png'), fullPage: true });
   });
 
