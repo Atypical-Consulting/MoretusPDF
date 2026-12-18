@@ -52,4 +52,13 @@ public sealed class PdfRepairServiceTests
         Assert.False(string.IsNullOrWhiteSpace(report.Failure));
         Assert.Null(report.PagesAfter);
     }
+
+    [Fact]
+    public void An_encrypted_file_is_left_alone_rather_than_stripped_of_its_protection()
+    {
+        RepairReport report = PdfRepairService.Repair(InspectFixtures.Encrypted());
+
+        Assert.False(report.Rewritten);
+        Assert.Contains("encrypted", report.Failure, StringComparison.OrdinalIgnoreCase);
+    }
 }

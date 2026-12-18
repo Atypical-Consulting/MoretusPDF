@@ -35,7 +35,9 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="This file cannot be inspected" Message="@_error" OnDismiss="() => _error = null" />
+                <div id="inspect-error">
+                    <ProblemAlert Title="This file cannot be inspected" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
             }
         </div>
 
@@ -111,7 +113,7 @@
                         Read in PdfPig's reading order, which is a best effort: columns and tables can come out in another order than you read them.
                     </p>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="ExtractAsync" disabled="@_busy">
+                        <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="ExtractAsync" disabled="@(_busy || _report is null)">
                             <UiIcon Name="file" />
                             @(_pages is null ? "Extract the text" : "Extract again")
                         </button>
@@ -350,6 +352,7 @@
     private async Task ExtractAsync()
     {
         _busy = true;
+        _error = null;
         await Task.Delay(1); // Blazor renders the busy state at this await; reading then holds the only WebAssembly thread
         try
         {

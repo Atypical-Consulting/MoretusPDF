@@ -225,7 +225,7 @@ public static class PdfInspector
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {
-            if (exception.GetType().Name.Contains("Encrypted", StringComparison.Ordinal) || exception.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase))
+            if (IsEncryptedFailure(exception))
             {
                 throw new PdfInspectException("The PDF is password protected. It is not opened here: remove its password first.", exception);
             }
@@ -240,6 +240,23 @@ public static class PdfInspector
         }
 
         return document;
+    }
+
+    private static bool IsEncryptedFailure(Exception exception) =>
+        exception.GetType().Name.Contains("Encrypted", StringComparison.Ordinal) || exception.Message.Contains("encrypted", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when the file is encrypted, with a user password or only an owner password (restrictions).</summary>
+    internal static bool IsEncrypted(byte[] pdf)
+    {
+        try
+        {
+            using PdfDocument document = PdfDocument.Open(pdf);
+            return document.IsEncrypted;
+        }
+        catch (Exception exception) when (IsReadFailure(exception))
+        {
+            return IsEncryptedFailure(exception);
+        }
     }
 
     private static bool IsReadFailure(Exception exception) =>
@@ -324,8 +341,14 @@ public static class PdfInspector
             xml.Descendants().Select(element => element.Attribute(PdfAId + name)?.Value).FirstOrDefault(value => value is not null)
             ?? xml.Descendants(PdfAId + name).Select(element => element.Value).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
-        return Value("part") is { } part && part.Trim().Length > 0
-            ? $"PDF/A-{part.Trim()}{Value("conformance")?.Trim().ToLowerInvariant()}"
-            : null;
+        string? part = Value("part")?.Trim();
+        string? conformance = Value("conformance")?.Trim().ToLowerInvariant();
+        if (part is not { Length: 1 } || !char.IsAsciiDigit(part[0]))
+        {
+            return null;
+        }
+
+        // PDF/A-4 has no conformance letter; a value that is not one of the letters is left out rather than repeated.
+        return conformance is { Length: 1 } && "abuef".Contains(conformance, StringComparison.Ordinal) ? $"PDF/A-{part}{conformance}" : $"PDF/A-{part}";
     }
 }

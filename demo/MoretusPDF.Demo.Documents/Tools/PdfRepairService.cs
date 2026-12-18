@@ -41,12 +41,19 @@ public static class PdfRepairService
     public static RepairReport Repair(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        bool wasValid = PdfInspector.IsStrictlyValid(pdf);
-        int? before = LenientPageCount(pdf);
         if (pdf.Length == 0)
         {
             return new RepairReport(null, false, false, null, null, [], "The file is empty.");
         }
+
+        if (PdfInspector.IsEncrypted(pdf))
+        {
+            // The rewrite would drop the protection, which is not this tool's call to make.
+            return new RepairReport(null, false, false, null, null, [], "The file is encrypted. Repairing it would remove its protection, so it is left alone.");
+        }
+
+        bool wasValid = PdfInspector.IsStrictlyValid(pdf);
+        int? before = LenientPageCount(pdf);
 
         try
         {
@@ -60,9 +67,10 @@ public static class PdfRepairService
                 [.. result.Skipped.Select(skip => skip.Reason)],
                 null);
         }
-        catch (InvalidDataException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return new RepairReport(null, wasValid, false, before, null, [], exception.Message);
+            // InvalidDataException is the merger's "cannot be read"; anything else is a file it did not expect.
+            return new RepairReport(null, wasValid, false, before, null, [], exception is InvalidDataException ? exception.Message : $"The file could not be rewritten: {PdfInspector.Reason(exception)}");
         }
     }
 

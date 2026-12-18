@@ -448,7 +448,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.screenshot({ path: path.join(shots, 'inspect.png'), fullPage: true });
 
     await page.getByRole('button', { name: /damaged sample/i }).click();
-    check('inspect says why a damaged file cannot be read', /not a readable PDF/.test(await page.locator('[role=alert], .alert').first().innerText()));
+    check('inspect says why a damaged file cannot be read', /not a readable PDF/.test(await page.locator('#inspect-error').innerText()));
     await page.getByRole('button', { name: /repair this file/i }).click();
     await page.locator('#repair-result').getByText(/^Fixed:/).waitFor({ timeout: 30000 });
     await page.locator('#repair').scrollIntoViewIfNeeded();
