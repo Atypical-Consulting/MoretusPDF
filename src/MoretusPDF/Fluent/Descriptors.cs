@@ -10,7 +10,7 @@ public sealed class ColumnDescriptor
     internal ColumnElement Column { get; } = new();
 
     /// <summary>Vertical space between items.</summary>
-    public void Spacing(float value, Unit unit = Unit.Point) => Column.Spacing = value.ToPoints(unit);
+    public void Spacing(float value, Unit unit = Unit.Point) => Column.Spacing = DescriptorChecks.Distance(value, unit);
 
     /// <summary>Adds an item.</summary>
     public IContainer Item()
@@ -27,7 +27,7 @@ public sealed class RowDescriptor
     internal RowElement Row { get; } = new();
 
     /// <summary>Horizontal space between items.</summary>
-    public void Spacing(float value, Unit unit = Unit.Point) => Row.Spacing = value.ToPoints(unit);
+    public void Spacing(float value, Unit unit = Unit.Point) => Row.Spacing = DescriptorChecks.Distance(value, unit);
 
     /// <summary>An item taking a share of the width left by constant items.</summary>
     public IContainer RelativeItem(float size = 1) => Add(RowItemType.Relative, size);
