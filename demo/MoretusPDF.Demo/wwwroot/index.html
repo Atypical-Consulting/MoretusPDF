@@ -21,6 +21,9 @@
     <link rel="stylesheet" href="MoretusPDF.Demo.styles.css" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- Makes the site installable. Its URLs (start_url, scope, icons) are relative to the manifest, so they follow the
+         sub-path the site is served from without a rewrite. The publish copies this link into every route's page. -->
+    <link rel="manifest" href="manifest.webmanifest" />
     <script type="importmap"></script>
 </head>
 
@@ -104,6 +107,19 @@
     <div id="blazor-error-ui" class="alert alert-error shadow-lg" role="alert">
         <span>Something went wrong. Reload the page to start again.</span>
         <a href="." class="btn btn-sm">Reload</a>
+    </div>
+    <!-- Shown by js/pwa.js when a new version of the site is ready: the visitor decides when to reload, never in the
+         middle of an edit. The status region stays in the page, so a screen reader announces the toast appearing. -->
+    <div role="status">
+        <div id="update-toast" class="toast toast-end z-50" hidden>
+            <div class="alert shadow-lg">
+                <span>A new version of MoretusPDF Studio is ready.</span>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-sm btn-ghost" data-action="later">Later</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-action="reload">Reload</button>
+                </div>
+            </div>
+        </div>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js" autostart="false"></script>
     <script type="module" src="js/boot.js"></script>
