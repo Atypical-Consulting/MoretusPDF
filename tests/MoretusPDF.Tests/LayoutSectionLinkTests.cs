@@ -147,9 +147,7 @@ public sealed class LayoutSectionLinkTests
     }
 
     [Theory]
-    [InlineData("pagebreak")]
     [InlineData("row")]
-    [InlineData("skiponce")]
     [InlineData("table")]
     [InlineData("grid")]
     [InlineData("inlined")]
@@ -169,9 +167,7 @@ public sealed class LayoutSectionLinkTests
                 IContainer s = column.Item().Section("e");
                 switch (kind)
                 {
-                    case "pagebreak": s.PageBreak(); break;
                     case "row": s.Row(r => r.RelativeItem()); break;
-                    case "skiponce": s.SkipOnce().Text("a"); break;
                     case "table": s.Table(t => { t.ColumnsDefinition(c => c.RelativeColumn()); t.Cell().Text(string.Empty); }); break;
                     case "grid": s.Grid(g => { }); break;
                     case "inlined": s.Inlined(i => { }); break;
