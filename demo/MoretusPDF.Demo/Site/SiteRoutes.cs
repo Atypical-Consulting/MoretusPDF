@@ -17,13 +17,13 @@ public sealed record SiteRoute(string Title, string Description, string Heading,
 public static class SiteRoutes
 {
     // Declared first: the properties below read it during type initialization.
-    private static readonly Dictionary<string, string> Metadata = typeof(SiteRoutes).Assembly
+    private static readonly Dictionary<string, string> RouteValues = typeof(SiteRoutes).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Where(attribute => attribute.Value is not null)
         .ToDictionary(attribute => attribute.Key, attribute => attribute.Value!, StringComparer.Ordinal);
 
     /// <summary>The published site's absolute URL, ending with a slash.</summary>
-    public static Uri SiteUrl { get; } = new(Metadata["SiteUrl"]);
+    public static Uri SiteUrl { get; } = new(RouteValues["SiteUrl"]);
 
     public static SiteRoute Home { get; } = Read("/");
 
@@ -35,15 +35,17 @@ public static class SiteRoutes
     public static SiteRoute PageLayout { get; } = Read("/page-layout");
     public static SiteRoute PageNumbers { get; } = Read("/page-numbers");
 
+    public static SiteRoute Metadata { get; } = Read("/metadata");
+
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
     public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
 
     private static SiteRoute Read(string route) => new(
-        Metadata["SiteRoute.Title:" + route],
-        Metadata["SiteRoute.Description:" + route],
-        Metadata["SiteRoute.Heading:" + route],
-        Metadata["SiteRoute.Lead:" + route],
+        RouteValues["SiteRoute.Title:" + route],
+        RouteValues["SiteRoute.Description:" + route],
+        RouteValues["SiteRoute.Heading:" + route],
+        RouteValues["SiteRoute.Lead:" + route],
         new Uri(SiteUrl, route.TrimStart('/')));
 
     public static SiteRoute MarkdownToPdf { get; } = Read("/markdown-to-pdf");
