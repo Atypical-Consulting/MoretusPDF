@@ -208,3 +208,23 @@ internal static class SvgPaintServers
         return new SvgGradientStop(offset, color with { Alpha = 1 }, opacity * color.Alpha);
     }
 }
+
+/// <summary>What a fill or stroke paints with: a solid colour, or the pattern (a gradient or a tile) named <see cref="Pattern"/>.</summary>
+internal readonly record struct SvgInk(SvgColor Color, string? Pattern = null);
+
+/// <summary>
+/// A gradient ready to write as a shading: axial (<see cref="Coords"/> x0 y0 x1 y1) or radial
+/// (x0 y0 r0 x1 y1 r1), in a space <see cref="Space"/> maps to user space, with its colour stops in
+/// offset order (their opacity is drawn apart).
+/// </summary>
+internal sealed record SvgShading(bool Radial, double[] Coords, Affine Space, IReadOnlyList<(double Offset, SvgColor Color)> Stops);
+
+/// <summary>
+/// A pattern resource of an SVG drawing: a shading pattern (no <see cref="Content"/>), or a tiling
+/// pattern whose content paints the groups named in <see cref="Forms"/>. <see cref="Dictionary"/>
+/// holds its dictionary entries, resources aside.
+/// </summary>
+internal sealed record SvgPattern(string Name, string Dictionary, byte[]? Content, IReadOnlyList<string> Forms);
+
+/// <summary>A pattern tile drawn once: its size, its content, and the groups that content paints.</summary>
+internal sealed record SvgTile(double Width, double Height, byte[] Content, List<string> Forms);

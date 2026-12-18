@@ -1,5 +1,9 @@
+using System.Text;
+using MoretusPDF.Fluent;
+using MoretusPDF.Infrastructure;
 using MoretusPDF.Rendering;
 using MoretusPDF.Svg;
+using SkiaSharp;
 
 namespace MoretusPDF.Tests;
 
@@ -7,6 +11,26 @@ namespace MoretusPDF.Tests;
 public sealed class SvgPaintServerTests
 {
     private const string Open = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">""";
+
+    /// <summary>Draws the elements in a 100 x 100 viewBox at 1 pt per unit, at the content origin (20, 20).</summary>
+    private static byte[] Draw(string elements, string name = "svg-paint.pdf")
+    {
+        byte[] pdf = Placed.Page(content => content.Width(100).Svg(Open + elements + "</svg>"));
+        Assets.Save(name, pdf);
+        Placed.AssertBalancedGraphicsState(pdf);
+        return pdf;
+    }
+
+    /// <summary>The rendered colour at a point of the viewBox.</summary>
+    private static SKColor Pixel(SKBitmap page, double x, double y) =>
+        page.GetPixel((int)((20 + x) * Visual.Dpi / 72.0), (int)((20 + y) * Visual.Dpi / 72.0));
+
+    private static string Text(byte[] pdf) => Encoding.Latin1.GetString(pdf);
+
+    /// <summary>The decoded content streams of the file, joined.</summary>
+    private static string Contents(byte[] pdf) => string.Join("\n", RawPdf.Streams(pdf).Select(s => Encoding.Latin1.GetString(s.Data)));
+
+    private const string RedToBlue = """<linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>""";
 
     private static Dictionary<string, SvgNode> Definitions(string elements)
     {
@@ -151,5 +175,169 @@ public sealed class SvgPaintServerTests
         NotSupportedException error = Assert.Throws<NotSupportedException>(() =>
             Gradient($"""<linearGradient id="g" spreadMethod="{spread}"><stop/></linearGradient>"""));
         Assert.Contains($"spreadMethod=\"{spread}\"", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_linear_gradient_fill_paints_an_axial_shading_across_the_bounding_box()
+    {
+        byte[] pdf = Draw(RedToBlue + """<rect x="50" width="50" height="100" fill="url(#g)"/>""", "svg-linear-gradient.pdf");
+
+        Assert.Contains("/PatternType 2", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("/ShadingType 2", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("/Extend [true true]", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("/Pattern cs /Pa1 scn", Contents(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("/SMask", Text(pdf), StringComparison.Ordinal);
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        SKColor left = Pixel(page, 52, 50), middle = Pixel(page, 75, 50), right = Pixel(page, 98, 50);
+        Assert.True(left.Red > 230 && left.Blue < 30, $"left {left}");
+        Assert.True(right.Blue > 230 && right.Red < 30, $"right {right}");
+        Assert.InRange((int)middle.Red, 100, 155);
+        Assert.InRange((int)middle.Blue, 100, 155);
+        Assert.Equal(SKColors.White, Pixel(page, 25, 50));
+    }
+
+    [Fact]
+    public void A_radial_gradient_paints_a_radial_shading()
+    {
+        byte[] pdf = Draw(
+            """<radialGradient id="g"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient><circle cx="50" cy="50" r="40" fill="url(#g)"/>""",
+            "svg-radial-gradient.pdf");
+
+        Assert.Contains("/ShadingType 3", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(Pixel(page, 50, 50).Red > 230);
+        Assert.True(Pixel(page, 50, 12).Red < 40);
+        Assert.InRange((int)Pixel(page, 70, 50).Red, 100, 155);
+    }
+
+    [Fact]
+    public void A_gradient_stroke_selects_the_pattern_for_stroking()
+    {
+        byte[] pdf = Draw(RedToBlue + """<rect x="10" y="10" width="80" height="80" fill="none" stroke="url(#g)" stroke-width="10"/>""");
+
+        Assert.Contains("/Pattern CS /Pa1 SCN", Contents(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(Pixel(page, 10, 50).Red > 200);
+        Assert.True(Pixel(page, 90, 50).Blue > 200);
+        Assert.Equal(SKColors.White, Pixel(page, 50, 50));
+    }
+
+    [Fact]
+    public void Several_stops_stitch_their_colours_and_a_repeated_offset_is_a_hard_edge()
+    {
+        byte[] pdf = Draw(
+            """
+            <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="100">
+              <stop offset="0.2" stop-color="red"/><stop offset="0.5" stop-color="red"/><stop offset="0.5" stop-color="lime"/><stop offset="1" stop-color="blue"/>
+            </linearGradient>
+            <rect width="100" height="100" fill="url(#g)"/>
+            """,
+            "svg-gradient-stops.pdf");
+
+        Assert.Contains("/FunctionType 3", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 5, 50)));
+        Assert.Equal((255, 0, 0), Rgb(Pixel(page, 48, 50)));
+        Assert.True(Pixel(page, 52, 50).Green > 230 && Pixel(page, 52, 50).Red < 20);
+        Assert.True(Pixel(page, 99, 50).Blue > 230);
+    }
+
+    [Fact]
+    public void Varying_stop_opacity_draws_through_a_luminosity_soft_mask()
+    {
+        byte[] pdf = Draw(
+            """<linearGradient id="g"><stop offset="0" stop-color="blue"/><stop offset="1" stop-color="blue" stop-opacity="0"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>""",
+            "svg-gradient-opacity.pdf");
+
+        Assert.Contains("/S /Luminosity", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("/S /Transparency /CS /DeviceRGB", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(Pixel(page, 2, 50).Blue > 230 && Pixel(page, 2, 50).Red < 30);
+        Assert.InRange((int)Pixel(page, 50, 50).Red, 100, 155);
+        Assert.True(Pixel(page, 98, 50).Red > 240);
+    }
+
+    [Fact]
+    public void Uniform_stop_opacity_is_a_plain_opacity_without_a_mask()
+    {
+        byte[] pdf = Draw("""<linearGradient id="g"><stop stop-color="red" stop-opacity="0.5"/><stop offset="1" stop-color="blue" stop-opacity="0.5"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>""");
+
+        Assert.Contains("/ca 0.5 /CA 1 >>", Text(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("/SMask", Text(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gradient_inside_a_translucent_group_is_placed_in_the_group_space()
+    {
+        byte[] pdf = Draw(RedToBlue + """<g opacity="0.999" transform="translate(50 0)"><rect width="50" height="100" fill="url(#g)"/></g>""");
+
+        Assert.Contains("/Group << /Type /Group /S /Transparency >>", Text(pdf), StringComparison.Ordinal);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.True(Pixel(page, 52, 50).Red > 225, $"{Pixel(page, 52, 50)}");
+        Assert.True(Pixel(page, 98, 50).Blue > 225, $"{Pixel(page, 98, 50)}");
+        Assert.Equal(SKColors.White, Pixel(page, 25, 50));
+    }
+
+    [Theory]
+    [InlineData("""<linearGradient id="g"><stop stop-color="lime"/></linearGradient>""")]
+    [InlineData("""<linearGradient id="g" x2="0"><stop stop-color="red"/><stop offset="1" stop-color="lime"/></linearGradient>""")]
+    [InlineData("""<radialGradient id="g" r="0"><stop stop-color="red"/><stop offset="1" stop-color="lime"/></radialGradient>""")]
+    public void A_single_stop_or_a_degenerate_gradient_paints_its_last_colour(string gradient)
+    {
+        byte[] pdf = Draw(gradient + """<rect width="100" height="100" fill="url(#g)"/>""");
+
+        Assert.DoesNotContain("/Pattern", Text(pdf), StringComparison.Ordinal);
+        Assert.Contains("0 1 0 rg", Contents(pdf), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""<linearGradient id="g"/><rect width="100" height="100" fill="url(#g)"/>""")]
+    [InlineData(RedToBlue + """<path d="M0 50H100" fill="none" stroke="url(#g)" stroke-width="10"/>""")]
+    public void No_stops_or_an_empty_bounding_box_paint_nothing(string elements)
+    {
+        byte[] pdf = Draw(elements);
+
+        Assert.DoesNotContain("/Pattern", Text(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain(" re\n", Contents(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("\nf\n", Contents(pdf), StringComparison.Ordinal);
+        Assert.DoesNotContain("\nS\n", Contents(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Shapes_painting_one_gradient_in_one_box_share_its_pattern()
+    {
+        byte[] pdf = Draw(RedToBlue + """<rect width="50" height="50" fill="url(#g)"/><rect width="50" height="50" fill="url(#g)"/><rect y="50" width="10" height="10" fill="url(#g)"/>""");
+
+        Assert.Equal(2, CountOf(Text(pdf), "/PatternType 2"));
+    }
+
+    [Fact]
+    public void A_gradient_with_a_soft_mask_in_a_PDFA_document_stays_valid()
+    {
+        byte[] pdf = Document
+            .Create(container => container.Page(page => page.Content().Width(50).Svg(
+                Open + """<linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue" stop-opacity="0.2"/></linearGradient><rect width="100" height="100" fill="url(#g)" stroke="url(#g)"/></svg>""")))
+            .WithMetadata(new DocumentMetadata { Title = "SVG", CreationDate = DateTimeOffset.UnixEpoch, ModifiedDate = DateTimeOffset.UnixEpoch })
+            .WithSettings(new DocumentSettings { PDFA_Conformance = PDFA_Conformance.PDFA_2B })
+            .GeneratePdf();
+        Assets.Save("svg-pdfa-gradient.pdf", pdf);
+        Assert.Contains("/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>", Text(pdf), StringComparison.Ordinal);
+
+        // veraPDF last: without it, the check skips the test.
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
+
+    private static (int, int, int) Rgb(SKColor color) => (color.Red, color.Green, color.Blue);
+
+    private static int CountOf(string text, string value)
+    {
+        int count = 0;
+        for (int index = text.IndexOf(value, StringComparison.Ordinal); index >= 0; index = text.IndexOf(value, index + 1, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
     }
 }

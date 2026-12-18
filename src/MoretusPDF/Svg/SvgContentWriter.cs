@@ -5,8 +5,8 @@ using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Svg;
 
-/// <summary>How a shape's outline is stroked: colour, width, cap (0 butt, 1 round, 2 square), join (0 miter, 1 round, 2 bevel), miter limit and dashes.</summary>
-internal sealed record SvgStroke(SvgColor Color, double Width, int Cap, int Join, double MiterLimit, double[]? Dashes, double DashOffset);
+/// <summary>How a shape's outline is stroked: colour or pattern, width, cap (0 butt, 1 round, 2 square), join (0 miter, 1 round, 2 bevel), miter limit and dashes.</summary>
+internal sealed record SvgStroke(SvgInk Ink, double Width, int Cap, int Join, double MiterLimit, double[]? Dashes, double DashOffset);
 
 /// <summary>
 /// Writes the operators of an SVG drawing's content stream. It tracks the current transformation
@@ -21,7 +21,22 @@ internal sealed class SvgContentWriter
     // forms written so far, inner ones first.
     private List<string> invoked = [];
     private readonly Stack<(StringBuilder Content, List<string> Invoked, Affine Inverse)> open = new();
-    private readonly List<(string Name, bool IsMask, Affine Inverse, byte[] Content, List<string> Forms)> forms = [];
+    private readonly List<Nested> forms = [];
+
+    // The patterns written so far, and their names by dictionary and content, so that shapes painting
+    // one gradient in one box share it.
+    private readonly List<SvgPattern> patterns = [];
+    private readonly Dictionary<string, string> patternNames = new(StringComparer.Ordinal);
+
+    // The transformation and tile box to restore when a tile ends; the box of the tile being drawn
+    // (null outside tiles, where the drawing's box bounds the nested forms).
+    private readonly Stack<(Affine Transform, (double Width, double Height)? Box)> tiles = new();
+    private (double Width, double Height)? tileBox;
+    private long stopCount;
+
+    /// <summary>Most gradient stops one drawing may write.</summary>
+    public const int MaxStops = 100_000;
+
     private readonly Dictionary<(double Fill, double Stroke, string? Mask), SvgAlpha> alphas = [];
     private readonly Stack<Affine> saved = new();
     private long segmentCount;
@@ -80,7 +95,7 @@ internal sealed class SvgContentWriter
     /// Fills and/or strokes a path. Opacities are 0 to 1; a shape that sets a graphics state is
     /// wrapped in q/Q so that nothing leaks to the next one.
     /// </summary>
-    public void Draw(IReadOnlyList<SvgSegment> path, SvgColor? fill, double fillAlpha, bool evenOdd, SvgStroke? stroke, double strokeAlpha)
+    public void Draw(IReadOnlyList<SvgSegment> path, SvgInk? fill, double fillAlpha, bool evenOdd, SvgStroke? stroke, double strokeAlpha)
     {
         double fillOpacity = fill is null ? 1 : Math.Round(Math.Clamp(fillAlpha, 0, 1), 4);
         double strokeOpacity = stroke is null ? 1 : Math.Round(Math.Clamp(strokeAlpha, 0, 1), 4);
@@ -95,14 +110,14 @@ internal sealed class SvgContentWriter
             content.Append('/').Append(State(fillOpacity, strokeOpacity, null).Name).Append(" gs\n");
         }
 
-        if (fill is SvgColor fillColor)
+        if (fill is SvgInk fillInk)
         {
-            Color(fillColor, "rg\n");
+            Ink(fillInk, stroking: false);
         }
 
         if (stroke is not null)
         {
-            Color(stroke.Color, "RG\n");
+            Ink(stroke.Ink, stroking: true);
             Numbers(stroke.Width);
             content.Append("w\n");
             if (stroke.Cap != 0)
@@ -151,6 +166,19 @@ internal sealed class SvgContentWriter
         }
     }
 
+    /// <summary>Selects the colour or pattern a fill (rg, scn) or a stroke (RG, SCN) paints with.</summary>
+    private void Ink(SvgInk ink, bool stroking)
+    {
+        if (ink.Pattern is string pattern)
+        {
+            content.Append(stroking ? "/Pattern CS /" : "/Pattern cs /").Append(pattern).Append(stroking ? " SCN\n" : " scn\n");
+        }
+        else
+        {
+            Color(ink.Color, stroking ? "RG\n" : "rg\n");
+        }
+    }
+
     /// <summary>Intersects the clipping region with the path (W n, or W* n for the even-odd rule).</summary>
     public void Clip(IReadOnlyList<SvgSegment> path, bool evenOdd)
     {
@@ -190,7 +218,7 @@ internal sealed class SvgContentWriter
     }
 
     public SvgDrawing ToDrawing(float width, float height) =>
-        new(width, height, Encoding.ASCII.GetBytes(content.ToString()), [.. alphas.Values], [.. forms.Select(form => Bounded(form, width, height))], invoked);
+        new(width, height, Encoding.ASCII.GetBytes(content.ToString()), [.. alphas.Values], [.. forms.Select(form => Bounded(form, width, height))], invoked, patterns);
 
     /// <summary>
     /// Starts a transparency group: what is written until <see cref="EndGroup"/> goes to a form that
@@ -216,13 +244,28 @@ internal sealed class SvgContentWriter
     {
         (StringBuilder outer, List<string> outerInvoked, Affine inverse) = open.Pop();
         string name = $"Fm{forms.Count + 1}";
-        forms.Add((name, false, inverse, Encoding.ASCII.GetBytes(content.ToString()), invoked));
+        forms.Add(new Nested(name, IsMask: false, Luminosity: false, inverse, Encoding.ASCII.GetBytes(content.ToString()), invoked, tileBox));
         content = outer;
         invoked = outerInvoked;
         invoked.Add(name);
 
         double alpha = Math.Round(Math.Clamp(opacity, 0, 1), 4);
         content.Append("q\n/").Append(State(alpha, alpha, mask).Name).Append(" gs\n/").Append(name).Append(" Do\nQ\n");
+    }
+
+    /// <summary>
+    /// Ends what <see cref="BeginGroup"/> started as a luminosity soft mask instead of a group, and
+    /// returns its name: a group painted through it shows where the mask's content is white, and
+    /// not where it is black or unpainted.
+    /// </summary>
+    public string EndMask()
+    {
+        (StringBuilder outer, List<string> outerInvoked, Affine inverse) = open.Pop();
+        string name = $"Mk{forms.Count + 1}";
+        forms.Add(new Nested(name, IsMask: true, Luminosity: true, inverse, Encoding.ASCII.GetBytes(content.ToString()), invoked, tileBox));
+        content = outer;
+        invoked = outerInvoked;
+        return name;
     }
 
     /// <summary>
@@ -256,17 +299,138 @@ internal sealed class SvgContentWriter
 
         CountForm();
         string name = $"Mk{forms.Count + 1}";
-        forms.Add((name, true, inverse, Encoding.ASCII.GetBytes(text), []));
+        forms.Add(new Nested(name, IsMask: true, Luminosity: false, inverse, Encoding.ASCII.GetBytes(text), [], tileBox));
         masks.Add((text, inverse), name);
         return name;
     }
 
     private void CountForm()
     {
-        if (forms.Count + open.Count >= MaxForms)
+        if (forms.Count + open.Count + patterns.Count >= MaxForms)
         {
-            throw new InvalidDataException($"SVG needs more than {MaxForms} transparency groups and clip masks.");
+            throw new InvalidDataException($"SVG needs more than {MaxForms} transparency groups, soft masks and patterns.");
         }
+    }
+
+    /// <summary>
+    /// Writes a gradient as a shading pattern and returns its name. Its matrix maps the gradient's
+    /// space to the space of the form (or tile) being drawn, which is where PDF places a pattern.
+    /// </summary>
+    public string Shading(SvgShading shading)
+    {
+        stopCount += shading.Stops.Count;
+        if (stopCount > MaxStops)
+        {
+            throw new InvalidDataException($"SVG gradients have more than {MaxStops} stops.");
+        }
+
+        StringBuilder text = new(" /Type /Pattern /PatternType 2 /Matrix ");
+        AppendMatrix(text, shading.Space.Then(Transform).Then(FrameInverse));
+        text.Append(" /Shading << /ShadingType ").Append(shading.Radial ? '3' : '2').Append(" /ColorSpace /DeviceRGB /Coords [");
+        for (int index = 0; index < shading.Coords.Length; index++)
+        {
+            text.Append(index == 0 ? string.Empty : " ").Append(Precise(SvgNumbers.Check(shading.Coords[index], "gradient")));
+        }
+
+        text.Append("] /Function ");
+        AppendFunction(text, shading.Stops);
+        text.Append(" /Extend [true true] >>");
+        return Pattern(text.ToString(), null, []);
+    }
+
+    // The inverse of the transformation the innermost open form (or tile) is painted under: it maps
+    // the drawing's space, or the tile's, back to that form's own space.
+    private Affine FrameInverse => open.Count > 0 ? open.Peek().Inverse : Affine.Identity;
+
+    /// <summary>Registers a pattern, or finds the identical one written before, and returns its name.</summary>
+    private string Pattern(string dictionary, byte[]? tile, List<string> tileForms)
+    {
+        string key = tile is null ? dictionary : dictionary + "\n" + Encoding.ASCII.GetString(tile);
+        if (patternNames.TryGetValue(key, out string? shared))
+        {
+            return shared;
+        }
+
+        CountForm();
+        string name = $"Pa{patterns.Count + 1}";
+        patterns.Add(new SvgPattern(name, dictionary, tile, tileForms));
+        patternNames.Add(key, name);
+        return name;
+    }
+
+    private static void AppendMatrix(StringBuilder text, Affine matrix)
+    {
+        text.Append('[');
+        foreach (double value in (ReadOnlySpan<double>)[matrix.A, matrix.B, matrix.C, matrix.D, matrix.E, matrix.F])
+        {
+            text.Append(text[^1] == '[' ? string.Empty : " ").Append(Precise(SvgNumbers.Check(value, "pattern matrix")));
+        }
+
+        text.Append(']');
+    }
+
+    /// <summary>
+    /// The colour function of a gradient over 0 to 1: the first and last colours pad out to the ends,
+    /// stops in between are joined linearly, and two stops at one offset make a hard edge.
+    /// </summary>
+    private static void AppendFunction(StringBuilder text, IReadOnlyList<(double Offset, SvgColor Color)> stops)
+    {
+        List<(double Offset, SvgColor Color)> points = [.. stops.Select(stop => (Math.Round(Math.Clamp(stop.Offset, 0, 1), 9), stop.Color))];
+        if (points[0].Offset > 0)
+        {
+            points.Insert(0, (0, points[0].Color));
+        }
+
+        if (points[^1].Offset < 1)
+        {
+            points.Add((1, points[^1].Color));
+        }
+
+        // A segment between two stops at one offset paints nothing: leaving it out makes the edge.
+        List<int> segments = [.. Enumerable.Range(0, points.Count - 1).Where(index => points[index + 1].Offset > points[index].Offset)];
+        if (segments.Count == 1)
+        {
+            AppendExponential(text, points[segments[0]].Color, points[segments[0] + 1].Color);
+            return;
+        }
+
+        text.Append("<< /FunctionType 3 /Domain [0 1] /Functions [");
+        foreach (int index in segments)
+        {
+            AppendExponential(text, points[index].Color, points[index + 1].Color);
+        }
+
+        text.Append("] /Bounds [");
+        for (int segment = 1; segment < segments.Count; segment++)
+        {
+            text.Append(segment == 1 ? string.Empty : " ").Append(Precise(points[segments[segment]].Offset));
+        }
+
+        text.Append("] /Encode [");
+        for (int segment = 0; segment < segments.Count; segment++)
+        {
+            text.Append(segment == 0 ? "0 1" : " 0 1");
+        }
+
+        text.Append("] >>");
+    }
+
+    private static void AppendExponential(StringBuilder text, SvgColor from, SvgColor to)
+    {
+        text.Append("<< /FunctionType 2 /Domain [0 1] /C0 [");
+        AppendComponents(text, from);
+        text.Append("] /C1 [");
+        AppendComponents(text, to);
+        text.Append("] /N 1 >>");
+    }
+
+    private static void AppendComponents(StringBuilder text, SvgColor color)
+    {
+        AppendNum(text, color.R / 255.0);
+        text.Append(' ');
+        AppendNum(text, color.G / 255.0);
+        text.Append(' ');
+        AppendNum(text, color.B / 255.0);
     }
 
     private SvgAlpha State(double fill, double stroke, string? mask)
@@ -302,11 +466,15 @@ internal sealed class SvgContentWriter
             : null;
     }
 
-    /// <summary>A nested form with its bounding box: the drawing's box, mapped back into the user space where the form is painted.</summary>
-    private static SvgForm Bounded((string Name, bool IsMask, Affine Inverse, byte[] Content, List<string> Forms) form, float width, float height)
+    /// <summary>
+    /// A nested form with its bounding box: the box of the drawing (or of the tile it is drawn in),
+    /// mapped back into the user space where the form is painted.
+    /// </summary>
+    private static SvgForm Bounded(Nested form, float width, float height)
     {
+        (double boxWidth, double boxHeight) = form.Box ?? (width, height);
         double left = double.PositiveInfinity, bottom = double.PositiveInfinity, right = double.NegativeInfinity, top = double.NegativeInfinity;
-        foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(0, 0), (width, 0), (0, height), (width, height)])
+        foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(0, 0), (boxWidth, 0), (0, boxHeight), (boxWidth, boxHeight)])
         {
             (double userX, double userY) = form.Inverse.Apply(x, y);
             left = Math.Min(left, userX);
@@ -315,8 +483,11 @@ internal sealed class SvgContentWriter
             top = Math.Max(top, userY);
         }
 
-        return new SvgForm(form.Name, form.IsMask, left, bottom, right, top, form.Content, form.Forms);
+        return new SvgForm(form.Name, form.IsMask, left, bottom, right, top, form.Content, form.Forms, form.Luminosity);
     }
+
+    /// <summary>A form in the making: its name and kind, the inverse of the transformation it is painted under, its content, the groups it paints, and the tile box it is drawn in.</summary>
+    private sealed record Nested(string Name, bool IsMask, bool Luminosity, Affine Inverse, byte[] Content, List<string> Forms, (double Width, double Height)? Box);
 
     private void Color(SvgColor color, string operatorName)
     {
@@ -343,5 +514,45 @@ internal sealed class SvgContentWriter
             AppendNum(content, value);
             content.Append(' ');
         }
+    }
+
+    /// <summary>
+    /// Starts a pattern tile of the given size: what is written until <see cref="EndTile"/> goes to
+    /// the tile's content, in a space of its own with the tile's corner at the origin.
+    /// </summary>
+    public void BeginTile(double width, double height)
+    {
+        CountForm();
+        open.Push((content, invoked, Affine.Identity));
+        tiles.Push((Transform, tileBox));
+        content = new StringBuilder();
+        invoked = [];
+        Transform = Affine.Identity;
+        tileBox = (width, height);
+    }
+
+    /// <summary>Ends the tile and returns it, ready to paint with <see cref="TilePattern"/>.</summary>
+    public SvgTile EndTile()
+    {
+        (StringBuilder outer, List<string> outerInvoked, _) = open.Pop();
+        (double width, double height) = tileBox ?? (0, 0);
+        SvgTile tile = new(width, height, Encoding.ASCII.GetBytes(content.ToString()), invoked);
+        (Transform, tileBox) = tiles.Pop();
+        content = outer;
+        invoked = outerInvoked;
+        return tile;
+    }
+
+    /// <summary>
+    /// Writes a tiling pattern repeating a tile, placed by <paramref name="space"/> (from the
+    /// tile's space to user space), and returns its name.
+    /// </summary>
+    public string TilePattern(SvgTile tile, Affine space)
+    {
+        string width = Precise(SvgNumbers.Check(tile.Width, "pattern width"));
+        string height = Precise(SvgNumbers.Check(tile.Height, "pattern height"));
+        StringBuilder text = new($" /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 {width} {height}] /XStep {width} /YStep {height} /Matrix ");
+        AppendMatrix(text, space.Then(Transform).Then(FrameInverse));
+        return Pattern(text.ToString(), tile.Content, tile.Forms);
     }
 }

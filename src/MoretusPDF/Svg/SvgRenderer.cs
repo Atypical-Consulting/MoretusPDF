@@ -433,7 +433,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             switch (name)
             {
                 case "fill":
-                    style = style with { Fill = Paint(name, value) };
+                    style = style with { Fill = SvgPaint.ParsePaint(value) };
                     break;
                 case "fill-opacity":
                     style = style with { FillOpacity = SvgPaint.ParseOpacity(value) };
@@ -445,7 +445,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
                     style = style with { ClipEvenOdd = value == "evenodd" };
                     break;
                 case "stroke":
-                    style = style with { Stroke = Paint(name, value) };
+                    style = style with { Stroke = SvgPaint.ParsePaint(value) };
                     break;
                 case "stroke-opacity":
                     style = style with { StrokeOpacity = SvgPaint.ParseOpacity(value) };
@@ -499,6 +499,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
         return opacity < 1 ? style with { Opacity = style.Opacity * opacity } : style;
     }
+
     /// <summary>The element's presentation attributes, then its style attribute's declarations, in order.</summary>
     internal static IEnumerable<(string Name, string Value)> Declarations(SvgNode node)
     {
@@ -523,16 +524,156 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
         }
     }
 
-    private SvgPaintValue Paint(string property, string value)
+    /// <summary>
+    /// Resolves a fill or stroke for one shape: a colour, a gradient or a pattern tile, or null when
+    /// nothing is painted. A reference to no paint server paints its fallback, or nothing.
+    /// </summary>
+    private SvgBrush? Paint(SvgPaintValue paint, SvgStyle style, List<SvgSegment> path, ref (double Left, double Top, double Right, double Bottom)? bounds)
     {
-        SvgPaintValue paint = SvgPaint.ParsePaint(value);
-        if (paint.Kind == SvgPaintKind.Reference)
+        switch (paint.Kind)
         {
-            string target = paint.Reference is ['#', .. string id] && ids.TryGetValue(id, out SvgNode? server) ? $"<{server.Name}>" : "url()";
-            throw new NotSupportedException($"SVG {target} paint is not supported ({property}=\"{value}\"); use a solid colour.");
+            case SvgPaintKind.Color:
+                return new SvgBrush(paint.Color, paint.Color.Alpha);
+            case SvgPaintKind.CurrentColor:
+                return new SvgBrush(style.Color, style.Color.Alpha);
+            case SvgPaintKind.Reference:
+                if (paint.Reference is ['#', .. string id] && ids.TryGetValue(id, out SvgNode? server) && SvgPaintServers.IsServer(server))
+                {
+                    bounds ??= Bounds(path);
+                    try
+                    {
+                        return Server(server, style, bounds.Value);
+                    }
+                    catch (InvalidDataException error) when (!SvgNode.Blames(error))
+                    {
+                        throw server.Blame(error);
+                    }
+                }
+
+                return Paint(paint with { Kind = paint.Fallback, Reference = null }, style, path, ref bounds);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// A gradient or pattern for a shape with the given bounding box; null when it paints nothing (no
+    /// stops, an empty tile, or bounding box units on a box without width or height).
+    /// </summary>
+    private SvgBrush? Server(SvgNode server, SvgStyle style, (double Left, double Top, double Right, double Bottom) bounds)
+    {
+        double width = bounds.Right - bounds.Left;
+        double height = bounds.Bottom - bounds.Top;
+        if (server.Name == "pattern")
+        {
+            throw new NotSupportedException($"SVG <{server.Name}> paint is not supported; use a solid colour.");
         }
 
-        return paint;
+        if (!gradients.TryGetValue((server, style.Color), out SvgGradient? gradient))
+        {
+            gradient = SvgPaintServers.Gradient(server, ids, style.Color, viewportWidth, viewportHeight);
+            gradients.Add((server, style.Color), gradient);
+        }
+
+        if (gradient.Stops.Count == 0 || (gradient.BoundingBox && (width <= 0 || height <= 0)))
+        {
+            return null;
+        }
+
+        // One stop, a linear gradient of no length or a radial one of no radius paint the last colour.
+        double[] coords = gradient.Coords;
+        if (gradient.Stops.Count == 1 || (gradient.Radial ? coords[5] == 0 : coords[0] == coords[2] && coords[1] == coords[3]))
+        {
+            SvgGradientStop last = gradient.Stops[^1];
+            return new SvgBrush(last.Color, last.Opacity);
+        }
+
+        Affine space = gradient.BoundingBox ? gradient.Transform.Then(new Affine(width, 0, 0, height, bounds.Left, bounds.Top)) : gradient.Transform;
+        SvgShading colours = new(gradient.Radial, coords, space, [.. gradient.Stops.Select(stop => (stop.Offset, stop.Color))]);
+        double opacity = gradient.Stops[0].Opacity;
+        if (gradient.Stops.All(stop => stop.Opacity == opacity))
+        {
+            return new SvgBrush(default, opacity, colours);
+        }
+
+        // Opacities that vary are drawn as a grey gradient: the luminosity of a soft mask.
+        SvgShading opacities = colours with { Stops = [.. gradient.Stops.Select(stop => (stop.Offset, Grey(stop.Opacity)))] };
+        return new SvgBrush(default, 1, colours, opacities);
+    }
+
+    private static SvgColor Grey(double level)
+    {
+        byte value = (byte)Math.Round(Math.Clamp(level, 0, 1) * 255);
+        return new SvgColor(value, value, value, 1);
+    }
+
+    /// <summary>The exact bounding box of a path in user space, curves included; empty for a path without points.</summary>
+    private static (double Left, double Top, double Right, double Bottom) Bounds(List<SvgSegment> path)
+    {
+        double left = double.PositiveInfinity, top = double.PositiveInfinity, right = double.NegativeInfinity, bottom = double.NegativeInfinity;
+        double x = 0, y = 0, startX = 0, startY = 0;
+        foreach (SvgSegment segment in path)
+        {
+            switch (segment.Kind)
+            {
+                case SvgSegmentKind.Close:
+                    (x, y) = (startX, startY);
+                    continue;
+                case SvgSegmentKind.CubicTo:
+                    Extend(Extremes(x, segment.X1, segment.X2, segment.X), ref left, ref right);
+                    Extend(Extremes(y, segment.Y1, segment.Y2, segment.Y), ref top, ref bottom);
+                    break;
+                case SvgSegmentKind.MoveTo:
+                    (startX, startY) = (segment.X, segment.Y);
+                    break;
+                default:
+                    break;
+            }
+
+            (x, y) = (segment.X, segment.Y);
+            Extend((x, x), ref left, ref right);
+            Extend((y, y), ref top, ref bottom);
+        }
+
+        return left <= right ? (left, top, right, bottom) : (0, 0, 0, 0);
+    }
+
+    private static void Extend((double Low, double High) range, ref double low, ref double high)
+    {
+        low = Math.Min(low, range.Low);
+        high = Math.Max(high, range.High);
+    }
+
+    /// <summary>The range one coordinate of a cubic Bézier covers, from its ends and the points where its derivative is zero.</summary>
+    private static (double Low, double High) Extremes(double p0, double p1, double p2, double p3)
+    {
+        double low = Math.Min(p0, p3), high = Math.Max(p0, p3);
+        double a = -p0 + (3 * p1) - (3 * p2) + p3, b = 2 * (p0 - (2 * p1) + p2), c = p1 - p0;
+        double discriminant = (b * b) - (4 * a * c);
+        Span<double> roots = [double.NaN, double.NaN];
+        if (Math.Abs(a) < 1e-12)
+        {
+            roots[0] = b == 0 ? double.NaN : -c / b;
+        }
+        else if (discriminant >= 0)
+        {
+            double root = Math.Sqrt(discriminant);
+            roots[0] = (-b + root) / (2 * a);
+            roots[1] = (-b - root) / (2 * a);
+        }
+
+        foreach (double t in roots)
+        {
+            if (t is > 0 and < 1)
+            {
+                double u = 1 - t;
+                double value = (u * u * u * p0) + (3 * u * u * t * p1) + (3 * u * t * t * p2) + (t * t * t * p3);
+                low = Math.Min(low, value);
+                high = Math.Max(high, value);
+            }
+        }
+
+        return (low, high);
     }
 
     private double[]? Dashes(string value)
@@ -558,38 +699,38 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             case "path":
                 return node.Attribute("d") is string data ? SvgPathData.Parse(data) : null;
             case "rect":
-            {
-                double width = Length(node, "width", viewportWidth);
-                double height = Length(node, "height", viewportHeight);
-                if (width <= 0 || height <= 0)
                 {
-                    return null;
+                    double width = Length(node, "width", viewportWidth);
+                    double height = Length(node, "height", viewportHeight);
+                    if (width <= 0 || height <= 0)
+                    {
+                        return null;
+                    }
+
+                    // A missing or negative radius takes the other one; both are capped at half the side.
+                    double? rx = OptionalLength(node, "rx", viewportWidth);
+                    double? ry = OptionalLength(node, "ry", viewportHeight);
+                    double radiusX = Math.Min(rx ?? ry ?? 0, width / 2);
+                    double radiusY = Math.Min(ry ?? rx ?? 0, height / 2);
+                    return SvgPathData.Rectangle(Length(node, "x", viewportWidth), Length(node, "y", viewportHeight), width, height, radiusX, radiusY);
                 }
 
-                // A missing or negative radius takes the other one; both are capped at half the side.
-                double? rx = OptionalLength(node, "rx", viewportWidth);
-                double? ry = OptionalLength(node, "ry", viewportHeight);
-                double radiusX = Math.Min(rx ?? ry ?? 0, width / 2);
-                double radiusY = Math.Min(ry ?? rx ?? 0, height / 2);
-                return SvgPathData.Rectangle(Length(node, "x", viewportWidth), Length(node, "y", viewportHeight), width, height, radiusX, radiusY);
-            }
-
             case "circle":
-            {
-                double radius = Length(node, "r", diagonal);
-                return radius > 0 ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radius, radius) : null;
-            }
+                {
+                    double radius = Length(node, "r", diagonal);
+                    return radius > 0 ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radius, radius) : null;
+                }
 
             case "ellipse":
-            {
-                double? rx = OptionalLength(node, "rx", viewportWidth);
-                double? ry = OptionalLength(node, "ry", viewportHeight);
-                double radiusX = rx ?? ry ?? 0;
-                double radiusY = ry ?? rx ?? 0;
-                return radiusX > 0 && radiusY > 0
-                    ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radiusX, radiusY)
-                    : null;
-            }
+                {
+                    double? rx = OptionalLength(node, "rx", viewportWidth);
+                    double? ry = OptionalLength(node, "ry", viewportHeight);
+                    double radiusX = rx ?? ry ?? 0;
+                    double radiusY = ry ?? rx ?? 0;
+                    return radiusX > 0 && radiusY > 0
+                        ? SvgPathData.Ellipse(Length(node, "cx", viewportWidth), Length(node, "cy", viewportHeight), radiusX, radiusY)
+                        : null;
+                }
 
             case "line":
                 return
@@ -609,30 +750,94 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
             return;
         }
 
-        SvgColor? fill = fillable ? Resolve(style.Fill, style) : null;
+        (double Left, double Top, double Right, double Bottom)? bounds = null;
+        SvgBrush? fill = fillable ? Paint(style.Fill, style, path, ref bounds) : null;
         double fillAlpha = (fill?.Alpha ?? 0) * style.FillOpacity * style.Opacity;
-        SvgColor? stroke = style.StrokeWidth > 0 ? Resolve(style.Stroke, style) : null;
+        SvgBrush? stroke = style.StrokeWidth > 0 ? Paint(style.Stroke, style, path, ref bounds) : null;
         double strokeAlpha = (stroke?.Alpha ?? 0) * style.StrokeOpacity * style.Opacity;
-        SvgStroke? outline = stroke is SvgColor color && strokeAlpha > 0
-            ? new SvgStroke(color, SvgNumbers.Check(style.StrokeWidth, "stroke-width"), style.LineCap, style.LineJoin, style.MiterLimit, style.DashArray, style.DashOffset)
-            : null;
-        if (fillAlpha > 0 || outline is not null)
+        fill = fillAlpha > 0 ? fill : null;
+        stroke = strokeAlpha > 0 ? stroke : null;
+        if (fill is null && stroke is null)
         {
-            if (++shapes > MaxShapes)
-            {
-                throw new InvalidDataException($"SVG draws more than {MaxShapes} shapes.");
-            }
+            return;
+        }
 
-            Writer.Draw(path, fillAlpha > 0 ? fill : null, fillAlpha, style.FillEvenOdd, outline, strokeAlpha);
+        if (++shapes > MaxShapes)
+        {
+            throw new InvalidDataException($"SVG draws more than {MaxShapes} shapes.");
+        }
+
+        if (fill?.Opacities is null && stroke?.Opacities is null)
+        {
+            Writer.Draw(path, fill is null ? null : Ink(fill), fillAlpha, style.FillEvenOdd, stroke is null ? null : Outline(Ink(stroke), style), strokeAlpha);
+            return;
+        }
+
+        // A gradient whose stops vary in opacity draws through a soft mask: fill and stroke apart.
+        if (fill is not null)
+        {
+            Masked(path, fill, fillAlpha, style, stroking: false);
+        }
+
+        if (stroke is not null)
+        {
+            Masked(path, stroke, strokeAlpha, style, stroking: true);
         }
     }
 
-    private static SvgColor? Resolve(SvgPaintValue paint, SvgStyle style) => paint.Kind switch
+    /// <summary>
+    /// Fills or strokes a path with a brush whose opacities vary: they paint a luminosity soft mask
+    /// (white where opaque), and the colours paint a group drawn through it.
+    /// </summary>
+    private void Masked(List<SvgSegment> path, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
     {
-        SvgPaintKind.Color => paint.Color,
-        SvgPaintKind.CurrentColor => style.Color,
-        _ => null,
-    };
+        if (brush.Opacities is not SvgShading opacities)
+        {
+            Fill(path, brush, alpha, style, stroking);
+            return;
+        }
+
+        // Under a singular transformation nothing would show.
+        if (!Writer.BeginGroup())
+        {
+            return;
+        }
+
+        Fill(path, brush with { Shading = opacities, Opacities = null }, 1, style, stroking);
+        string mask = Writer.EndMask();
+        _ = Writer.BeginGroup();
+        Fill(path, brush with { Opacities = null }, 1, style, stroking);
+        Writer.EndGroup(alpha, mask);
+    }
+
+    /// <summary>Fills, or strokes, a path with one brush.</summary>
+    private void Fill(List<SvgSegment> path, SvgBrush brush, double alpha, SvgStyle style, bool stroking)
+    {
+        if (stroking)
+        {
+            Writer.Draw(path, null, 0, evenOdd: false, Outline(Ink(brush), style), alpha);
+        }
+        else
+        {
+            Writer.Draw(path, Ink(brush), alpha, style.FillEvenOdd, null, 0);
+        }
+    }
+
+    /// <summary>Selects what a brush paints with: its colour, or a pattern written for it in the current form.</summary>
+    private SvgInk Ink(SvgBrush brush) =>
+        brush.Shading is SvgShading shading ? new SvgInk(default, Writer.Shading(shading)) : new SvgInk(brush.Color);
+
+    private static SvgStroke Outline(SvgInk ink, SvgStyle style) =>
+        new(ink, SvgNumbers.Check(style.StrokeWidth, "stroke-width"), style.LineCap, style.LineJoin, style.MiterLimit, style.DashArray, style.DashOffset);
+
+    // Gradients read so far, by element and current colour (a stop may be currentColor).
+    private readonly Dictionary<(SvgNode Server, SvgColor Color), SvgGradient> gradients = [];
+
+    /// <summary>
+    /// A fill or stroke resolved for one shape: a colour, or a gradient (<see cref="Shading"/>), with
+    /// the opacity it carries. A gradient whose stops vary in opacity carries them as <see cref="Opacities"/>.
+    /// </summary>
+    private sealed record SvgBrush(SvgColor Color, double Alpha, SvgShading? Shading = null, SvgShading? Opacities = null);
 
     private static double Length(SvgNode node, string name, double percentBase) => OptionalLength(node, name, percentBase) ?? 0;
 

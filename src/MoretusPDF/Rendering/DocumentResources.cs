@@ -94,26 +94,47 @@ internal sealed class DocumentResources
 
     private static int WriteSvg(PdfWriter writer, Svg.SvgDrawing drawing)
     {
-        // Soft masks first: the graphics states refer to them. The groups come inner first, so each
-        // is written after the groups it paints.
+        // Patterns are written last (a tile paints groups, and other patterns), under ids reserved
+        // first so that everything can name them. A drawing without patterns reserves nothing.
         Dictionary<string, int> ids = new(StringComparer.Ordinal);
+        StringBuilder patterns = new();
+        foreach (Svg.SvgPattern pattern in drawing.Patterns)
+        {
+            ids.Add(pattern.Name, writer.Reserve());
+            patterns.Append(CultureInfo.InvariantCulture, $" /{pattern.Name} {ids[pattern.Name]} 0 R");
+        }
+
+        // Like the states below: inline when only the drawing's own content paints with them.
+        string? patternEntry = patterns.Length == 0 ? null
+            : drawing.Forms.Count == 0 && drawing.Patterns.All(pattern => pattern.Content is null) ? $" /Pattern <<{patterns} >>"
+            : string.Create(CultureInfo.InvariantCulture, $" /Pattern {writer.Add($"<<{patterns} >>")} 0 R");
+
+        // Soft masks next: the graphics states refer to them. The groups come inner first, so each
+        // is written after the groups it paints. A clip mask has no resources; a gradient's opacity
+        // mask paints a pattern.
+        HashSet<string> luminosity = new(StringComparer.Ordinal);
         foreach (Svg.SvgForm mask in drawing.Forms.Where(form => form.IsMask))
         {
-            ids.Add(mask.Name, writer.AddStream(NestedForm(mask, " /Resources << >>"), mask.Content));
+            string resources = mask.Luminosity && patternEntry is not null ? $" /Resources <<{patternEntry} >>" : " /Resources << >>";
+            ids.Add(mask.Name, writer.AddStream(NestedForm(mask, resources), mask.Content));
+            if (mask.Luminosity)
+            {
+                luminosity.Add(mask.Name);
+            }
         }
 
         StringBuilder states = new();
         foreach (Svg.SvgAlpha alpha in drawing.Alphas)
         {
             string softMask = alpha.Mask is string name
-                ? string.Create(CultureInfo.InvariantCulture, $" /SMask << /Type /Mask /S /Alpha /G {ids[name]} 0 R >>")
+                ? string.Create(CultureInfo.InvariantCulture, $" /SMask << /Type /Mask /S /{(luminosity.Contains(name) ? "Luminosity" : "Alpha")} /G {ids[name]} 0 R >>")
                 : string.Empty;
             states.Append(CultureInfo.InvariantCulture, $" /{alpha.Name} << /Type /ExtGState /ca {Num(alpha.Fill)} /CA {Num(alpha.Stroke)}{softMask} >>");
         }
 
-        // A drawing without nested forms keeps its states inline; with them, every form shares one dictionary.
+        // A drawing without nested forms or tiles keeps its states inline; with them, every form shares one dictionary.
         string? stateEntry = states.Length == 0 ? null
-            : drawing.Forms.Count == 0 ? $" /ExtGState <<{states} >>"
+            : drawing.Forms.Count == 0 && drawing.Patterns.All(pattern => pattern.Content is null) ? $" /ExtGState <<{states} >>"
             : string.Create(CultureInfo.InvariantCulture, $" /ExtGState {writer.Add($"<<{states} >>")} 0 R");
 
         string Resources(IReadOnlyList<string> groups)
@@ -125,12 +146,26 @@ internal sealed class DocumentResources
             }
 
             string xobjectEntry = xobjects.Length == 0 ? string.Empty : $" /XObject <<{xobjects} >>";
-            return stateEntry is null && xobjectEntry.Length == 0 ? " /Resources << >>" : $" /Resources <<{stateEntry}{xobjectEntry} >>";
+            return stateEntry is null && patternEntry is null && xobjectEntry.Length == 0
+                ? " /Resources << >>"
+                : $" /Resources <<{stateEntry}{patternEntry}{xobjectEntry} >>";
         }
 
         foreach (Svg.SvgForm group in drawing.Forms.Where(form => !form.IsMask))
         {
             ids.Add(group.Name, writer.AddStream(NestedForm(group, Resources(group.Forms)), group.Content));
+        }
+
+        foreach (Svg.SvgPattern pattern in drawing.Patterns)
+        {
+            if (pattern.Content is byte[] tile)
+            {
+                writer.SetStream(ids[pattern.Name], pattern.Dictionary + Resources(pattern.Forms), tile);
+            }
+            else
+            {
+                writer.Set(ids[pattern.Name], $"<<{pattern.Dictionary} >>");
+            }
         }
 
         return writer.AddStream($" /Type /XObject /Subtype /Form /BBox [0 0 {Num(drawing.Width)} {Num(drawing.Height)}]{Resources(drawing.Invoked)}", drawing.Content);
@@ -139,7 +174,7 @@ internal sealed class DocumentResources
     /// <summary>The dictionary entries of a transparency group form nested in an SVG drawing.</summary>
     private static string NestedForm(Svg.SvgForm form, string resources) => string.Create(
         CultureInfo.InvariantCulture,
-        $" /Type /XObject /Subtype /Form /BBox [{Num(form.Left)} {Num(form.Bottom)} {Num(form.Right)} {Num(form.Top)}] /Group << /Type /Group /S /Transparency >>{resources}");
+        $" /Type /XObject /Subtype /Form /BBox [{Num(form.Left)} {Num(form.Bottom)} {Num(form.Right)} {Num(form.Top)}] /Group << /Type /Group /S /Transparency{(form.Luminosity ? " /CS /DeviceRGB" : string.Empty)} >>{resources}");
 
     /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
     public string Write(PdfWriter writer)
