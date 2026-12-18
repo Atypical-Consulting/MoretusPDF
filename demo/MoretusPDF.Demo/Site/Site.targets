@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/page-numbers"
+               Title="Add page numbers to a PDF · MoretusPDF Studio"
+               Description="Add page numbers, a header and a footer to a PDF: six positions, your format and start number. It runs in your browser: nothing is uploaded."
+               Heading="Page numbers"
+               Lead="Add page numbers, a header and a footer to a PDF, in your browser. Choose the format, the position and the start number: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

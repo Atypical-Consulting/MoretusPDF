@@ -66,6 +66,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("page-numbers", "Page numbers", "Edit", "/page-numbers", "hash",
+            "Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.",
+            ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
+        {
+            Action = "Number pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])

@@ -21,7 +21,7 @@ public sealed partial class SiteRoutesTests
 
         string[] listed = SiteFiles.Routes().Select(route => route.Route).Order(StringComparer.Ordinal).ToArray();
 
-        Assert.Equal(["/", "/gallery", "/invoice", "/merge"], pageRoutes);
+        Assert.Equal(["/", "/gallery", "/invoice", "/merge", "/page-numbers"], pageRoutes);
         Assert.Equal(pageRoutes, listed);
     }
 
@@ -36,8 +36,8 @@ public sealed partial class SiteRoutesTests
             Assert.False(string.IsNullOrWhiteSpace(route.Lead), route.Route);
         }
 
-        Assert.Equal(4, SiteFiles.Routes().Select(route => route.Title).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(4, SiteFiles.Routes().Select(route => route.Description).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(5, SiteFiles.Routes().Select(route => route.Title).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(5, SiteFiles.Routes().Select(route => route.Description).Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
