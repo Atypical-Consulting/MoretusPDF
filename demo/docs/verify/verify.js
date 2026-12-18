@@ -105,8 +105,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
-    check('sitemap lists the every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'page-layout', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+    check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -206,8 +206,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const grid = page.locator('[data-testid="tools-grid"]');
     const categories = await grid.locator('h3').allInnerTexts();
     const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
-    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'page-layout', 'gallery']), links.join(' '));
+    check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,edit,learn', categories.join(', '));
+    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'inspect', 'page-layout', 'page-numbers', 'gallery']), links.join(' '));
   });
 
   // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
@@ -221,7 +221,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Control+k');
     await dialog.waitFor({ timeout: 10000 });
     check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
-    check('the palette lists every tool before a search', (await results.count()) === 5);
+    check('the palette lists every tool before a search', (await results.count()) === 7);
     await input.fill('combine');
     const options = await results.allInnerTexts();
     check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
@@ -245,7 +245,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Images to PDF, Merge PDFs, then Gallery
+    await input.fill('pdf'); // Images to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     const selected = await page.locator('#palette-results [aria-selected="true"]').innerText();
@@ -338,7 +339,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.getByRole('button', { name: 'Open menu' }).click();
     const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('the mobile menu lists every tool', ['invoice', 'merge', 'images-to-pdf', 'page-layout', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    check('the mobile menu lists every tool', ['invoice', 'images-to-pdf', 'merge', 'inspect', 'page-layout', 'page-numbers', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
     await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
     await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -423,6 +424,52 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('merge deep link reload boots the app and merges', (await page.getByText(/skipped/i).count()) > 0);
   });
 
+  // Inspect: what a PDF contains, its text, and the repair of a damaged file, all in the browser.
+  await step('inspect', async () => {
+    await page.goto(`${base}/MoretusPDF/inspect`);
+    await page.getByRole('button', { name: /^try with a sample$/i }).waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#inspect-report').waitFor({ timeout: 30000 });
+    const report = await page.locator('#inspect-report').innerText();
+    check('inspect reports pages, fonts and bookmarks of the sample', /Pages\s*2/.test(report) && /Roboto/.test(report) && /Appendix/.test(report) && /Quarterly report/.test(report), report.replace(/\s+/g, ' ').slice(0, 200));
+    await page.getByRole('button', { name: /extract the text/i }).click();
+    await page.locator('#inspect-text').waitFor({ timeout: 30000 });
+    check('inspect extracts the text per page', /Revenue grew/.test(await page.locator('#inspect-text').innerText()));
+    await page.getByRole('button', { name: /copy the text of every page/i }).click();
+    await page.waitForTimeout(300);
+    check('inspect copies the text', /Revenue grew/.test(await page.evaluate(() => navigator.clipboard.readText())));
+    const [txt] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /\.txt$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download \.txt/i }).click(),
+    ]);
+    const txtFile = path.join(shots, '..', txt.suggestedFilename());
+    await txt.saveAs(txtFile);
+    check('inspect downloads the text as UTF-8', /Revenue grew/.test(fs.readFileSync(txtFile, 'utf8')), txt.suggestedFilename());
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(shots, 'inspect.png'), fullPage: true });
+
+    await page.getByRole('button', { name: /damaged sample/i }).click();
+    check('inspect says why a damaged file cannot be read', /not a readable PDF/.test(await page.locator('#inspect-error').innerText()));
+    await page.getByRole('button', { name: /repair this file/i }).click();
+    await page.locator('#repair-result').getByText(/^Fixed:/).waitFor({ timeout: 30000 });
+    await page.locator('#repair').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(shots, 'inspect-repair.png'), fullPage: true });
+    const [fixed] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-repaired\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-repaired\.pdf/i }).click(),
+    ]);
+    const fixedFile = path.join(shots, '..', fixed.suggestedFilename());
+    await fixed.saveAs(fixedFile);
+    check('inspect repairs the damaged sample into a PDF', fs.readFileSync(fixedFile).subarray(0, 5).toString() === '%PDF-', fixed.suggestedFilename());
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#inspect-report').waitFor({ timeout: 30000 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (inspect)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'inspect-mobile.png'), fullPage: true });
+  });
+
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
   await step('images to pdf', async () => {
     const lazyBefore = lazy.length;
@@ -496,6 +543,40 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
+  // Page numbers, through a deep link (page-numbers.html): the sample PDF is numbered, the notice about lost links
+  // stays visible before and after, and the download is a PDF.
+  await step('page numbers', async () => {
+    await page.goto(`${base}/MoretusPDF/page-numbers`);
+    const sample = page.getByRole('button', { name: /sample pdf/i }).first();
+    await sample.waitFor({ timeout: 60000 });
+    const notice = page.locator('#redraw-notice');
+    check('page numbers: the notice about links, forms and annotations is visible before', await notice.isVisible() && /links, form fields and annotations/.test(await notice.innerText()));
+    await page.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find(x => /sample pdf/i.test(x.textContent)); return b && !b.disabled; }, null, { timeout: 60000 });
+    await sample.click();
+    await page.getByTestId('source-info').getByText(/5 pages/).waitFor({ timeout: 30000 });
+    await page.getByRole('button', { name: /add page numbers/i }).first().click();
+    await page.getByText(/Numbered 5 pages/).waitFor({ timeout: 30000 });
+    await page.waitForTimeout(1500);
+    check('page numbers: the notice stays visible after', await notice.isVisible());
+    check('page numbers: the C# panel shows the code for the settings', /PdfPage\(source, pageNumber\)/.test(await page.locator('main').innerText()));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-numbers.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-numbered\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /^download/i }).first().click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    check('page numbers: the download is a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('page numbers: no horizontal overflow', overflow <= 0, `${overflow}px`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(600);
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('page numbers: no horizontal overflow on mobile', mobileOverflow <= 0, `${mobileOverflow}px`);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'page-numbers-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
   // "Continue with...": the invoice goes to Merge through the in-memory workspace, without a download; then the drop
   // zone takes a PDF and turns a file of another type away, by name.
   await step('continue with', async () => {
@@ -519,7 +600,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 2 && /Merge PDFs/.test(targets[0]) && /Page layout/.test(targets[1]), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 4 && /Merge PDFs/.test(targets[0]) && /Inspect PDF/.test(targets[1]) && /Page layout/.test(targets[2]) && /Page numbers/.test(targets[3]), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
@@ -530,7 +611,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const dropInput = page.locator('input[name="pdf-files"]');
     await dropInput.focus();
     const focused = await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'pdf-files', null, { timeout: 10000 }).then(() => true, () => false);
-    const chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.keyboard.press('Enter')]).then(([c]) => c, () => null);
+    // A loaded runner can swallow the first key press while the page is still settling after the hand-over (the
+    // picker then never opens although the input has the focus), so the press is repeated, each with its own wait.
+    let chooser = null;
+    for (let attempt = 0; attempt < 4 && !chooser; attempt++) {
+      await page.waitForFunction(() => { const i = document.querySelector('input[name="pdf-files"]'); return i && !i.disabled && document.activeElement === i; }, null, { timeout: 10000 }).catch(() => dropInput.focus());
+      chooser = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')]).then(([c]) => c, () => null);
+    }
     check('Enter on the drop zone opens the file picker', focused && !!chooser && chooser.isMultiple(), `focused: ${focused}, picker: ${!!chooser}`);
 
     const pdfFile = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));

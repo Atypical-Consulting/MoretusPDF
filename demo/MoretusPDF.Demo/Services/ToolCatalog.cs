@@ -72,11 +72,27 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("inspect", "Inspect PDF", "Organize", "/inspect", "search",
+            "See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.",
+            ["info", "metadata", "text", "extract", "repair", "fix", "damaged", "fonts", "properties", "pdf/a"])
+        {
+            Action = "Inspect a file",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("page-layout", "Page layout", "Organize", "/page-layout", "layout",
             "Print-ready layouts: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. Vector pages stay sharp.",
             ["n-up", "booklet", "imposition", "print", "a4", "letter", "pages per sheet", "fit", "resize", "paper"])
         {
             Action = "Lay out pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("page-numbers", "Page numbers", "Edit", "/page-numbers", "hash",
+            "Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.",
+            ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
+        {
+            Action = "Number pages",
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
