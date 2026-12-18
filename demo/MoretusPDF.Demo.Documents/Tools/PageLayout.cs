@@ -84,6 +84,11 @@ public static class PageLayout
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(options);
+        if (!float.IsFinite(options.Gap))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Gap, "The gap must be a finite number.");
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(options.Gap);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Gap, MaxGap);
 

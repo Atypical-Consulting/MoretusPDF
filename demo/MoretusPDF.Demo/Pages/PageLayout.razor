@@ -233,7 +233,10 @@
 
     private string Code => PageLayoutCode.For(Options);
 
-    private string OutputSides => OutputCount switch { 1 => "1 sheet", var n => $"{n} sheets" };
+    private string OutputSides => $"{OutputCount} {(OutputCount == 1 ? Unit : Unit + "s")}";
+
+    // A booklet's pages are the two sides of its sheets, which print double-sided: count the sides.
+    private string Unit => _mode == LayoutMode.Booklet ? "side" : "sheet";
 
     private int OutputCount => _mode switch
     {
@@ -279,6 +282,8 @@
         {
             _error = exception.Message;
             _source = null;
+            _pages = [];
+            _result = null;
         }
 
         Changed();
@@ -344,8 +349,8 @@
             _result = result;
             _resultVersion = version;
             _resultName = $"{Formatting.FileNamePart(Path.GetFileNameWithoutExtension(source.Name), "document")}-{(options.Mode switch { LayoutMode.NUp => $"{options.PagesPerSheet}-up", LayoutMode.Booklet => "booklet", _ => "fit" })}.pdf";
-            _resultSummary = $"{_pages.Count} {(_pages.Count == 1 ? "page" : "pages")} laid out on {result.PageCount} {(result.PageCount == 1 ? "sheet" : "sheets")}"
-                + (options.Mode == LayoutMode.Booklet ? $" ({(_pages.Count + 3) / 4 * 4 - _pages.Count} blank)." : ".");
+            _resultSummary = $"{_pages.Count} {(_pages.Count == 1 ? "page" : "pages")} laid out on {result.PageCount} {(result.PageCount == 1 ? Unit : Unit + "s")}"
+                + (options.Mode == LayoutMode.Booklet ? $" ({(_pages.Count + 3) / 4 * 4 - _pages.Count} blank), printed on {(_pages.Count + 3) / 4} {((_pages.Count + 3) / 4 == 1 ? "sheet" : "sheets")}." : ".");
             AppLog.Generated(Logger, "page-layout", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
         }
         catch (InvalidDataException exception)

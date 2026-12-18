@@ -289,6 +289,7 @@ public sealed class PageLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(3)));
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(4, gap: -1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(4, gap: 500)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PageLayout.Create(Source(1), NUp(4, gap: float.NaN)));
     }
 
     [Fact]
