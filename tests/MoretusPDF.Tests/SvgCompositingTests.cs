@@ -171,4 +171,25 @@ public sealed class SvgCompositingTests
         // veraPDF last: without it, the check skips the test.
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
+
+    [Fact]
+    public void Group_opacity_matches_its_golden()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(200).Svg(Open +
+            """
+            <rect x="5" y="5" width="90" height="20" fill="#2ca02c"/>
+            <g opacity="0.6" fill="#1f77b4">
+              <circle cx="35" cy="40" r="18"/>
+              <circle cx="60" cy="40" r="18"/>
+              <rect x="25" y="15" width="45" height="20" stroke="#d62728" stroke-width="3"/>
+            </g>
+            <g opacity="0.5">
+              <rect x="10" y="65" width="40" height="25" fill="#ff7f0e" fill-opacity="0.5"/>
+              <g opacity="0.8"><rect x="30" y="70" width="40" height="20" fill="#9467bd"/><rect x="45" y="60" width="20" height="35" fill="#8c564b"/></g>
+            </g>
+            <rect x="75" y="60" width="20" height="35" fill="black" opacity="0.3"/>
+            </svg>
+            """));
+        Visual.AssertMatchesGolden("svg-opacity", pdf, 0);
+    }
 }
