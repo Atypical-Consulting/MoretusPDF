@@ -76,7 +76,39 @@ public sealed class SvgAdversarialTests
         { Open + """<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/></svg>""", "cycle" },
         { Open + """<g><rect width="10" height="10"></g></svg>""", "XML" },
         { Open + """<rect width="10""", "XML" },
+        { Open + string.Concat(Enumerable.Repeat("""<g opacity="0.5"/>""", 10_001)) + "</svg>", "10000 transparency groups" },
     };
+
+    [Theory]
+    [InlineData("""<path id="p" d="M0 0 L5"/>""", "<path id=\"p\">", "L5")]
+    [InlineData("""<rect width="10" height="abc"/>""", "<rect>", "abc")]
+    [InlineData("""<rect width="10" height="10" fill="#12345"/>""", "<rect>", "#12345")]
+    [InlineData("""<g id="outer"><circle r="5" transform="rotate("/></g>""", "<circle>", "rotate(")]
+    [InlineData("""<polygon points="1 2 3"/>""", "<polygon>", "1 2 3")]
+    [InlineData("""<rect width="10" height="10" stroke="red" stroke-dasharray="1e300"/>""", "<rect>", "1e300")]
+    [InlineData("""<g transform="scale(1000)"><rect id="big" width="5000" height="10"/></g>""", "<rect id=\"big\">", "5000")]
+    [InlineData("""<clipPath id="c"><rect id="k" width="x" height="5"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/>""", "<rect id=\"k\">", "'x'")]
+    [InlineData("""<clipPath id="c" transform="skewX("><rect width="5" height="5"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/>""", "<clipPath id=\"c\">", "skewX(")]
+    [InlineData("""<symbol id="s" viewBox="0 0 -1 1"/><use href="#s"/>""", "<symbol id=\"s\">", "0 0 -1 1")]
+    [InlineData("""<rect width="10" height="10" clip-path="url(#missing)"/>""", "<rect>", "#missing")]
+    public void Invalid_data_names_the_element_and_the_offending_value(string elements, string element, string value)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + elements + "</svg>"));
+        Assert.Contains($"(in {element})", error.Message, StringComparison.Ordinal);
+        Assert.Contains(value, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("<g id=\"outer\">", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 10"/>""", "0 0 0 10")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg" width="10" height="-1"/>""", "-1")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" preserveAspectRatio="bogus"/>""", "bogus")]
+    public void Invalid_data_on_the_root_names_the_svg_element(string svg, string value)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(svg));
+        Assert.Contains("(in <svg>)", error.Message, StringComparison.Ordinal);
+        Assert.Contains(value, error.Message, StringComparison.Ordinal);
+    }
 
     [Theory]
     [MemberData(nameof(Hostile))]
@@ -105,7 +137,6 @@ public sealed class SvgAdversarialTests
     [InlineData("""<style>rect { fill: red }</style><rect class="x" width="10" height="10"/>""", "<style>")]
     [InlineData("""<rect width="10" height="10"><animate attributeName="x" to="5"/></rect>""", "<animate>")]
     [InlineData("""<script>alert(1)</script>""", "<script>")]
-    [InlineData("""<clipPath id="c"><rect width="5" height="5"/><path d="M0 0H9V9H0Z" clip-rule="evenodd"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/>""", "clip-rule")]
     public void Unsupported_features_throw_not_supported_naming_them(string elements, string feature)
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() => SvgImage.FromText(Open + elements + "</svg>"));

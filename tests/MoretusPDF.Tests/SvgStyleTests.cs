@@ -105,11 +105,12 @@ public sealed class SvgStyleTests
     }
 
     [Fact]
-    public void Group_opacity_multiplies_into_each_shape_and_with_fill_opacity()
+    public void Group_opacity_paints_the_group_once_and_shapes_keep_their_own_opacity()
     {
         byte[] pdf = Draw("""<g opacity="0.5"><rect width="10" height="10" fill-opacity="0.5" stroke="black" stroke-opacity="0.8"/></g>""");
-        string form = FormDictionary(pdf);
-        Assert.Contains("/ca 0.25 /CA 0.4", form, StringComparison.Ordinal);
+        string file = System.Text.Encoding.Latin1.GetString(pdf);
+        Assert.Contains("/ca 0.5 /CA 0.5 >>", file, StringComparison.Ordinal);
+        Assert.Contains("/ca 0.5 /CA 0.8 >>", file, StringComparison.Ordinal);
     }
 
     [Fact]

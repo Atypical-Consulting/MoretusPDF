@@ -169,9 +169,9 @@ Images:
 - Images are never resampled or re-encoded, so `WithRasterDpi` and `WithCompressionQuality` only validate their argument.
 
 SVG:
-- No `<text>`, gradients, patterns, filters, masks, markers, embedded `<image>`, `<style>` sheets, scripts or animation: each throws `NotSupportedException` naming the feature (`class` attributes are ignored, since they do nothing without a style sheet). Clip paths must use `userSpaceOnUse` units; a clip path with several children clips to their union with the nonzero rule, so a child path wound against the others cuts out the overlap, and an even-odd path among several children throws.
-- `opacity` on a group is applied to each shape inside it, so overlapping shapes in a translucent group show through each other.
-- A DOCTYPE is skipped, never processed. Hostile input (an entity reference, a reference to another file, a `use` cycle, nesting deeper than 256 elements or 512 elements and `use` references, more than 10 000 shapes) throws `InvalidDataException`.
+- No `<text>`, gradients, patterns, filters, masks, markers, embedded `<image>`, `<style>` sheets, scripts or animation: each throws `NotSupportedException` naming the feature (`class` attributes are ignored, since they do nothing without a style sheet). Clip paths must use `userSpaceOnUse` units. A clip path whose children could cancel each other (paths, polylines, polygons, mirrored shapes, even-odd children) clips through an alpha soft mask, which makes the page use transparency.
+- `opacity` on a group composites the group as one transparency group; on a single shape it multiplies into the fill and the stroke, which are composited separately (unless the shape is clipped through a soft mask, which groups it).
+- A DOCTYPE is skipped, never processed. Hostile input (an entity reference, a reference to another file, a `use` cycle, nesting deeper than 256 elements or 512 elements and `use` references, more than 10 000 shapes or 10 000 transparency groups and clip masks) throws `InvalidDataException`, naming the element as `(in <rect id="logo">)`. Errors found while reading the XML itself (not well-formed, no root, nesting too deep) give the XML position or element name instead.
 
 Layout and links:
 - A link on content rotated by an angle that is not a multiple of 90° is the axis-aligned bounding box of the rotated content (PDF link areas are rectangles).

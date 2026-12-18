@@ -24,6 +24,19 @@ internal static class SvgParser
             throw new InvalidDataException($"SVG root element is <{root.Name}>, not <svg>.");
         }
 
+        try
+        {
+            return Draw(root, ids);
+        }
+        catch (InvalidDataException error) when (!SvgNode.Blames(error))
+        {
+            throw root.Blame(error);
+        }
+    }
+
+    /// <summary>Sizes the drawing from the root svg element and draws its content.</summary>
+    private static SvgDrawing Draw(SvgNode root, Dictionary<string, SvgNode> ids)
+    {
         (double x, double y, double width, double height)? viewBox = root.Attribute("viewBox") is string box ? ViewBox(box) : null;
         double? width = Size(root, "width", viewBox?.width);
         double? height = Size(root, "height", viewBox?.height);
@@ -220,7 +233,7 @@ internal static class SvgParser
                 {
                     if (open.Count >= MaxDepth)
                     {
-                        throw new InvalidDataException($"SVG elements are nested deeper than {MaxDepth} levels.");
+                        throw new InvalidDataException($"SVG elements are nested deeper than {MaxDepth} levels (at <{reader.LocalName}>).");
                     }
 
                     SvgNode node = Read(reader);
@@ -301,4 +314,19 @@ internal sealed class SvgNode(string name, bool isSvg)
     public List<SvgNode> Children { get; } = [];
 
     public string? Attribute(string attribute) => Attributes.GetValueOrDefault(attribute);
+
+    // Marks an error that already names its element, so that the enclosing elements leave it be.
+    private const string ElementKey = "MoretusPDF.Svg.Element";
+
+    /// <summary>True when the error already names the element it was raised for.</summary>
+    public static bool Blames(InvalidDataException error) => error.Data.Contains(ElementKey);
+
+    /// <summary>The error, with this element named at the end of its message as (in &lt;name id="…"&gt;).</summary>
+    public InvalidDataException Blame(InvalidDataException error)
+    {
+        string element = Attribute("id") is string id ? $"<{Name} id=\"{id}\">" : $"<{Name}>";
+        InvalidDataException named = new($"{error.Message} (in {element})", error);
+        named.Data[ElementKey] = element;
+        return named;
+    }
 }
