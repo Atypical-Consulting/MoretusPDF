@@ -16,7 +16,7 @@
     else
     {
         <UiIcon Name="copy" />
-        <span class="@(ShowLabel ? null : "sr-only")">@Label</span>
+        <span class="@(ShowLabel ? LabelClass : "sr-only")">@Label</span>
     }
 </button>
 <span class="sr-only" role="status">@(_state switch { CopyState.Copied => "Copied to the clipboard", CopyState.Failed => "The browser refused to copy: select the text and copy it by hand", _ => string.Empty })</span>
@@ -36,6 +36,9 @@
     [Parameter] public string? AriaLabel { get; set; }
 
     [Parameter] public bool ShowLabel { get; set; } = true;
+
+    /// <summary>Classes of the visible label, e.g. "max-sm:sr-only" to show only the icon on small screens.</summary>
+    [Parameter] public string? LabelClass { get; set; }
 
     [Parameter] public string Class { get; set; } = "btn btn-sm btn-ghost gap-1.5";
 

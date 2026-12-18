@@ -70,6 +70,10 @@
         font-variant-numeric: tabular-nums;
     }
 
+    ::selection {
+        background: color-mix(in oklab, var(--color-primary) 22%, transparent);
+    }
+
     /* FocusOnNavigate focuses the page heading for screen readers; no ring on a non-interactive heading. */
     h1:focus {
         outline: none;
@@ -195,4 +199,36 @@
 .code-highlight .tok-comment {
     color: color-mix(in oklab, var(--color-base-content) 74%, var(--color-base-200));
     font-style: italic;
+}
+
+/* A code block that scrolls (CodeBlock, the install command): an edge shadow shows where more code is hidden, on the
+   side it is hidden, and goes away at the end of the scroll. Pure CSS: the "local" covers scroll with the content and
+   hide the "scroll" shadows at each end. --code-scroll-bg is the colour of the block: base-200 (the code panels) unless
+   the element sets it (unlayered CSS beats Tailwind's utilities, so the default stays in the var() fallback). */
+.code-scroll {
+    --code-scroll-cover: var(--code-scroll-bg, var(--color-base-200));
+    --code-scroll-shadow: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+    background:
+        linear-gradient(to right, var(--code-scroll-cover) 40%, transparent) left / 2.5rem 100% no-repeat local,
+        linear-gradient(to left, var(--code-scroll-cover) 40%, transparent) right / 2.5rem 100% no-repeat local,
+        linear-gradient(to bottom, var(--code-scroll-cover) 40%, transparent) top / 100% 2.5rem no-repeat local,
+        linear-gradient(to top, var(--code-scroll-cover) 40%, transparent) bottom / 100% 2.5rem no-repeat local,
+        radial-gradient(farthest-side at 0 50%, var(--code-scroll-shadow), transparent) left / 0.75rem 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, var(--code-scroll-shadow), transparent) right / 0.75rem 100% no-repeat scroll,
+        radial-gradient(farthest-side at 50% 0, var(--code-scroll-shadow), transparent) top / 100% 0.75rem no-repeat scroll,
+        radial-gradient(farthest-side at 50% 100%, var(--code-scroll-shadow), transparent) bottom / 100% 0.75rem no-repeat scroll,
+        var(--code-scroll-cover);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 30%, transparent) transparent;
+}
+
+/* Soft alerts (ProblemAlert, the invoice's sample notice): daisyUI colours their text with the alert colour, which
+   is under 4.5:1 on the tinted background in several themes (amber on cream: 1.9:1 in daisyblazor). The text takes
+   the page's text colour; the icon, the border and the tint keep the severity. */
+.alert-soft {
+    color: var(--color-base-content);
+}
+
+.alert-soft > svg {
+    color: color-mix(in oklab, var(--alert-color, var(--color-base-content)) 75%, var(--color-base-content));
 }

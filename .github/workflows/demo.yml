@@ -42,8 +42,12 @@ jobs:
       - run: dotnet build demo/MoretusPDF.Demo.slnx -c Release
       - run: dotnet test --solution demo/MoretusPDF.Demo.slnx -c Release --no-build
 
+      # SourceBranch names the branch in the site's footer ("main · <commit>"); a pull request gives its head branch.
+      # Passed through env, never interpolated into the script: a branch name is untrusted input.
       - name: Publish
-        run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish
+        env:
+          SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish "-p:SourceBranch=$SOURCE_BRANCH"
 
       # GitHub Pages serves the site under /MoretusPDF/, and serves 404.html for any unknown path,
       # so a reload on a deep link such as /MoretusPDF/invoice still boots the app.

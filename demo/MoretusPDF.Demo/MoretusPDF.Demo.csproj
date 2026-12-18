@@ -34,6 +34,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The branch the site is built from, shown in the footer (AppInfo.Branch): the Pages workflow passes
+         -p:SourceBranch=<branch>. A local build leaves it out, and the footer shows the version instead. -->
+    <AssemblyMetadata Include="SourceBranch" Value="$(SourceBranch)" Condition="'$(SourceBranch)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The dialog host opens components reflectively (DaisyBlazor docs site does the same). -->
     <TrimmerRootAssembly Include="DaisyBlazor.Components" />
   </ItemGroup>

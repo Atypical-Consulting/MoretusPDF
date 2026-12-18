@@ -49,7 +49,7 @@
         <section aria-labelledby="files-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="files-heading" class="text-lg font-semibold">
-                    Files <span class="text-base-content/50 font-normal tabular-nums">(@_files.Count)</span>
+                    Files <span class="text-base-content/60 font-normal tabular-nums">(@_files.Count)</span>
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <FontLoadingHint />
@@ -84,7 +84,7 @@
                         int number = index + 1;
                         <li @key="file" class="rounded-box border border-base-300 bg-base-100 p-3">
                             <div class="flex items-start gap-3">
-                                <span class="mt-1 w-5 shrink-0 text-right text-sm tabular-nums text-base-content/50" aria-hidden="true">@number</span>
+                                <span class="mt-1 w-5 shrink-0 text-right text-sm tabular-nums text-base-content/60" aria-hidden="true">@number</span>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-medium" title="@file.FileName">@file.FileName</p>
                                     <p class="text-xs text-base-content/60">@Formatting.Bytes(file.Data.LongLength)</p>

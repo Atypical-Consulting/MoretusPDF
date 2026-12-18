@@ -146,12 +146,18 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // Mobile layout
   await step('mobile', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // Home: the hero's code sample is wider than a phone; it must scroll inside its block, not widen the page.
+    await page.goto(`${base}/MoretusPDF/`);
+    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60000 });
+    await page.waitForTimeout(600);
+    const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.goto(`${base}/MoretusPDF/invoice`);
     await page.getByRole('button', { name: /load sample/i }).first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'invoice-mobile.png'), fullPage: false });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    check('no horizontal overflow on mobile', !overflow);
+    check('no horizontal overflow on mobile (invoice)', !overflow);
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
