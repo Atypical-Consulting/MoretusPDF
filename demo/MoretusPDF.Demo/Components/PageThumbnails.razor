@@ -13,6 +13,9 @@
 {
     <ProblemAlert Title="The pages could not be shown" Message="@_error" />
 }
+else if (Pdf is null)
+{
+}
 else if (_list is null)
 {
     <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4" aria-busy="true" aria-label="Loading pages">
@@ -45,15 +48,15 @@ else
                 <span class="text-xs tabular-nums text-base-content/70" aria-hidden="true">@position</span>
                 <div class="absolute right-1 top-1 flex gap-0.5 rounded-field bg-base-100/90 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100">
                     <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} left")"
-                            @onclick="() => RotateAsync([pg.SourcePage], -90)" @onclick:stopPropagation>
+                            @onclick="() => RotateAsync([pg.SourcePage], -90)" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="rotate-left" />
                     </button>
                     <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} right")"
-                            @onclick="() => RotateAsync([pg.SourcePage], 90)" @onclick:stopPropagation>
+                            @onclick="() => RotateAsync([pg.SourcePage], 90)" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="rotate-right" />
                     </button>
                     <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square text-error" aria-label="@($"Delete {label.ToLowerInvariant()}")"
-                            @onclick="() => DeleteAsync([pg.SourcePage])" @onclick:stopPropagation>
+                            @onclick="() => DeleteAsync([pg.SourcePage])" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="trash" />
                     </button>
                 </div>
@@ -117,26 +120,33 @@ else
     private async Task OpenAsync()
     {
         _opening = true;
-        _openedPdf = Pdf;
-        _error = null;
-        _owned = null;
-        _list = null;
         try
         {
-            await CloseAsync();
-            if (Pdf is null)
+            // Pdf may change again while a document is opening: go round until the one shown is the one asked for.
+            do
             {
-                return;
+                byte[]? pdf = Pdf;
+                _openedPdf = pdf;
+                _error = null;
+                _owned = null;
+                _list = null;
+                try
+                {
+                    await CloseAsync();
+                    if (pdf is not null)
+                    {
+                        _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/thumbnails.js");
+                        DocumentInfo info = await _module.InvokeAsync<DocumentInfo>("open", pdf);
+                        _documentId = info.Id;
+                        _owned = new PageList(info.PageCount);
+                    }
+                }
+                catch (JSException)
+                {
+                    _error = "This file is not a PDF the browser can read, or it is damaged.";
+                }
             }
-
-            _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/thumbnails.js");
-            DocumentInfo info = await _module.InvokeAsync<DocumentInfo>("open", Pdf);
-            _documentId = info.Id;
-            _owned = new PageList(info.PageCount);
-        }
-        catch (JSException)
-        {
-            _error = "This file is not a PDF the browser can read, or it is damaged.";
+            while (!ReferenceEquals(Pdf, _openedPdf));
         }
         finally
         {
@@ -185,6 +195,11 @@ else
     /// <summary>The pages an action on <paramref name="page"/> applies to: the selection when the page is in it, else the page alone.</summary>
     private int[] Targets(PageState page) => _list!.IsSelected(page.SourcePage) ? [.. _list.Selection] : [page.SourcePage];
 
+    // Keys pressed on a page's own buttons belong to the button, not to the page.
+    private void KeyIgnored()
+    {
+    }
+
     private async Task KeyAsync(PageState page, KeyboardEventArgs e)
     {
         PageList list = _list!;
@@ -197,7 +212,7 @@ else
             if (list.MoveBy(Targets(page), step))
             {
                 _focusRequest = page.SourcePage;
-                await OnReorder.InvokeAsync(list.Pages);
+                await OnReorder.InvokeAsync([.. list.Pages]);
             }
         }
         else if (step != 0 || e.Key is "Home" or "End")
@@ -240,14 +255,14 @@ else
     {
         if (_list!.Rotate(pages, degrees))
         {
-            await OnRotate.InvokeAsync(_list.Pages);
+            await OnRotate.InvokeAsync([.. _list.Pages]);
         }
     }
 
     private async Task DeleteAsync(int[] pages)
     {
         PageList list = _list!;
-        int next = list.IndexOf(pages.Min(page => page));
+        int next = pages.Select(list.IndexOf).Where(index => index >= 0).DefaultIfEmpty(0).Min();
         bool selectionHad = list.Selection.Any(pages.Contains);
         if (!list.Delete(pages))
         {
@@ -261,7 +276,7 @@ else
             _focusRequest = _focus;
         }
 
-        await OnDelete.InvokeAsync(list.Pages);
+        await OnDelete.InvokeAsync([.. list.Pages]);
         if (selectionHad)
         {
             await NotifySelectionAsync();
@@ -285,7 +300,7 @@ else
         if (dragged is { } source && _list!.MoveTo(Targets(_list.Pages[_list.IndexOf(source)]), page.SourcePage))
         {
             _focus = source;
-            await OnReorder.InvokeAsync(_list.Pages);
+            await OnReorder.InvokeAsync([.. _list.Pages]);
         }
     }
 

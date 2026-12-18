@@ -80,7 +80,11 @@ export function attach(id, container, width) {
     for (const img of container.querySelectorAll("img[data-source-page]")) {
         if (!img.__thumbJob) {
             const pageNumber = Number(img.dataset.sourcePage);
-            img.__thumbJob = () => renderPage(doc, pageNumber, width, img).catch(() => { img.dataset.failed = "true"; });
+            img.__thumbJob = () => renderPage(doc, pageNumber, width, img).catch(() => {
+                // Marked, and watched again by the next attach() so a transient failure gets another try.
+                img.dataset.failed = "true";
+                delete img.__thumbJob;
+            });
             doc.observer.observe(img);
         }
     }
