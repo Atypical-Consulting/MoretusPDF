@@ -50,6 +50,29 @@ public sealed partial class SiteRoutesTests
 
     [GeneratedRegex("""^@page\s+"([^"]*)"\s*$""", RegexOptions.Multiline)]
     private static partial Regex PageDirective();
+
+    [Theory]
+    [InlineData("social-card.png", "SiteImageWidth", "SiteImageHeight")]
+    [InlineData("apple-touch-icon.png", null, null)]
+    public void The_images_are_small_pngs_of_the_declared_size(string file, string? widthProperty, string? heightProperty)
+    {
+        byte[] png = File.ReadAllBytes(Path.Combine(SiteFiles.AppDirectory, "wwwroot", file));
+
+        // The IHDR chunk follows the 8-byte signature: length, "IHDR", then the width and height, big-endian.
+        Assert.Equal("IHDR", System.Text.Encoding.ASCII.GetString(png, 12, 4));
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16));
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20));
+        Assert.InRange(png.Length, 1, 300 * 1024);
+        if (widthProperty is null || heightProperty is null)
+        {
+            Assert.Equal((180, 180), (width, height));
+            return;
+        }
+
+        Assert.Equal(SiteFiles.Property(widthProperty), width.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(SiteFiles.Property(heightProperty), height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("social-card.png", SiteFiles.Property("SiteImage"));
+    }
 }
 
 /// <summary>One entry of the SiteRoute list in Site/Site.targets.</summary>
