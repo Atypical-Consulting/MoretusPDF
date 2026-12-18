@@ -15,12 +15,8 @@ internal static class InfoDictionary
     /// </summary>
     public static string? Build(IReadOnlyList<(string Key, string Value)> original, DocumentInfoOverride overrides)
     {
-        (string Key, string? Value)[] fields =
-        [
-            ("Title", overrides.Title), ("Author", overrides.Author), ("Subject", overrides.Subject),
-            ("Keywords", overrides.Keywords), ("Creator", overrides.Creator), ("Producer", overrides.Producer),
-        ];
-        Dictionary<string, string> changes = fields.Where(field => field.Value is not null).ToDictionary(field => field.Key, field => field.Value!, StringComparer.Ordinal);
+        (string Key, string? Value)[] fields = Fields(overrides);
+        IReadOnlyDictionary<string, string> changes = Changes(overrides);
 
         StringBuilder text = new();
         foreach ((string key, string value) in original)
@@ -45,4 +41,14 @@ internal static class InfoDictionary
 
         return text.Length == 0 ? null : $"<<{text} >>";
     }
+
+    /// <summary>The entries <paramref name="overrides"/> replaces (non-empty text) or removes (empty text).</summary>
+    public static IReadOnlyDictionary<string, string> Changes(DocumentInfoOverride overrides) =>
+        Fields(overrides).Where(field => field.Value is not null).ToDictionary(field => field.Key, field => field.Value!, StringComparer.Ordinal);
+
+    private static (string Key, string? Value)[] Fields(DocumentInfoOverride overrides) =>
+    [
+        ("Title", overrides.Title), ("Author", overrides.Author), ("Subject", overrides.Subject),
+        ("Keywords", overrides.Keywords), ("Creator", overrides.Creator), ("Producer", overrides.Producer),
+    ];
 }

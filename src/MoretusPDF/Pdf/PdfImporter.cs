@@ -128,17 +128,26 @@ internal sealed class PdfImporter : IDisposable
             map.TryAdd(page.Reference, id);
         }
 
+        HashSet<IndirectReference> copied = [];
         for (int index = 0; index < pages.Count; index++)
         {
             PageNode page = pages[index];
             _ = Content(page.Attributes);
+            bool repeated = pageNumbers is not null && !copied.Add(page.Reference);
             StringBuilder dictionary = new($"<< /Type /Page /Parent {parentId} 0 R");
             foreach ((string key, IToken value) in page.Attributes)
             {
                 if (key is not "Type" and not "Parent" && (rotation == 0 || key != "Rotate"))
                 {
                     dictionary.Append(' ').Append(Name(key)).Append(' ');
-                    Write(value, dictionary);
+                    if (repeated && key == "Annots")
+                    {
+                        WriteAnnotationCopies(value, ids[index], dictionary);
+                    }
+                    else
+                    {
+                        Write(value, dictionary);
+                    }
                 }
             }
 
@@ -218,10 +227,16 @@ internal sealed class PdfImporter : IDisposable
         List<(string Key, string Value)> entries = [];
         if (!overrides.ClearAll && TryResolve(document.Structure.Trailer.Info) is DictionaryToken info)
         {
+            // A value that is replaced or removed is never written, so it cannot be left behind.
+            IReadOnlyDictionary<string, string> changes = InfoDictionary.Changes(overrides);
             foreach ((string key, IToken value) in info.Data)
             {
                 StringBuilder text = new();
-                Write(value, text);
+                if (!changes.ContainsKey(key))
+                {
+                    Write(value, text);
+                }
+
                 entries.Add((key, text.ToString()));
             }
 
@@ -461,7 +476,8 @@ internal sealed class PdfImporter : IDisposable
             List<(string Key, IToken Value)> pairs = [];
             CollectDestinations(names.Data.GetValueOrDefault("Dests"), [], 0, pairs);
             StringBuilder kept = new();
-            foreach ((string key, IToken value) in pairs.Where(pair => !TargetsDropped(pair.Value)))
+            HashSet<string> seen = new(StringComparer.Ordinal);
+            foreach ((string key, IToken value) in pairs.Where(pair => seen.Add(pair.Key) && !TargetsDropped(pair.Value)))
             {
                 kept.Append('<').Append(Convert.ToHexString(Encoding.Latin1.GetBytes(key))).Append("> ");
                 Write(value, kept);
@@ -894,7 +910,7 @@ internal sealed class PdfImporter : IDisposable
                 break;
             case ArrayToken array:
                 output.Append('[');
-                foreach (IToken item in array.Data)
+                foreach (IToken item in array.Data.Where(item => !OnDroppedPage(item)))
                 {
                     Write(item, output);
                     output.Append(' ');
@@ -1027,6 +1043,59 @@ internal sealed class PdfImporter : IDisposable
         return asForm
             ? PdfWriter.Deflate(decoded)
             : throw new InvalidDataException($"Object {reference.ObjectNumber}: corrupt FlateDecode stream ({cause?.Message ?? "damaged data"})", cause);
+    }
+
+    /// <summary>
+    /// True for an annotation (or bead) whose /P is a page left out of a selection: arrays such as a
+    /// form field's /Kids drop it, so the removed page's widgets and their appearances are not copied.
+    /// </summary>
+    private bool OnDroppedPage(IToken item) =>
+        dropped is not null
+        && item is IndirectReferenceToken
+        && TryResolve(item) is DictionaryToken dictionary
+        && dictionary.Data.GetValueOrDefault("P") is IndirectReferenceToken page
+        && dropped.Contains(page.Data);
+
+    /// <summary>
+    /// Writes the /Annots of a page selected more than once as new annotation dictionaries for this
+    /// copy, so no annotation is shared between pages; their /P names this copy. What the
+    /// annotations refer to (appearances, fields, popups) is shared with the first copy.
+    /// </summary>
+    private void WriteAnnotationCopies(IToken annotations, int pageId, StringBuilder output)
+    {
+        if (TryResolve(annotations) is not ArrayToken array)
+        {
+            Write(annotations, output);
+            return;
+        }
+
+        output.Append('[');
+        foreach (IToken item in array.Data.Where(item => !OnDroppedPage(item)))
+        {
+            if (TryResolve(item) is not DictionaryToken annotation)
+            {
+                Write(item, output);
+                output.Append(' ');
+                continue;
+            }
+
+            // While this copy is written, its page stands for this occurrence rather than the first.
+            StringBuilder copy = new();
+            if (annotation.Data.GetValueOrDefault("P") is IndirectReferenceToken page && map.TryGetValue(page.Data, out int first))
+            {
+                map[page.Data] = pageId;
+                Write(annotation, copy);
+                map[page.Data] = first;
+            }
+            else
+            {
+                Write(annotation, copy);
+            }
+
+            output.Append(CultureInfo.InvariantCulture, $"{writer.Add(copy.ToString())} 0 R ");
+        }
+
+        output.Append(']');
     }
 }
 

@@ -77,6 +77,33 @@ public sealed class PdfOpsInfoOverrideTests
         Assert.Equal("Old title", document.Information.Title);
     }
 
+    [Fact]
+    public void A_removed_or_replaced_value_held_in_its_own_object_is_not_copied()
+    {
+        string author = Convert.ToHexString(Encoding.Latin1.GetBytes("Jane Doe"));
+        string title = Convert.ToHexString(Encoding.Latin1.GetBytes("Secret title"));
+        byte[] pdf = HandPdf.Build(
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 300] >>",
+            $"<< /Type /Page /Parent 2 0 R /Resources {HandPdf.Helvetica} /Contents 4 0 R >>",
+            HandPdf.Stream(HandPdf.Texts(("Page one", 10, 150))),
+            "<< /Author 6 0 R /Title 7 0 R /Subject 8 0 R >>",
+            "(Jane Doe)",
+            "(Secret title)",
+            "(Kept subject)");
+        pdf = Encoding.Latin1.GetBytes(Encoding.Latin1.GetString(pdf).Replace("/Root 1 0 R", "/Root 1 0 R /Info 5 0 R", StringComparison.Ordinal));
+
+        string kept = Encoding.Latin1.GetString(PdfMerger.Merge(pdf, []).Pdf);
+        Assert.Contains(author, kept, StringComparison.Ordinal);
+        MergeResult result = PdfMerger.Merge(pdf, [], new MergeOptions { Info = new DocumentInfoOverride { Author = string.Empty, Title = "Public title" } });
+        Assets.Save("pdfops-info-indirect.pdf", result.Pdf);
+        string raw = Encoding.Latin1.GetString(result.Pdf);
+        Assert.DoesNotContain(author, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain(title, raw, StringComparison.Ordinal);
+        using PdfDocument document = PdfDocument.Open(result.Pdf);
+        Assert.Equal(("Public title", null, "Kept subject"), (document.Information.Title, document.Information.Author, document.Information.Subject));
+    }
+
     private static byte[] MergeAgain(DocumentInfoOverride overrides) =>
         PdfMerger.Merge(WithInfo(), [], new MergeOptions { Info = overrides with { } }).Pdf;
 
