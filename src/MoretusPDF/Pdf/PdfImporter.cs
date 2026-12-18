@@ -38,6 +38,9 @@ internal sealed class PdfImporter : IDisposable
     private readonly bool keepNamedDestinations;
     private Dictionary<string, IToken>? destinations;
 
+    // Set by ImportPages when it copies a selection: the pages left out, treated as gone.
+    private HashSet<IndirectReference>? dropped;
+
     /// <param name="pdf">The PDF to copy from.</param>
     /// <param name="writer">The writer receiving the copies.</param>
     /// <param name="keepNamedDestinations">
@@ -88,12 +91,30 @@ internal sealed class PdfImporter : IDisposable
     /// Copies every page under <paramref name="parentId"/> and returns the new page ids. Throws if
     /// the document or any page content cannot be read, so callers can treat the file as unreadable.
     /// </summary>
-    public IReadOnlyList<int> ImportPages(int parentId)
+    public IReadOnlyList<int> ImportPages(int parentId) => ImportPages(parentId, null, 0);
+
+    /// <summary>
+    /// Copies the pages <paramref name="pageNumbers"/> names (1-based, in that order, repeats
+    /// allowed; null for every page) under <paramref name="parentId"/> and returns the new page ids,
+    /// one per occurrence. Pages left out are not written, and later copies treat them as gone:
+    /// references to them become null and destinations to them are dropped. A non-zero
+    /// <paramref name="rotation"/> is added to each page's /Rotate (modulo 360). Throws if the
+    /// document or any page content cannot be read, so callers can treat the file as unreadable.
+    /// </summary>
+    public IReadOnlyList<int> ImportPages(int parentId, IReadOnlyList<int>? pageNumbers, int rotation)
     {
-        List<PageNode> pages = Pages();
-        if (pages.Count == 0)
+        List<PageNode> all = Pages();
+        if (all.Count == 0)
         {
             throw new InvalidDataException("The document has no pages.");
+        }
+
+        List<PageNode> pages = all;
+        if (pageNumbers is not null)
+        {
+            pages = [.. pageNumbers.Select(number => all[number - 1])];
+            HashSet<IndirectReference> kept = [.. pages.Select(page => page.Reference)];
+            dropped = [.. all.Select(page => page.Reference).Where(reference => !kept.Contains(reference))];
         }
 
         // Reserve page ids first so links and annotations pointing at pages resolve to the copies.
@@ -113,7 +134,7 @@ internal sealed class PdfImporter : IDisposable
             StringBuilder dictionary = new($"<< /Type /Page /Parent {parentId} 0 R");
             foreach ((string key, IToken value) in page.Attributes)
             {
-                if (key is not "Type" and not "Parent")
+                if (key is not "Type" and not "Parent" && (rotation == 0 || key != "Rotate"))
                 {
                     dictionary.Append(' ').Append(Name(key)).Append(' ');
                     Write(value, dictionary);
@@ -126,12 +147,20 @@ internal sealed class PdfImporter : IDisposable
                 dictionary.Append(" /Resources << >>");
             }
 
+            if (rotation != 0)
+            {
+                dictionary.Append(CultureInfo.InvariantCulture, $" /Rotate {(Rotation(page.Attributes) + rotation) % 360}");
+            }
+
             writer.Set(ids[index], dictionary.Append(" >>").ToString());
         }
 
         Flush();
         return ids;
     }
+
+    /// <summary>The number of pages in the document's page tree.</summary>
+    public int PageCount => Pages().Count;
 
     /// <summary>
     /// Copies one page as a Form XObject, so it can be drawn (vectorially) under other content. The
@@ -181,7 +210,7 @@ internal sealed class PdfImporter : IDisposable
 
     /// <summary>
     /// Copies the top-level items of the document outline (bookmarks) with their subtrees. Call it
-    /// after <see cref="ImportPages"/> so destinations point at the copied pages. Each item is
+    /// after <see cref="ImportPages(int, IReadOnlyList{int}, int)"/> so destinations point at the copied pages. Each item is
     /// returned without /Parent, /Prev and /Next, for the caller to chain under its own root.
     /// </summary>
     public IReadOnlyList<OutlineItem> ImportOutline()
@@ -230,7 +259,7 @@ internal sealed class PdfImporter : IDisposable
     /// <summary>
     /// Copies the optional content groups of the document and the parts of its default
     /// configuration that say what is visible: which groups are off (honouring /BaseState),
-    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages"/>.
+    /// /Order, /AS, /RBGroups and /Locked. Call it after <see cref="ImportPages(int, IReadOnlyList{int}, int)"/>.
     /// </summary>
     public OptionalContent ImportOptionalContent()
     {

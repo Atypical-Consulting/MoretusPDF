@@ -44,7 +44,7 @@ public sealed record MergeDocument(byte[] Pdf, PageSelection? Pages = null, int 
     }
 }
 
-/// <summary>What a <see cref="PdfMerger"/> merge changes in the base document.</summary>
+/// <summary>What <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/> changes in the base document.</summary>
 public sealed record MergeOptions
 {
     private readonly int baseRotation;
@@ -124,10 +124,22 @@ public static class PdfMerger
     /// fails the merge: it is skipped and reported. Output is deterministic for the same inputs.
     /// </summary>
     /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
-    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups)
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups) => Merge(basePdf, groups, new MergeOptions());
+
+    /// <summary>
+    /// Appends groups of external PDFs after <paramref name="basePdf"/>, as
+    /// <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> does, with <paramref name="options"/>
+    /// choosing the base pages to keep, their rotation and the information dictionary. Pages are
+    /// copied whole: links, annotations and form fields stay. Output is deterministic for the same
+    /// inputs.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="MergeOptions.BasePages"/> names a page the base document does not have.</exception>
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options)
     {
         ArgumentNullException.ThrowIfNull(basePdf);
         ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(options);
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
@@ -136,15 +148,28 @@ public static class PdfMerger
         List<OutlineItem> outline = [];
         string destinations = string.Empty;
         OptionalContent layers = new();
+        string? outside = null;
 
         int? info = Import(basePdf, "base document", keepNamedDestinations: true, importer =>
         {
-            pages.AddRange(importer.ImportPages(pagesId));
+            IReadOnlyList<int>? selected = null;
+            if (options.BasePages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out string reason))
+            {
+                outside = reason;
+                return null;
+            }
+
+            pages.AddRange(importer.ImportPages(pagesId, selected, options.BaseRotation));
             outline.AddRange(importer.ImportOutline());
             destinations = importer.ImportNamedDestinations();
             layers.Append(importer.ImportOptionalContent());
             return importer.ImportInfo();
         });
+
+        if (outside is not null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), $"The base page selection does not fit the base document: {outside}");
+        }
 
         int groupIndex = 0;
         foreach (MergeGroup group in groups)
@@ -160,10 +185,11 @@ public static class PdfMerger
                 }));
             }
 
-            for (int position = 0; position < group.Documents.Count; position++)
+            IReadOnlyList<MergeDocument> items = group.Items ?? [.. group.Documents.Select(pdf => new MergeDocument(pdf))];
+            for (int position = 0; position < items.Count; position++)
             {
                 int mark = writer.Count;
-                if (TryImport(group.Documents[position], writer, pagesId, layers, out IReadOnlyList<int> imported, out string reason))
+                if (TryImport(items[position], writer, pagesId, layers, out IReadOnlyList<int> imported, out string reason))
                 {
                     pages.AddRange(imported);
                 }
@@ -220,22 +246,22 @@ public static class PdfMerger
         return $" /Outlines {root} 0 R";
     }
 
-    /// <summary>True when <see cref="Merge"/> would include this PDF (same filter).</summary>
+    /// <summary>True when <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> would include this PDF (same filter).</summary>
     public static bool IsReadable(byte[] pdf) => IsReadable(pdf, out _);
 
-    /// <summary>True when <see cref="Merge"/> would include this PDF; otherwise gives the reason.</summary>
+    /// <summary>True when <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> would include this PDF; otherwise gives the reason.</summary>
     public static bool IsReadable(byte[] pdf, out string? reason)
     {
-        bool readable = TryImport(pdf, new PdfWriter(), 0, null, out _, out string why);
+        bool readable = TryImport(new MergeDocument(pdf), new PdfWriter(), 0, null, out _, out string why);
         reason = readable ? null : why;
         return readable;
     }
 
-    private static bool TryImport(byte[]? pdf, PdfWriter writer, int pagesId, OptionalContent? layers, out IReadOnlyList<int> pages, out string reason)
+    private static bool TryImport(MergeDocument? document, PdfWriter writer, int pagesId, OptionalContent? layers, out IReadOnlyList<int> pages, out string reason)
     {
         pages = [];
         reason = string.Empty;
-        if (pdf is null || pdf.Length == 0)
+        if (document?.Pdf is not { Length: > 0 } pdf)
         {
             reason = "Empty document.";
             return false;
@@ -244,7 +270,13 @@ public static class PdfMerger
         try
         {
             using PdfImporter importer = new(pdf, writer);
-            pages = importer.ImportPages(pagesId);
+            IReadOnlyList<int>? selected = null;
+            if (document.Pages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out reason))
+            {
+                return false;
+            }
+
+            pages = importer.ImportPages(pagesId, selected, document.Rotation);
             OptionalContent found = importer.ImportOptionalContent();
             layers?.Append(found);
             return true;
