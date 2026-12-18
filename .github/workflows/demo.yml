@@ -65,7 +65,7 @@ jobs:
 
       # Drives the site exactly as GitHub Pages will serve it (under /MoretusPDF/, 404.html for deep links).
       # It runs before any upload, so a failing check also keeps the deploy job from ever starting.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
