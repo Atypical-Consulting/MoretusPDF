@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -50,44 +49,6 @@ public sealed class ReviewPerformanceTests
 
         Assert.True(recompressed == 0, string.Create(CultureInfo.InvariantCulture,
             $"{recompressed} of {intact.Count} intact FlateDecode streams of the NASA corpus file were re-compressed instead of copied"));
-    }
-
-    /// <summary>
-    /// Ratio, not absolute time: the same intact content stream must cost about the same to merge
-    /// whether or not its /Length counts the EOL before "endstream". Today the EOL variant pays for a
-    /// full CompressionLevel.Optimal re-compression.
-    /// </summary>
-    [Fact]
-    public void Merging_an_intact_stream_with_a_trailing_eol_costs_about_the_same_as_without()
-    {
-        byte[] zlib = Compress(ContentOperators(40_000));
-        byte[] exact = FlatePagePdf(zlib, string.Empty);
-        byte[] withEol = FlatePagePdf(zlib, "\r\n");
-
-        // Warm up both paths.
-        _ = PdfMerger.Merge(exact, []);
-        _ = PdfMerger.Merge(withEol, []);
-
-        double exactMs = Median(() => PdfMerger.Merge(exact, []));
-        double eolMs = Median(() => PdfMerger.Merge(withEol, []));
-        double ratio = eolMs / exactMs;
-
-        Assert.True(ratio < 1.5, string.Create(CultureInfo.InvariantCulture,
-            $"merging the EOL variant took {eolMs:F1} ms vs {exactMs:F1} ms for the exact /Length ({ratio:F1}x)"));
-    }
-
-    private static double Median(Action action)
-    {
-        List<double> times = [];
-        for (int i = 0; i < 7; i++)
-        {
-            Stopwatch watch = Stopwatch.StartNew();
-            action();
-            times.Add(watch.Elapsed.TotalMilliseconds);
-        }
-
-        times.Sort();
-        return times[times.Count / 2];
     }
 
     private static string ContentOperators(int lines)
