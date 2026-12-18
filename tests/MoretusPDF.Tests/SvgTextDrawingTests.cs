@@ -63,6 +63,63 @@ public sealed class SvgTextDrawingTests
     }
 
     [Fact]
+    public void Text_placement_follows_use_offsets_and_the_view_box_scale()
+    {
+        byte[] used = Draw("""<defs><text id="t" x="5" y="20">Hi</text></defs><use href="#t" x="30" y="10"/>""");
+        Letter h = Pdf.Letters(used)[0];
+        Assert.Equal(20 + 35, h.StartBaseLine.X, 0.05);
+        Assert.Equal(400 - (20 + 30), h.StartBaseLine.Y, 0.05);
+
+        byte[] scaled = Placed.Page(content => content.Width(100).Svg("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><text x="5" y="25" font-size="10">A</text></svg>"""));
+        Assets.Save("svg-text-scaled.pdf", scaled);
+        Letter a = Pdf.Letters(scaled)[0];
+        Assert.Equal(20, a.PointSize, 0.05);
+        Assert.Equal(20 + 10, a.StartBaseLine.X, 0.05);
+        Assert.Equal(400 - (20 + 50), a.StartBaseLine.Y, 0.05);
+    }
+
+    [Fact]
+    public void Rotated_text_turns_with_its_transform()
+    {
+        Letter a = Pdf.Letters(Draw("""<text x="50" y="50" transform="rotate(90 50 50)">AAA</text>"""))[^1];
+
+        // Rotated by 90 degrees clockwise on the page (y down), so the baseline runs down the page.
+        Assert.Equal(70, a.StartBaseLine.X, 0.05);
+        Assert.True(a.StartBaseLine.Y < 400 - 70 - 1);
+    }
+
+    [Fact]
+    public void Text_matches_its_golden()
+    {
+        byte[] pdf = Placed.Page(content => content.Width(200).Svg("""
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+            <style>
+              .title { font-size: 22px; font-weight: bold; fill: #1f77b4 }
+              text.note { font-size: 11px; fill: #555 }
+              #warm { fill: url(#sunset) }
+            </style>
+            <linearGradient id="sunset"><stop offset="0" stop-color="#ff7f0e"/><stop offset="1" stop-color="#d62728"/></linearGradient>
+            <line x1="100" y1="0" x2="100" y2="100" stroke="#ddd"/>
+            <text x="100" y="28" text-anchor="middle" class="title">Moretus <tspan font-style="italic" fill="#2ca02c">SVG</tspan></text>
+            <text x="100" y="52" text-anchor="end" class="note">end anchored</text>
+            <text x="100" y="52" class="note" dx="4">start anchored</text>
+            <text id="warm" x="10" y="85" font-size="26" stroke="#333" stroke-width="0.6" letter-spacing="2">Gradient</text>
+            <text x="150" y="85" font-size="12" font-family="DejaVu Sans">&#x2603; x<tspan dy="-5" font-size="8">2</tspan></text>
+            </svg>
+            """));
+        Visual.AssertMatchesGolden("svg-text", pdf, 0);
+    }
+
+    [Fact]
+    public void Too_much_text_throws_invalid_data_within_a_second()
+    {
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => SvgImage.FromText(Open + $"<text>{new string('a', 50_000)}</text><text>{new string('b', 50_001)}</text></svg>"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"took {watch.Elapsed}");
+        Assert.Contains("100000 characters", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Text_extracts_as_its_characters_through_fallback_fonts()
     {
         byte[] pdf = Draw("""<text x="5" y="50" font-size="8">Ünïcode&#xA0;☃ fi</text>""");

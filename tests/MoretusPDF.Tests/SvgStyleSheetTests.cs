@@ -48,6 +48,13 @@ public sealed class SvgStyleSheetTests
         Assert.Equal("#0000FF", Color("""<g class="g"><rect width="10" height="10"/></g><defs><style>.g { fill: blue }</style></defs>"""));
     }
 
+    [Theory]
+    [InlineData(".g { fill: blue }", "#0000FF")]
+    [InlineData("rect { fill: red } .g { fill: blue }", "#FF0000")]
+    [InlineData(".g { fill: blue !important } rect { fill: red }", "#FF0000")]
+    public void A_rule_on_the_element_beats_what_it_inherits_from_a_matched_parent(string sheet, string color) =>
+        Assert.Equal(color, Color($"""<style>{sheet}</style><g class="g"><rect width="10" height="10"/></g>"""));
+
     [Fact]
     public void Comments_cdata_and_html_comment_tokens_are_read_as_css()
     {
