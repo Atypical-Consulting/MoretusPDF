@@ -4,6 +4,12 @@
   <PropertyGroup>
     <!-- Every absolute URL of the site (canonical, og:url, og:image, sitemap) starts with this. -->
     <SiteUrl Condition="'$(SiteUrl)' == ''">https://atypical-consulting.github.io/MoretusPDF/</SiteUrl>
+    <SiteName>MoretusPDF Studio</SiteName>
+    <!-- The link-preview card (og:image), relative to the site root: the repository's social card. -->
+    <SiteImage>social-card.png</SiteImage>
+    <SiteImageWidth>1280</SiteImageWidth>
+    <SiteImageHeight>640</SiteImageHeight>
+    <SiteImageAlt>MoretusPDF: deterministic PDF generation for .NET, with a QuestPDF-style fluent API. A drawing-sheet figure shows C# layout code becoming PDF bytes.</SiteImageAlt>
   </PropertyGroup>
 
   <ItemGroup>
@@ -40,5 +46,18 @@
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Heading:%(Identity)')" Value="%(SiteRoute.Heading)" />
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Lead:%(Identity)')" Value="%(SiteRoute.Lead)" />
     </ItemGroup>
+  </Target>
+
+  <!-- After publish: one entry point per route (index.html, invoice.html...) and 404.html, from the published
+       index.html (its fingerprinted script names already filled in). Site/GenerateSitePages.cs says how. -->
+  <UsingTask TaskName="GenerateSitePages" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)GenerateSitePages.cs" />
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateSitePages" AfterTargets="Publish">
+    <GenerateSitePages SiteDirectory="$(PublishDir)wwwroot" SiteUrl="$(SiteUrl)" SiteName="$(SiteName)" Routes="@(SiteRoute)"
+                       Image="$(SiteImage)" ImageWidth="$(SiteImageWidth)" ImageHeight="$(SiteImageHeight)" ImageAlt="$(SiteImageAlt)" />
   </Target>
 </Project>

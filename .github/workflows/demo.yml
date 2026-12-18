@@ -49,15 +49,16 @@ jobs:
           SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish "-p:SourceBranch=$SOURCE_BRANCH"
 
-      # GitHub Pages serves the site under /MoretusPDF/, and serves 404.html for any unknown path,
-      # so a reload on a deep link such as /MoretusPDF/invoice still boots the app.
+      # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route (invoice.html is
+      # served for /MoretusPDF/invoice) and 404.html, which Pages serves for any other path, so a reload on a
+      # deep link such as /MoretusPDF/gallery/typography still boots the app.
       - name: Prepare the site for GitHub Pages
         run: |
           site=publish/wwwroot
-          sed -i 's|<base href="/" />|<base href="/MoretusPDF/" />|' "$site/index.html"
-          grep -q '<base href="/MoretusPDF/" />' "$site/index.html" || { echo "::error::base href was not rewritten"; exit 1; }
-          rm -f "$site/index.html.br" "$site/index.html.gz"
-          cp "$site/index.html" "$site/404.html"
+          for page in "$site"/*.html; do
+            sed -i 's|<base href="/" />|<base href="/MoretusPDF/" />|' "$page"
+            grep -q '<base href="/MoretusPDF/" />' "$page" || { echo "::error::base href was not rewritten in $page"; exit 1; }
+          done
           touch "$site/.nojekyll"
           if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
             echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1

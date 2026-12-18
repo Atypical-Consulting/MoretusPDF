@@ -1,0 +1,127 @@
+// An MSBuild task (RoslynCodeTaskFactory, see Site.targets), not part of the app: the project file removes it from
+// Compile. It runs after publish and writes the site's static entry points from the published index.html.
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+/// <summary>
+/// Writes one HTML entry point per indexable route (index.html, invoice.html...) and 404.html, each from the
+/// published index.html with the route's own title, description, canonical URL and share card. GitHub Pages serves
+/// invoice.html for /invoice with a 200, where a deep link used to get 404.html and a 404 status.
+/// </summary>
+public sealed class GenerateSitePages : Task
+{
+    private const string HeadStart = "<!-- site:head -->";
+    private const string HeadEnd = "<!-- /site:head -->";
+
+    /// <summary>The published wwwroot folder, holding index.html.</summary>
+    [Required]
+    public string SiteDirectory { get; set; } = "";
+
+    /// <summary>The site's absolute URL, ending with a slash.</summary>
+    [Required]
+    public string SiteUrl { get; set; } = "";
+
+    [Required]
+    public string SiteName { get; set; } = "";
+
+    /// <summary>The SiteRoute items: the route ("/invoice") with its Title and Description.</summary>
+    [Required]
+    public ITaskItem[] Routes { get; set; } = Array.Empty<ITaskItem>();
+
+    /// <summary>The share image, relative to the site root.</summary>
+    [Required]
+    public string Image { get; set; } = "";
+
+    [Required]
+    public int ImageWidth { get; set; }
+
+    [Required]
+    public int ImageHeight { get; set; }
+
+    [Required]
+    public string ImageAlt { get; set; } = "";
+
+    public override bool Execute()
+    {
+        if (!SiteUrl.StartsWith("https://", StringComparison.Ordinal) || !SiteUrl.EndsWith("/", StringComparison.Ordinal))
+        {
+            Log.LogError($"SiteUrl must be an absolute https URL ending with a slash: '{SiteUrl}'.");
+            return false;
+        }
+
+        string template = File.ReadAllText(Path.Combine(SiteDirectory, "index.html"));
+        if (!template.Contains(HeadStart) || !template.Contains(HeadEnd))
+        {
+            Log.LogError($"index.html has no {HeadStart} ... {HeadEnd} block to fill.");
+            return false;
+        }
+
+        foreach (ITaskItem route in Routes)
+        {
+            string path = route.ItemSpec.Trim('/');
+            string file = path.Length == 0 ? "index.html" : path + ".html";
+            string html = Replace(template, HeadStart, HeadEnd, RouteHead(route, SiteUrl + path));
+            Write(file, html);
+        }
+
+        // Every other path: GitHub Pages serves 404.html (with a 404 status), which boots the app on that path.
+        Write("404.html", Replace(template, HeadStart, HeadEnd, Lines(
+            $"<title>{Html(SiteName)}</title>",
+            "<meta name=\"robots\" content=\"noindex\" />")));
+        return !Log.HasLoggedErrors;
+    }
+
+    // The per-route tags carry data-site-head: boot.js removes them once the app runs, and each page's SiteHead
+    // renders its own (the app's HeadContent appends, it does not replace).
+    private string RouteHead(ITaskItem route, string url)
+    {
+        string title = Html(route.GetMetadata("Title"));
+        string description = Html(route.GetMetadata("Description"));
+        return Lines(
+            $"<title>{title}</title>",
+            $"<meta name=\"description\" content=\"{description}\" data-site-head />",
+            $"<link rel=\"canonical\" href=\"{Html(url)}\" data-site-head />",
+            "<meta property=\"og:type\" content=\"website\" />",
+            $"<meta property=\"og:site_name\" content=\"{Html(SiteName)}\" />",
+            $"<meta property=\"og:title\" content=\"{title}\" data-site-head />",
+            $"<meta property=\"og:description\" content=\"{description}\" data-site-head />",
+            $"<meta property=\"og:url\" content=\"{Html(url)}\" data-site-head />",
+            $"<meta property=\"og:image\" content=\"{Html(SiteUrl + Image)}\" />",
+            $"<meta property=\"og:image:width\" content=\"{ImageWidth}\" />",
+            $"<meta property=\"og:image:height\" content=\"{ImageHeight}\" />",
+            $"<meta property=\"og:image:alt\" content=\"{Html(ImageAlt)}\" />",
+            "<meta name=\"twitter:card\" content=\"summary_large_image\" />");
+    }
+
+    private void Write(string file, string content)
+    {
+        string path = Path.Combine(SiteDirectory, file);
+        File.WriteAllText(path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        // A compressed copy written by the publish would no longer match.
+        File.Delete(path + ".br");
+        File.Delete(path + ".gz");
+        Log.LogMessage(MessageImportance.Normal, $"Site page: {path}");
+    }
+
+    // Replaces what lies between the two markers (kept, so the output can be generated again), indented like the
+    // start marker.
+    private static string Replace(string html, string start, string end, string content)
+    {
+        int from = html.IndexOf(start, StringComparison.Ordinal) + start.Length;
+        int to = html.IndexOf(end, from, StringComparison.Ordinal);
+        int lineStart = html.LastIndexOf('\n', from - start.Length) + 1;
+        string indent = html.Substring(lineStart, from - start.Length - lineStart);
+        string body = string.Concat(content.Split('\n').Where(line => line.Length > 0).Select(line => "\n" + indent + line));
+        return html.Substring(0, from) + body + "\n" + indent + html.Substring(to);
+    }
+
+    private static string Lines(params string[] lines) => string.Join("\n", lines);
+
+    // Text in an element or a double-quoted attribute.
+    private static string Html(string text) =>
+        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+}
