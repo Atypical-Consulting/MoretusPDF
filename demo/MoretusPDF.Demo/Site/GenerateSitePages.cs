@@ -47,6 +47,10 @@ public sealed class GenerateSitePages : Task
     [Required]
     public string ImageAlt { get; set; } = "";
 
+    /// <summary>The source repository, for the home page's structured data.</summary>
+    [Required]
+    public string RepositoryUrl { get; set; } = "";
+
     public override bool Execute()
     {
         if (!SiteUrl.StartsWith("https://", StringComparison.Ordinal) || !SiteUrl.EndsWith("/", StringComparison.Ordinal))
@@ -69,7 +73,13 @@ public sealed class GenerateSitePages : Task
         {
             string path = route.ItemSpec.Trim('/');
             string file = path.Length == 0 ? "index.html" : path + ".html";
-            string html = Replace(template, HeadStart, HeadEnd, RouteHead(route, SiteUrl + path));
+            string head = RouteHead(route, SiteUrl + path);
+            if (path.Length == 0)
+            {
+                head += "\n" + StructuredData(route);
+            }
+
+            string html = Replace(template, HeadStart, HeadEnd, head);
             html = Replace(html, IntroStart, IntroEnd, RouteIntro(route));
             Write(file, html);
         }
@@ -78,7 +88,44 @@ public sealed class GenerateSitePages : Task
         Write("404.html", Replace(Replace(template, IntroStart, IntroEnd, ""), HeadStart, HeadEnd, Lines(
             $"<title>{Html(SiteName)}</title>",
             "<meta name=\"robots\" content=\"noindex\" />")));
+
+        // robots.txt and the sitemap: the routes above, by their absolute URL. No lastmod, so the output only changes
+        // when the routes do.
+        Write("robots.txt", Lines("User-agent: *", "Allow: /", "", $"Sitemap: {SiteUrl}sitemap.xml") + "\n");
+        Write("sitemap.xml", Lines(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+            "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">",
+            string.Concat(Routes.Select(route => $"  <url><loc>{Html(SiteUrl + route.ItemSpec.Trim('/'))}</loc></url>\n")).TrimEnd('\n'),
+            "</urlset>") + "\n");
         return !Log.HasLoggedErrors;
+    }
+
+    // The home page's JSON-LD: the site, and the app it is. Every value is already on the site or in the README.
+    private string StructuredData(ITaskItem home)
+    {
+        string name = Json(SiteName);
+        string url = Json(SiteUrl);
+        string description = Json(home.GetMetadata("Description"));
+        return Lines(
+            "<script type=\"application/ld+json\">",
+            "{",
+            "  \"@context\": \"https://schema.org\",",
+            "  \"@graph\": [",
+            $"    {{ \"@type\": \"WebSite\", \"name\": {name}, \"url\": {url}, \"description\": {description} }},",
+            "    {",
+            "      \"@type\": [\"SoftwareApplication\", \"SoftwareSourceCode\"],",
+            $"      \"name\": {name},",
+            $"      \"url\": {url},",
+            $"      \"description\": {description},",
+            "      \"applicationCategory\": \"DeveloperApplication\",",
+            "      \"operatingSystem\": \"Any (runs in a web browser)\",",
+            $"      \"license\": {Json(RepositoryUrl + "/blob/main/LICENSE")},",
+            $"      \"codeRepository\": {Json(RepositoryUrl)},",
+            "      \"offers\": { \"@type\": \"Offer\", \"price\": \"0\", \"priceCurrency\": \"EUR\" }",
+            "    }",
+            "  ]",
+            "}",
+            "</script>");
     }
 
     // The per-route tags carry data-site-head: boot.js removes them once the app runs, and each page's SiteHead
@@ -136,6 +183,25 @@ public sealed class GenerateSitePages : Task
     }
 
     private static string Lines(params string[] lines) => string.Join("\n", lines);
+
+    // A JSON string literal, safe inside a <script> element.
+    private static string Json(string text)
+    {
+        var json = new StringBuilder("\"");
+        foreach (char c in text)
+        {
+            json.Append(c switch
+            {
+                '"' => "\\\"",
+                '\\' => "\\\\",
+                '<' => "\\u003c",
+                _ when c < ' ' => $"\\u{(int)c:x4}",
+                _ => c.ToString(),
+            });
+        }
+
+        return json.Append('"').ToString();
+    }
 
     // Text in an element or a double-quoted attribute.
     private static string Html(string text) =>

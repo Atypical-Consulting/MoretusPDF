@@ -5,6 +5,7 @@
     <!-- Every absolute URL of the site (canonical, og:url, og:image, sitemap) starts with this. -->
     <SiteUrl Condition="'$(SiteUrl)' == ''">https://atypical-consulting.github.io/MoretusPDF/</SiteUrl>
     <SiteName>MoretusPDF Studio</SiteName>
+    <SiteRepositoryUrl>https://github.com/Atypical-Consulting/MoretusPDF</SiteRepositoryUrl>
     <!-- The link-preview card (og:image), relative to the site root: the repository's social card. -->
     <SiteImage>social-card.png</SiteImage>
     <SiteImageWidth>1280</SiteImageWidth>
@@ -61,8 +62,9 @@
     </ItemGroup>
   </Target>
 
-  <!-- After publish: one entry point per route (index.html, invoice.html...) and 404.html, from the published
-       index.html (its fingerprinted script names already filled in). Site/GenerateSitePages.cs says how. -->
+  <!-- After publish: one entry point per route (index.html, invoice.html...), 404.html, robots.txt and sitemap.xml,
+       from the published index.html (its fingerprinted script names already filled in). Site/GenerateSitePages.cs
+       says how. -->
   <UsingTask TaskName="GenerateSitePages" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <Task>
       <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)GenerateSitePages.cs" />
@@ -71,6 +73,7 @@
 
   <Target Name="GenerateSitePages" AfterTargets="Publish">
     <GenerateSitePages SiteDirectory="$(PublishDir)wwwroot" SiteUrl="$(SiteUrl)" SiteName="$(SiteName)" Routes="@(SiteRoute)"
-                       Image="$(SiteImage)" ImageWidth="$(SiteImageWidth)" ImageHeight="$(SiteImageHeight)" ImageAlt="$(SiteImageAlt)" />
+                       Image="$(SiteImage)" ImageWidth="$(SiteImageWidth)" ImageHeight="$(SiteImageHeight)" ImageAlt="$(SiteImageAlt)"
+                       RepositoryUrl="$(SiteRepositoryUrl)" />
   </Target>
 </Project>
