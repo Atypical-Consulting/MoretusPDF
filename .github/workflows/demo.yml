@@ -63,6 +63,10 @@ jobs:
           if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
             echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
           fi
+          # The offline cache: the published worker (versioned, not the development stand-in) and its manifest.
+          if ! { grep -q '^/\* Manifest version: ' "$site/service-worker.js" && grep -q 'killSwitch' "$site/service-worker.js" && test -f "$site/service-worker-assets.js" && test -f "$site/manifest.webmanifest"; }; then
+            echo "::error::the site is missing the published service worker or the web app manifest"; exit 1
+          fi
 
       # Drives the site exactly as GitHub Pages will serve it (under /MoretusPDF/, 404.html for deep links).
       # It runs before any upload, so a failing check also keeps the deploy job from ever starting.

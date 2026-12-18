@@ -10,7 +10,13 @@ const shots = path.resolve(process.argv[3]);
 fs.mkdirSync(shots, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2',
-  '.dat': 'application/octet-stream', '.dll': 'application/octet-stream', '.pdb': 'application/octet-stream', '.txt': 'text/plain', '.xml': 'application/xml', '.md': 'text/plain', '.ico': 'image/x-icon' };
+  '.dat': 'application/octet-stream', '.dll': 'application/octet-stream', '.pdb': 'application/octet-stream', '.txt': 'text/plain', '.xml': 'application/xml', '.md': 'text/plain', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json' };
+
+// The offline check drives the server: it records the paths it answers, goes "offline" (drops every connection, as
+// a dead network would), and can serve the next deploy's worker instead of the published one (`worker` rewrites the
+// text of service-worker.js and service-worker-assets.js).
+const pwa = { hits: [], offline: false, worker: null };
 
 // Resolves a path the way GitHub Pages does (measured on the live site): a file is served as is; a folder redirects
 // to its trailing-slash form, which serves its index.html; "/x" serves "x.html" (/MoretusPDF/404 answers 200 with
@@ -18,6 +24,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const isFile = file => fs.existsSync(file) && fs.statSync(file).isFile();
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
+  if (pwa.offline) return req.socket.destroy();
+  pwa.hits.push(url);
   const file = path.join(root, url);
   const rel = path.relative(root, file); // "/../<root>-sibling/x" passes a startsWith(root) test
   const inside = !(rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel));
@@ -33,6 +41,7 @@ const server = http.createServer((req, res) => {
     return res.end(fs.readFileSync(path.join(root, 'MoretusPDF', '404.html')));
   }
   res.writeHead(200, { 'content-type': types[path.extname(served)] || 'application/octet-stream' });
+  if (pwa.worker && /\/service-worker(-assets)?\.js$/.test(served)) return res.end(pwa.worker(fs.readFileSync(served, 'utf8')));
   fs.createReadStream(served).pipe(res);
 });
 
@@ -343,7 +352,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   // The extra font fails to download: Typography says so, and picking it again once the network is back generates
   // it. A context of its own, so the expected errors stay out of the checks above and below.
   await step('extra font failure and retry', async () => {
-    const failing = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    // No service worker: page.route() does not see the requests a worker makes.
+    const failing = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
     try {
       const p = await failing.newPage();
       await p.route('**/fonts/Roboto-Light.ttf', route => route.abort());
@@ -550,6 +560,117 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('pdf.js, its worker and its licence are served', pdfjsRequests.includes('pdf.min.mjs') && pdfjsRequests.includes('pdf.worker.min.mjs'), [...new Set(pdfjsRequests)].join(', '));
     const licence = await page.request.get(`${base}/MoretusPDF/js/pdfjs/LICENSE.txt`);
     check('pdf.js licence ships next to it', licence.status() === 200 && /Apache License/.test(await licence.text()));
+  });
+
+  // Installable and offline. A visitor's first visit installs the worker; the next one takes its boot files from the
+  // cache; with the server gone, every route still starts; a new deploy is offered by the update toast, whose reload
+  // swaps the cache; the kill switch removes the worker. A context of its own, so it starts with no worker and no cache.
+  await step('offline', async () => {
+    const offline = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    try {
+      const p = await offline.newPage();
+      p.on('pageerror', e => errors.push(`${p.url()}: ${e.message}`));
+      const worker = () => p.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return { scope: registration?.scope ?? null, state: registration?.active?.state ?? null, controlled: !!navigator.serviceWorker.controller, caches: await caches.keys() };
+      });
+      await p.goto(`${base}/MoretusPDF/`);
+      await booted(p);
+      await p.waitForFunction(() => document.documentElement.dataset.offline === 'ready', null, { timeout: 60000 });
+      // What the first visit loaded before the worker existed was handed over to it: fonts, modules, styles.
+      const handedOver = await p.evaluate(async () => {
+        const scope = (await navigator.serviceWorker.getRegistration()).scope;
+        const urls = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(scope) && !u.endsWith('.html'));
+        const missing = [];
+        for (const url of urls) if (!(await caches.match(url))) missing.push(url);
+        return { count: urls.length, missing };
+      });
+      check('the first visit\'s files are cached once the worker is ready', handedOver.count > 20 && handedOver.missing.length === 0,
+        `${handedOver.count} files, missing: ${handedOver.missing.slice(0, 3).join(' ')}`);
+      const installed = await worker();
+      check('the service worker controls the page, scoped to the site', installed.scope === `${base}/MoretusPDF/` && installed.state === 'activated'
+        && installed.controlled && installed.caches.length === 1, JSON.stringify(installed));
+
+      // Installable: Chrome's own verdict, and the icons the manifest names, at their declared sizes.
+      const cdp = await offline.newCDPSession(p);
+      // Playwright's contexts are incognito-like, which Chrome reports as such: that one says nothing about the site.
+      const installability = (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito');
+      const manifestErrors = (await cdp.send('Page.getAppManifest')).errors.map(e => e.message);
+      // The app's identity is the site's own path, not the origin that other GitHub Pages sites share.
+      const { appId } = await cdp.send('Page.getAppId');
+      check('Chrome reports the site installable', installability.length === 0 && manifestErrors.length === 0 && appId === `${base}/MoretusPDF/`,
+        [...installability, ...manifestErrors, appId].join(', '));
+      const manifestUrl = await p.evaluate(() => document.querySelector('link[rel="manifest"]')?.href);
+      const manifest = await (await offline.request.get(manifestUrl)).json();
+      const icons = [];
+      for (const icon of manifest.icons.filter(i => i.type === 'image/png')) {
+        const png = await (await offline.request.get(new URL(icon.src, manifestUrl).href)).body();
+        icons.push(`${icon.sizes}${icon.purpose ? ' ' + icon.purpose : ''}=${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+      }
+      check('the manifest starts and scopes the app at the site\'s path, with its icons', new URL(manifest.start_url, manifestUrl).href === `${base}/MoretusPDF/`
+        && new URL(manifest.scope, manifestUrl).href === `${base}/MoretusPDF/` && manifest.display === 'standalone'
+        && icons.every(i => i.split('=')[0].split(' ')[0] === i.split('=')[1]) && icons.some(i => i.startsWith('512x512 maskable')) && icons.some(i => i.startsWith('192x192')),
+        icons.join(', '));
+
+      // Merge once, online: its lazy assemblies are cached when first used, not at install. And a deep link, which the
+      // server answers with 404.html and a 404 status: that answer must not be cached as the route's page.
+      await p.goto(`${base}/MoretusPDF/merge`);
+      await p.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
+      await p.goto(`${base}/MoretusPDF/gallery/typography`);
+      await p.locator('#sample-heading', { hasText: 'Typography' }).waitFor({ timeout: 60000 });
+      pwa.hits = [];
+      await p.goto(`${base}/MoretusPDF/`);
+      await booted(p);
+      // Every boot file named after its content comes from the cache. blazor.webassembly.js is the one _framework file
+      // the SDK publishes without a content hash: like the page, it is fetched first, so the two always match.
+      const framework = pwa.hits.filter(u => u.includes('/_framework/'));
+      const hashed = framework.filter(u => /\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(u));
+      check('a repeat visit takes the boot files from the cache', pwa.hits.includes('/MoretusPDF/') && pwa.hits.includes('/MoretusPDF/_framework/blazor.webassembly.js')
+        && hashed.length === 0 && framework.every(u => u.endsWith('/blazor.webassembly.js')),
+        `${pwa.hits.length} requests to the server, ${hashed.length} for a hashed boot file; under _framework: ${framework.join(' ')}`);
+
+      // The server is gone: every route, and a deep link GitHub Pages would answer with 404.html, starts from the cache.
+      pwa.offline = true;
+      for (const route of [...routes, 'gallery/typography']) {
+        const response = await p.goto(`${base}/MoretusPDF/${route}`);
+        const html = await response.text();
+        if (route === 'gallery/typography') await p.locator('#sample-heading', { hasText: 'Typography' }).waitFor({ timeout: 60000 });
+        else await booted(p);
+        const h1 = (await p.locator('h1').first().innerText()).trim();
+        const expected = route === 'gallery/typography' ? staticHead.gallery?.h1 : staticHead[route]?.h1;
+        check(`offline: /${route} starts from the cache`, response.status() === 200 && response.fromServiceWorker() && !html.includes('noindex') && h1 === expected,
+          `${response.status()} ${response.fromServiceWorker() ? 'from the worker' : 'from the network'}, h1 ${h1}`);
+      }
+      pwa.offline = false;
+
+      // A new deploy: the toast offers it, and its reload activates it and drops the previous build's cache.
+      await p.goto(`${base}/MoretusPDF/invoice`);
+      await booted(p);
+      const before = (await worker()).caches;
+      pwa.worker = text => text.replace(/("version":\s*")([^"]+)/, '$1$2-next') + '\n/* the next deploy */\n';
+      await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+      const toast = p.locator('#update-toast');
+      await toast.waitFor({ state: 'visible', timeout: 30000 });
+      check('a new deploy shows the update toast', await toast.getByRole('button', { name: 'Reload' }).isVisible(), (await toast.innerText()).replace(/\s+/g, ' '));
+      await Promise.all([p.waitForEvent('load', { timeout: 30000 }), toast.getByRole('button', { name: 'Reload' }).click()]);
+      await booted(p);
+      const after = await worker();
+      check('the reload activates the new version and removes the old cache', after.controlled && after.caches.length === 1 && after.caches[0] === `${before[0]}-next`,
+        `${before.join(' ')} -> ${after.caches.join(' ')}`);
+
+      // The kill switch: the deployed worker deletes the caches and unregisters itself.
+      pwa.worker = text => text.replace('const killSwitch = false;', 'const killSwitch = true;') + '\n/* the kill switch */\n';
+      await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+      await p.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration()) && (await caches.keys()).length === 0, null, { timeout: 30000 });
+      check('the kill switch removes the worker and its caches', true);
+      pwa.worker = null;
+      check('no page error while offline or updating', errors.length === 0, errors.slice(0, 3).join(' | '));
+    } finally {
+      pwa.offline = false;
+      pwa.worker = null;
+      await offline.close();
+    }
   });
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
