@@ -69,6 +69,9 @@
 
     [Parameter] public string Icon { get; set; } = "files";
 
+    /// <summary>How a refused file's type is named ("PNG, JPEG or SVG" in "x.gif is not a PNG, JPEG or SVG file."); by default the first extension of <see cref="Accept"/>.</summary>
+    [Parameter] public string? TypeLabel { get; set; }
+
     [Parameter] public bool Multiple { get; set; } = true;
 
     /// <summary>The most files the page holds; with <see cref="FileCount"/>, how many more this pick may add.</summary>
@@ -162,7 +165,7 @@
     }
 
     // "PDF" for ".pdf,application/pdf": the first extension, as people name file types.
-    private string TypeName => AcceptTokens.FirstOrDefault(token => token.StartsWith('.'))?[1..].ToUpperInvariant() ?? "supported";
+    private string TypeName => TypeLabel ?? AcceptTokens.FirstOrDefault(token => token.StartsWith('.'))?[1..].ToUpperInvariant() ?? "supported";
 
     private async Task<byte[]?> ReadAsync(IBrowserFile file)
     {

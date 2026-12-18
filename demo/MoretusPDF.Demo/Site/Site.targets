@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/images-to-pdf"
+               Title="Images and SVG to PDF · MoretusPDF Studio"
+               Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
+               Heading="Images to PDF"
+               Lead="Turn PNG, JPEG and SVG files into one PDF, one image per page. SVG stays vector. The files are read by this page only: nothing is uploaded." />
     <SiteRoute Include="/page-numbers"
                Title="Add page numbers to a PDF · MoretusPDF Studio"
                Description="Add page numbers, a header and a footer to a PDF: six positions, your format and start number. It runs in your browser: nothing is uploaded."
