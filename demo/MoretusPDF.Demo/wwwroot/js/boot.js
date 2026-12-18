@@ -40,3 +40,6 @@ await Blazor.start({
 for (const tag of document.querySelectorAll('head [data-site-head]')) {
     tag.remove();
 }
+
+// The offline cache, once the boot downloads are done (js/pwa.js).
+import('./pwa.js');

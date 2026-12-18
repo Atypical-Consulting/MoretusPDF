@@ -2,6 +2,7 @@
   <!-- MoretusPDF Studio: a static Blazor WebAssembly app, every PDF is generated in the browser. -->
   <PropertyGroup>
     <RootNamespace>MoretusPDF.Demo</RootNamespace>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
     <!-- Fingerprinted framework script and import map (the .NET 11 standalone template default). -->
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <!-- Documents format numbers and dates with their own hand-built cultures: no ICU data to download. -->
@@ -31,6 +32,13 @@
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokenization.wasm" />
     <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokens.wasm" />
     <BlazorWebAssemblyLazyLoad Include="System.Text.Encoding.CodePages.wasm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The offline cache: the publish writes service-worker.published.js as service-worker.js, the build's
+         "Manifest version" on its first line, and service-worker-assets.js, whose version names the cache. A deploy that
+         changes any file is then a new worker, which js/pwa.js offers as an update. -->
+    <ServiceWorker Include="wwwroot/service-worker.js" PublishedContent="wwwroot/service-worker.published.js" />
   </ItemGroup>
 
   <ItemGroup>
