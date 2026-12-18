@@ -66,6 +66,20 @@ public sealed class PdfInterop(IJSRuntime js) : IAsyncDisposable
         await script.InvokeVoidAsync("storageRemove", key);
     }
 
+    /// <summary>Focuses the element with this id; <see langword="false"/> when it is not in the page.</summary>
+    public async ValueTask<bool> FocusAsync(string id, bool preventScroll = false)
+    {
+        IJSObjectReference script = await module.Value;
+        return await script.InvokeAsync<bool>("focusById", id, preventScroll);
+    }
+
+    /// <summary>Scrolls the element with this id into view when it is off screen.</summary>
+    public async ValueTask RevealAsync(string id)
+    {
+        IJSObjectReference script = await module.Value;
+        await script.InvokeVoidAsync("revealById", id);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (module.IsValueCreated)

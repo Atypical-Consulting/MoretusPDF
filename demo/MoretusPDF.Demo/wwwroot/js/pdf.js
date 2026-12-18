@@ -68,3 +68,26 @@ export function storageRemove(key) {
         // Storage unavailable: nothing to remove.
     }
 }
+
+/** Moves keyboard focus to the element with this id (after a re-render). Returns false when it is not in the page. */
+export function focusById(id, preventScroll) {
+    const element = document.getElementById(id);
+    if (!element) {
+        return false;
+    }
+    element.focus({ preventScroll: !!preventScroll });
+    return true;
+}
+
+/** Scrolls the element with this id into view when it is outside the viewport (small screens). */
+export function revealById(id) {
+    const element = document.getElementById(id);
+    if (!element) {
+        return;
+    }
+    const box = element.getBoundingClientRect();
+    if (box.top < 0 || box.top > window.innerHeight - 80) {
+        const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        element.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
+}

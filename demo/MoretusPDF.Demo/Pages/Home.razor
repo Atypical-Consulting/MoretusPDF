@@ -1,6 +1,208 @@
 @page "/"
+@using MoretusPDF.Demo.Documents.Generation
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject ILogger<Home> Logger
 
-<PageTitle>MoretusPDF Studio</PageTitle>
+<PageTitle>MoretusPDF Studio · PDFs from C#, made in your browser</PageTitle>
 
-<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">MoretusPDF Studio</h1>
-<p class="mt-3 max-w-2xl text-base-content/70">Build invoices, merge PDFs and explore what MoretusPDF can do. Every PDF is generated in your browser: nothing is uploaded.</p>
+<section class="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
+    <div class="max-w-xl">
+        <h1 class="text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl">PDF documents from C#, made in your browser</h1>
+        <p class="mt-5 text-lg leading-relaxed text-base-content/75">
+            MoretusPDF is a PDF library for .NET with a fluent, QuestPDF-compatible API, written entirely in managed code.
+            This site runs it in WebAssembly: every invoice, merge and sample here is generated on your own machine.
+        </p>
+
+        <p class="mt-6 flex items-start gap-3 rounded-box border border-success/30 bg-success/10 px-4 py-3 text-sm">
+            <UiIcon Name="lock" Class="mt-0.5 size-5 shrink-0 text-success" />
+            <span><strong class="font-semibold">Everything here runs in your browser — nothing is uploaded.</strong>
+                Your invoice data and PDFs stay on this device.</span>
+        </p>
+
+        <ul class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" aria-label="What MoretusPDF offers">
+            @foreach ((string title, string detail) in Facts)
+            {
+                <li class="flex items-start gap-2">
+                    <UiIcon Name="check" Class="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span><span class="font-medium">@title</span> <span class="text-base-content/60">@detail</span></span>
+                </li>
+            }
+        </ul>
+
+        <div class="mt-8 flex flex-wrap gap-3">
+            <a href="invoice" class="btn btn-primary gap-2">
+                <UiIcon Name="invoice" />
+                Create an invoice
+            </a>
+            <a href="gallery" class="btn btn-outline gap-2">
+                <UiIcon Name="gallery" />
+                Browse the gallery
+            </a>
+        </div>
+    </div>
+
+    @* The hero's live moment: the code below is what the button runs. *@
+    <div class="min-w-0">
+        <div class="overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <div class="flex items-center justify-between gap-2 border-b border-base-300 px-4 py-2">
+                <span class="flex items-center gap-2 font-mono text-xs text-base-content/70">
+                    <UiIcon Name="code" Class="size-4 text-base-content/50" />
+                    Hello.cs
+                </span>
+                <CopyButton Text="@HelloSample.Source" Label="Copy" AriaLabel="Copy the example code" Class="btn btn-ghost btn-xs gap-1.5" />
+            </div>
+            <pre class="max-h-[36rem] overflow-auto p-4 text-[0.8125rem] leading-relaxed" tabindex="0" aria-label="Example C# code"><code class="font-mono">@HelloSample.Source</code></pre>
+            <div class="flex flex-wrap items-center gap-3 border-t border-base-300 bg-base-100/60 px-4 py-3">
+                <button type="button" class="btn btn-primary btn-sm gap-1.5" @onclick="RunAsync" disabled="@(_busy || !Fonts.IsReady)">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+                        <span>Running…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="play" />
+                        <span>@(_result is null ? "Run this code" : "Run it again")</span>
+                    }
+                </button>
+                @if (_url is not null && _result is not null)
+                {
+                    <a href="@_url" target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1.5">
+                        <UiIcon Name="external" />
+                        Open the PDF
+                    </a>
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="DownloadAsync">
+                        <UiIcon Name="download" />
+                        Download
+                    </button>
+                }
+                else
+                {
+                    <span class="text-xs text-base-content/60">Runs MoretusPDF in this tab, no server involved.</span>
+                }
+            </div>
+        </div>
+        <div aria-live="polite" class="mt-3 min-h-[5.25rem]">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="The example could not run" Message="@_error" />
+            }
+            else if (_result is not null)
+            {
+                <GenerationStats Result="_result" />
+            }
+        </div>
+    </div>
+</section>
+
+<section class="mt-16" aria-labelledby="tools-heading">
+    <h2 id="tools-heading" class="text-2xl font-bold tracking-tight">Tools</h2>
+    <p class="mt-2 max-w-2xl text-base-content/70">Useful on their own, and a tour of what the library does.</p>
+    <div class="mt-6 grid gap-4 md:grid-cols-3">
+        @foreach (Tool tool in Tools)
+        {
+            <a href="@tool.Href" class="group flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary/60 hover:bg-base-200/50">
+                <span class="flex size-10 items-center justify-center rounded-field bg-primary/10 text-primary">
+                    <UiIcon Name="@tool.Icon" Class="size-5" />
+                </span>
+                <span class="text-lg font-semibold">@tool.Title</span>
+                <span class="text-sm leading-relaxed text-base-content/70">@tool.Summary</span>
+                <span class="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium text-primary">
+                    @tool.Action
+                    <UiIcon Name="arrow-right" Class="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                </span>
+            </a>
+        }
+    </div>
+</section>
+
+<section class="mt-16 grid gap-8 rounded-box border border-base-300 bg-base-200/50 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center" aria-labelledby="install-heading">
+    <div class="min-w-0">
+        <h2 id="install-heading" class="text-2xl font-bold tracking-tight">Use it in your project</h2>
+        <p class="mt-2 max-w-xl text-base-content/70">One package, no native dependencies. It runs wherever .NET runs: servers, desktop, containers and the browser.</p>
+        <div class="mt-5 flex max-w-xl items-center gap-2 rounded-field border border-base-300 bg-base-100 py-1.5 pl-4 pr-1.5">
+            <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-sm"><span class="select-none text-base-content/40" aria-hidden="true">$ </span>@InstallCommand</code>
+            <CopyButton Text="@InstallCommand" AriaLabel="Copy the install command" Class="btn btn-sm btn-ghost gap-1.5" />
+        </div>
+    </div>
+    <div class="flex flex-wrap gap-3">
+        <a href="@AppInfo.RepositoryUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline gap-2">
+            <UiIcon Name="github" />
+            GitHub<span class="sr-only"> (opens in a new tab)</span>
+        </a>
+        <a href="@AppInfo.NuGetUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline gap-2">
+            <UiIcon Name="package" />
+            NuGet<span class="sr-only"> (opens in a new tab)</span>
+        </a>
+    </div>
+</section>
+
+@code {
+    private const string InstallCommand = "dotnet add package MoretusPDF";
+
+    private static readonly (string Title, string Detail)[] Facts =
+    [
+        ("Fluent API", "compatible with QuestPDF code"),
+        ("Fully managed", "no native libraries to ship"),
+        ("Deterministic", "same input, same bytes"),
+        ("PDF/A-2b", "archival output on request"),
+        ("Merging", "with bookmarks, damaged files skipped"),
+        ("MIT licence", "free for any use"),
+    ];
+
+    private sealed record Tool(string Href, string Icon, string Title, string Summary, string Action);
+
+    private static readonly Tool[] Tools =
+    [
+        new("invoice", "invoice", "Invoice",
+            "Fill in a form and watch the PDF update as you type. VAT per rate, three languages, your logo. The draft stays in this browser.",
+            "Create an invoice"),
+        new("merge", "merge", "Merge PDFs",
+            "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
+            "Merge files"),
+        new("gallery", "gallery", "Gallery",
+            "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
+            "See the samples"),
+    ];
+
+    private GenerationResult? _result;
+    private string? _url;
+    private string? _error;
+    private bool _busy;
+
+    private async Task RunAsync()
+    {
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the spinner at this await; generation then holds the only WebAssembly thread
+        try
+        {
+            GenerationResult result = PdfGenerator.Generate(HelloSample.Create);
+            string url = await Interop.CreateObjectUrlAsync(result.Pdf);
+            await Interop.RevokeObjectUrlAsync(_url);
+            _url = url;
+            _result = result;
+            AppLog.Generated(Logger, "hello example", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "hello example");
+            _error = "MoretusPDF could not generate the example. Reload the page and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync("hello-moretuspdf.pdf", _result.Pdf);
+        }
+    }
+}

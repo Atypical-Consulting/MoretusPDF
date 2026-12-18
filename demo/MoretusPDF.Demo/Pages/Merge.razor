@@ -1,6 +1,438 @@
 @page "/merge"
+@using MoretusPDF.Demo.Documents.Generation
+@using MoretusPDF.Demo.Documents.Merging
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject ILogger<Merge> Logger
 
-<PageTitle>Merge · MoretusPDF Studio</PageTitle>
+<PageTitle>Merge PDFs · MoretusPDF Studio</PageTitle>
 
-<h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Merge PDFs</h1>
-<p class="mt-3 max-w-2xl text-base-content/70">Combine several PDF files into one, with a bookmark per file.</p>
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Merge PDFs</h1>
+    <p class="mt-2 text-base-content/70">
+        Combine PDF files into one, in the order you choose, with a bookmark per file.
+        The files are read by this page only: nothing is uploaded.
+    </p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- Files and options ---------- *@
+    <div class="min-w-0 space-y-6">
+        <label class="@($"relative flex cursor-pointer flex-col items-center gap-3 rounded-box border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {(_dragging ? "border-primary bg-primary/5" : "border-base-300 bg-base-100 hover:border-primary/50")}")"
+               @ondragenter="() => _dragging = true" @ondragleave="() => _dragging = false" @ondrop="() => _dragging = false">
+            <UiIcon Name="files" Class="size-10 text-primary" StrokeWidth="1.5" />
+            <span class="text-base font-semibold">Drop PDF files here</span>
+            <span class="text-sm text-base-content/60">or</span>
+            <span class="btn btn-primary btn-sm pointer-events-none gap-1.5" aria-hidden="true">
+                <UiIcon Name="upload" />
+                Choose PDFs
+            </span>
+            <span class="text-xs text-base-content/60">Up to @MaxFiles files, @Formatting.Bytes(MaxFileBytes) each.</span>
+            <InputFile OnChange="AddFilesAsync" multiple accept=".pdf,application/pdf" name="pdf-files"
+                       class="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="Choose PDF files to merge" />
+        </label>
+
+        @if (_rejections.Count > 0)
+        {
+            <ProblemAlert Warning="true" Title="@(_rejections.Count == 1 ? "One file was not added" : $"{_rejections.Count} files were not added")"
+                          OnDismiss="() => _rejections.Clear()">
+                <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+                    @foreach (string rejection in _rejections)
+                    {
+                        <li>@rejection</li>
+                    }
+                </ul>
+            </ProblemAlert>
+        }
+
+        <section aria-labelledby="files-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="files-heading" class="text-lg font-semibold">
+                    Files <span class="text-base-content/50 font-normal tabular-nums">(@_files.Count)</span>
+                </h2>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="AddSamples" disabled="@(!Fonts.IsReady)">
+                        <UiIcon Name="sparkle" />
+                        Try with sample files
+                    </button>
+                    @if (_files.Count > 0)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="ClearFiles">
+                            <UiIcon Name="trash" />
+                            Clear
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (_files.Count == 0)
+            {
+                <div class="mt-3 flex flex-col items-center gap-2 rounded-box border border-base-300 bg-base-200/40 px-6 py-8 text-center">
+                    <p class="font-medium">No files yet</p>
+                    <p class="max-w-sm text-sm text-base-content/60">
+                        Add PDFs above, or try the sample files: two generated documents and one damaged scan, to see how the merge handles it.
+                    </p>
+                </div>
+            }
+            else
+            {
+                <ol class="mt-3 space-y-2">
+                    @foreach ((MergeFile file, int index) in _files.Select((file, index) => (file, index)).ToList())
+                    {
+                        int number = index + 1;
+                        <li @key="file" class="rounded-box border border-base-300 bg-base-100 p-3">
+                            <div class="flex items-start gap-3">
+                                <span class="mt-1 w-5 shrink-0 text-right text-sm tabular-nums text-base-content/50" aria-hidden="true">@number</span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm font-medium" title="@file.FileName">@file.FileName</p>
+                                    <p class="text-xs text-base-content/60">@Formatting.Bytes(file.Data.LongLength)</p>
+                                </div>
+                                <div class="flex shrink-0">
+                                    <button type="button" id="@($"{file.Id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
+                                            @onclick="() => Move(index, -1)" aria-label="@($"Move {file.FileName} up")" title="Move up">
+                                        <UiIcon Name="up" />
+                                    </button>
+                                    <button type="button" id="@($"{file.Id}-down")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == _files.Count - 1)"
+                                            @onclick="() => Move(index, 1)" aria-label="@($"Move {file.FileName} down")" title="Move down">
+                                        <UiIcon Name="down" />
+                                    </button>
+                                    <button type="button" class="btn btn-ghost btn-sm btn-square hover:text-error"
+                                            @onclick="() => Remove(index)" aria-label="@($"Remove {file.FileName}")" title="Remove">
+                                        <UiIcon Name="x" />
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-2 sm:pl-8">
+                                <label for="@($"{file.Id}-title")" class="text-xs text-base-content/70">Bookmark title</label>
+                                <input id="@($"{file.Id}-title")" class="input input-sm mt-1 w-full" value="@file.Title"
+                                       placeholder="@Path.GetFileNameWithoutExtension(file.FileName)" @oninput="e => SetTitle(file, e)" autocomplete="off" />
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="options-heading">
+            <h2 id="options-heading" class="text-base font-semibold">Options</h2>
+            <div class="mt-3 space-y-3">
+                <Switch Label="Add a cover page" Color="Color.Primary" @bind-Value="_addCover" @bind-Value:after="Changed" aria-describedby="cover-help" name="cover-page" />
+                <p id="cover-help" class="-mt-1 pl-14 text-xs text-base-content/60">
+                    A generated first page with the title and the list of merged files. Every file then gets its own bookmark.
+                </p>
+                @if (_addCover)
+                {
+                    <FormText Label="Cover title" @bind-Value="_coverTitle" @bind-Value:after="Changed" Placeholder="@MergeOptions.DefaultCoverTitle" />
+                }
+            </div>
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+                <button type="button" class="btn btn-primary gap-1.5" @onclick="MergeAsync" disabled="@(_files.Count == 0 || _busy || !Fonts.IsReady)"
+                        aria-describedby="merge-help">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                        <span>Merging…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="merge" />
+                        <span>Merge @(_files.Count switch { 0 => "files", 1 => "1 file", _ => $"{_files.Count} files" })</span>
+                    }
+                </button>
+                <p id="merge-help" class="text-xs text-base-content/60">
+                    @(_files.Count == 0 ? "Add at least one readable PDF to merge." : "Unreadable files are skipped and listed; they never break the merge.")
+                </p>
+            </div>
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="merge-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                @if (_result is not null && _resultVersion != _version)
+                {
+                    <span class="badge badge-sm badge-warning badge-soft">Files changed: merge again</span>
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                <UiIcon Name="download" />
+                Download merged.pdf
+            </button>
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="Nothing could be merged" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_result is not null && _outcome is not null)
+            {
+                <p class="flex items-center gap-2 text-sm">
+                    <UiIcon Name="check" Class="size-4 text-success" />
+                    <span>
+                        Merged @_outcome.IncludedCount of @_mergedCount @(_mergedCount == 1 ? "file" : "files")@(_coverUsed ? " after a cover page" : string.Empty).
+                    </span>
+                </p>
+            }
+            @if (_skipped.Count > 0)
+            {
+                <div class="alert alert-soft alert-warning flex items-start gap-3 text-left">
+                    <UiIcon Name="warning" Class="mt-0.5 size-5 shrink-0" />
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">@(_skipped.Count == 1 ? "1 file was skipped" : $"{_skipped.Count} files were skipped")</p>
+                        <p class="text-sm">A damaged file never breaks the merge: the others are combined and this list says why each skipped file was left out.</p>
+                        <ul class="mt-2 space-y-1 text-sm">
+                            @foreach (MergeSkip skip in _skipped)
+                            {
+                                <li class="break-words"><span class="font-medium">@skip.FileName</span>: @FriendlyReason(skip.Reason)</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="Merged PDF preview" BusyLabel="Merging…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="merge" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Add files and press Merge: the combined PDF appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Merged in" />
+    </section>
+</div>
+
+@code {
+    private const int MaxFiles = 30;
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    private sealed class MergeFile(string id, string fileName, byte[] data, string title)
+    {
+        public string Id { get; } = id;
+
+        public string FileName { get; } = fileName;
+
+        public byte[] Data { get; } = data;
+
+        public string Title { get; set; } = title;
+    }
+
+    private readonly List<MergeFile> _files = [];
+    private readonly List<string> _rejections = [];
+    private int _nextId;
+    private bool _dragging;
+
+    private bool _addCover = true;
+    private string _coverTitle = string.Empty;
+
+    private bool _busy;
+    private int _version;
+    private int _resultVersion;
+    private GenerationResult? _result;
+    private MergeOutcome? _outcome;
+    private IReadOnlyList<MergeSkip> _skipped = [];
+    private int _mergedCount;
+    private bool _coverUsed;
+    private string? _error;
+    private string? _focusAfterRender;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRender is { } id)
+        {
+            _focusAfterRender = null;
+            await Interop.FocusAsync(id);
+        }
+    }
+
+    private void Changed() => _version++;
+
+    private MergeFile NewFile(string fileName, byte[] data, string title = "") => new($"pdf-{++_nextId}", fileName, data, title);
+
+    private async Task AddFilesAsync(InputFileChangeEventArgs e)
+    {
+        _dragging = false;
+        _rejections.Clear();
+        // Ask for every file so that extra ones can be named in the message instead of throwing.
+        IReadOnlyList<IBrowserFile> picked = e.GetMultipleFiles(int.MaxValue);
+        int skippedForCount = 0;
+        foreach (IBrowserFile file in picked)
+        {
+            if (_files.Count >= MaxFiles)
+            {
+                skippedForCount++;
+                continue;
+            }
+
+            bool looksLikePdf = file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+            if (!looksLikePdf)
+            {
+                _rejections.Add($"{file.Name} is not a PDF file.");
+                continue;
+            }
+
+            if (file.Size > MaxFileBytes)
+            {
+                _rejections.Add($"{file.Name} is {Formatting.Bytes(file.Size)}: the limit is {Formatting.Bytes(MaxFileBytes)} per file.");
+                continue;
+            }
+
+            try
+            {
+                await using Stream stream = file.OpenReadStream(MaxFileBytes);
+                using MemoryStream buffer = new((int)file.Size);
+                await stream.CopyToAsync(buffer);
+                _files.Add(NewFile(file.Name, buffer.ToArray()));
+                Changed();
+            }
+            catch (IOException exception)
+            {
+                AppLog.FileReadFailed(Logger, exception, file.Name);
+                _rejections.Add($"{file.Name} could not be read by the browser.");
+            }
+        }
+
+        if (skippedForCount > 0)
+        {
+            _rejections.Add($"{skippedForCount} more {(skippedForCount == 1 ? "file was" : "files were")} left out: up to {MaxFiles} files can be merged at once.");
+        }
+    }
+
+    private void AddSamples()
+    {
+        try
+        {
+            foreach (MergeInput input in MergeSamples.Create())
+            {
+                if (_files.Count >= MaxFiles)
+                {
+                    break;
+                }
+
+                _files.Add(NewFile(input.FileName, input.Data, input.Title ?? string.Empty));
+            }
+
+            Changed();
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "sample files");
+            _error = "The sample files could not be generated. Reload the page and try again.";
+        }
+    }
+
+    private void ClearFiles()
+    {
+        _files.Clear();
+        _rejections.Clear();
+        Changed();
+    }
+
+    private void SetTitle(MergeFile file, ChangeEventArgs e)
+    {
+        file.Title = e.Value as string ?? string.Empty;
+        Changed();
+    }
+
+    private void Move(int index, int delta)
+    {
+        int target = index + delta;
+        if (target < 0 || target >= _files.Count)
+        {
+            return;
+        }
+
+        MergeFile file = _files[index];
+        (_files[index], _files[target]) = (_files[target], file);
+        bool atEdge = target == 0 || target == _files.Count - 1;
+        string button = delta < 0 ? (atEdge ? "down" : "up") : (atEdge ? "up" : "down");
+        _focusAfterRender = $"{file.Id}-{button}";
+        Changed();
+    }
+
+    private void Remove(int index)
+    {
+        _files.RemoveAt(index);
+        _focusAfterRender = _files.Count == 0 ? null : $"{_files[Math.Min(index, _files.Count - 1)].Id}-title";
+        Changed();
+    }
+
+    private async Task MergeAsync()
+    {
+        if (_files.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; merging then holds the only WebAssembly thread
+
+        List<MergeInput> inputs = [.. _files.Select(file => new MergeInput(file.FileName, string.IsNullOrWhiteSpace(file.Title) ? null : file.Title, file.Data))];
+        MergeOptions options = new() { AddCoverPage = _addCover, CoverTitle = string.IsNullOrWhiteSpace(_coverTitle) ? MergeOptions.DefaultCoverTitle : _coverTitle };
+        int version = _version;
+        try
+        {
+            MergeOutcome? outcome = null;
+            GenerationResult result = PdfGenerator.Generate(() =>
+            {
+                outcome = PdfMergeService.Merge(inputs, options);
+                return outcome.Pdf;
+            });
+            _outcome = outcome;
+            _skipped = outcome?.Skipped ?? [];
+            _result = result;
+            _resultVersion = version;
+            _mergedCount = inputs.Count;
+            _coverUsed = options.AddCoverPage;
+            AppLog.Generated(Logger, "merge", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+        catch (MergeException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "merge");
+            _error = exception.Message;
+            _skipped = exception.Skipped;
+            _result = null;
+            _outcome = null;
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "merge");
+            _error = "MoretusPDF could not merge these files. Remove the last file you added and try again.";
+            _result = null;
+            _outcome = null;
+            _skipped = [];
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        _focusAfterRender = null;
+        await Interop.RevealAsync("merge-result");
+    }
+
+    // The merger reports "InvalidDataException: The page tree…": the exception name means nothing to a reader.
+    private static string FriendlyReason(string reason)
+    {
+        int colon = reason.IndexOf(": ", StringComparison.Ordinal);
+        bool typeName = colon > 0 && reason[..colon].EndsWith("Exception", StringComparison.Ordinal) && !reason[..colon].Contains(' ', StringComparison.Ordinal);
+        return typeName ? reason[(colon + 2)..] : reason;
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync("merged.pdf", _result.Pdf);
+        }
+    }
+}

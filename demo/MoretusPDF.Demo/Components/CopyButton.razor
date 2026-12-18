@@ -1,0 +1,67 @@
+@implements IDisposable
+@inject PdfInterop Interop
+
+@* Copies Text to the clipboard and says so for two seconds ("Copied"), in the button and to screen readers. *@
+<button type="button" class="@Class" @onclick="CopyAsync" aria-label="@(_state == CopyState.Idle ? AriaLabel : null)">
+    @if (_state == CopyState.Copied)
+    {
+        <UiIcon Name="check" Class="size-4 shrink-0 text-success" />
+        <span>Copied</span>
+    }
+    else if (_state == CopyState.Failed)
+    {
+        <UiIcon Name="alert" Class="size-4 shrink-0 text-error" />
+        <span>Copy failed</span>
+    }
+    else
+    {
+        <UiIcon Name="copy" />
+        <span class="@(ShowLabel ? null : "sr-only")">@Label</span>
+    }
+</button>
+<span class="sr-only" role="status">@(_state switch { CopyState.Copied => "Copied to the clipboard", CopyState.Failed => "The browser refused to copy: select the text and copy it by hand", _ => string.Empty })</span>
+
+@code {
+    private enum CopyState { Idle, Copied, Failed }
+
+    private CopyState _state;
+    private CancellationTokenSource? _reset;
+
+    /// <summary>The text to copy.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    [Parameter] public string Label { get; set; } = "Copy";
+
+    /// <summary>Accessible name while idle, when the visible label is not specific enough (e.g. "Copy the install command").</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    [Parameter] public bool ShowLabel { get; set; } = true;
+
+    [Parameter] public string Class { get; set; } = "btn btn-sm btn-ghost gap-1.5";
+
+    private async Task CopyAsync()
+    {
+        bool copied = await Interop.CopyTextAsync(Text);
+        _state = copied ? CopyState.Copied : CopyState.Failed;
+        _reset?.Cancel();
+        _reset?.Dispose();
+        _reset = new CancellationTokenSource();
+        CancellationToken token = _reset.Token;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(copied ? 2000 : 4000, token);
+            _state = CopyState.Idle;
+        }
+        catch (TaskCanceledException)
+        {
+            // Clicked again: the newer click owns the state.
+        }
+    }
+
+    public void Dispose()
+    {
+        _reset?.Cancel();
+        _reset?.Dispose();
+    }
+}

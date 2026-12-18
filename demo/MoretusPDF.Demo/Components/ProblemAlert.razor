@@ -1,0 +1,34 @@
+@* A friendly error or warning box: a title, a plain-language message, optional details and a dismiss button.
+   Never shows a stack trace: the pages log the exception to the console and pass only a message here.
+   daisyUI alert markup rather than DaisyBlazor's Alert, whose single <span> wrapper cannot hold a title, a list and a button. *@
+<div role="alert" class="@($"alert alert-soft {(Warning ? "alert-warning" : "alert-error")} flex items-start gap-3 text-left {Class}")">
+    <UiIcon Name="@(Warning ? "warning" : "alert")" Class="mt-0.5 size-5 shrink-0" />
+    <div class="min-w-0 flex-1">
+        <p class="font-semibold">@Title</p>
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p class="mt-0.5 text-sm break-words">@Message</p>
+        }
+        @ChildContent
+    </div>
+    @if (OnDismiss.HasDelegate)
+    {
+        <button type="button" class="btn btn-ghost btn-xs btn-square -my-1" @onclick="OnDismiss" aria-label="Dismiss this message">
+            <UiIcon Name="x" />
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Message { get; set; }
+
+    [Parameter] public bool Warning { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}
