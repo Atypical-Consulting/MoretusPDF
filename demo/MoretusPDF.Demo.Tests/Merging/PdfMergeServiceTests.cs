@@ -2,6 +2,7 @@ using MoretusPDF.Demo.Documents.Merging;
 using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Outline;
+using MergeOptions = MoretusPDF.Demo.Documents.Merging.MergeOptions;
 
 namespace MoretusPDF.Demo.Tests.Merging;
 
@@ -219,10 +220,10 @@ public sealed class PdfMergeServiceTests
     }
 
     /// <summary>
-    /// Stands in for <see cref="PdfMerger.Merge"/> with real behaviour: every group whose document is one of
+    /// Stands in for <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup})"/> with real behaviour: every group whose document is one of
     /// <paramref name="doomed"/> (compared by reference) is handed to the real merger as garbage, so the real merger
     /// skips it late and reports its own <see cref="SkippedDocument.GroupIndex"/>. A PDF that passes
-    /// <see cref="PdfMerger.IsReadable(byte[])"/> and then fails in <see cref="PdfMerger.Merge"/> cannot be built from
+    /// <see cref="PdfMerger.IsReadable(byte[])"/> and then fails in <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup})"/> cannot be built from
     /// real bytes, because both run the same import, so this is the deterministic way to reach that path.
     /// </summary>
     private static Func<byte[], IEnumerable<MergeGroup>, MergeResult> FailingLate(params byte[][] doomed) =>

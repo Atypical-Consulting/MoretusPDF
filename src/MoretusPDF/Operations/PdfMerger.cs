@@ -8,7 +8,98 @@ namespace MoretusPDF.Operations;
 /// <param name="Separator">PDF whose pages are inserted before the group (for example one generated with MoretusPDF); null for none.</param>
 /// <param name="Documents">External PDFs, in order. Unreadable ones are skipped and reported.</param>
 /// <param name="Name">Optional label echoed in <see cref="SkippedDocument"/>; when set, the merged document gets a bookmark with this title pointing at the group's first page.</param>
-public sealed record MergeGroup(byte[]? Separator, IReadOnlyList<byte[]> Documents, string? Name = null);
+public sealed record MergeGroup(byte[]? Separator, IReadOnlyList<byte[]> Documents, string? Name = null)
+{
+    /// <summary>
+    /// External PDFs with their own page selection and rotation, in order. When set, they replace
+    /// <see cref="Documents"/>, and <see cref="SkippedDocument.Position"/> indexes this list.
+    /// </summary>
+    public IReadOnlyList<MergeDocument>? Items { get; init; }
+
+    /// <summary>A group whose documents each carry a page selection and a rotation.</summary>
+    /// <param name="separator">PDF whose pages are inserted before the group; null for none.</param>
+    /// <param name="items">External PDFs, in order. Unreadable ones, and ones a selected page is missing from, are skipped and reported.</param>
+    /// <param name="name">Optional label, as for <see cref="Name"/>.</param>
+    public static MergeGroup From(byte[]? separator, IReadOnlyList<MergeDocument> items, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return new MergeGroup(separator, [], name) { Items = items };
+    }
+}
+
+/// <summary>An external PDF to append, optionally limited to some of its pages and rotated.</summary>
+/// <param name="Pdf">The PDF. An unreadable one is skipped and reported.</param>
+/// <param name="Pages">Pages to take, in this order (repeats allowed); null for every page. A page outside the document makes it skipped and reported.</param>
+/// <param name="Rotation">Clockwise degrees added to each page's /Rotate (modulo 360): 0, 90, 180 or 270.</param>
+public sealed record MergeDocument(byte[] Pdf, PageSelection? Pages = null, int Rotation = 0)
+{
+    private readonly int rotation = PdfMerger.CheckRotation(Rotation, nameof(Rotation));
+
+    /// <summary>Clockwise degrees added to each page's /Rotate (modulo 360): 0, 90, 180 or 270.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Any other value.</exception>
+    public int Rotation
+    {
+        get => rotation;
+        init => rotation = PdfMerger.CheckRotation(value, nameof(Rotation));
+    }
+}
+
+/// <summary>What <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/> changes in the base document.</summary>
+public sealed record MergeOptions
+{
+    private readonly int baseRotation;
+
+    /// <summary>
+    /// Pages of the base document to keep, in this order (repeats allowed); null keeps every page.
+    /// Bookmarks and named destinations pointing at a page left out are dropped (the children of
+    /// such a bookmark take its place), and so are the targets of links that point at one.
+    /// </summary>
+    public PageSelection? BasePages { get; init; }
+
+    /// <summary>Clockwise degrees added to the /Rotate of every kept base page (modulo 360): 0, 90, 180 or 270.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Any other value.</exception>
+    public int BaseRotation
+    {
+        get => baseRotation;
+        init => baseRotation = PdfMerger.CheckRotation(value, nameof(BaseRotation));
+    }
+
+    /// <summary>Changes to the document information dictionary; null keeps the base document's as it is.</summary>
+    public DocumentInfoOverride? Info { get; init; }
+}
+
+/// <summary>
+/// Changes to the document information dictionary of a merge result. For each field, null keeps
+/// the base document's value, an empty string removes the entry, and any other text replaces it.
+/// The merge result never carries the base document's XMP metadata packet, so the information
+/// dictionary is the whole of its document metadata.
+/// </summary>
+public sealed record DocumentInfoOverride
+{
+    /// <summary>The /Title entry.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>The /Author entry.</summary>
+    public string? Author { get; init; }
+
+    /// <summary>The /Subject entry.</summary>
+    public string? Subject { get; init; }
+
+    /// <summary>The /Keywords entry.</summary>
+    public string? Keywords { get; init; }
+
+    /// <summary>The /Creator entry.</summary>
+    public string? Creator { get; init; }
+
+    /// <summary>The /Producer entry.</summary>
+    public string? Producer { get; init; }
+
+    /// <summary>
+    /// Drops the base document's whole information dictionary (and any metadata packet) first: the
+    /// fields set here are then the only entries written, and none at all leaves no dictionary.
+    /// </summary>
+    public bool ClearAll { get; init; }
+}
 
 /// <summary>An external PDF left out of the merge.</summary>
 /// <param name="GroupIndex">Zero-based index of the group.</param>
@@ -33,10 +124,22 @@ public static class PdfMerger
     /// fails the merge: it is skipped and reported. Output is deterministic for the same inputs.
     /// </summary>
     /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
-    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups)
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups) => Merge(basePdf, groups, new MergeOptions());
+
+    /// <summary>
+    /// Appends groups of external PDFs after <paramref name="basePdf"/>, as
+    /// <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> does, with <paramref name="options"/>
+    /// choosing the base pages to keep, their rotation and the information dictionary. Pages are
+    /// copied whole: links, annotations and form fields stay. Output is deterministic for the same
+    /// inputs.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="MergeOptions.BasePages"/> names a page the base document does not have.</exception>
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options)
     {
         ArgumentNullException.ThrowIfNull(basePdf);
         ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(options);
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
@@ -45,15 +148,28 @@ public static class PdfMerger
         List<OutlineItem> outline = [];
         string destinations = string.Empty;
         OptionalContent layers = new();
+        string? outside = null;
 
         int? info = Import(basePdf, "base document", keepNamedDestinations: true, importer =>
         {
-            pages.AddRange(importer.ImportPages(pagesId));
+            IReadOnlyList<int>? selected = null;
+            if (options.BasePages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out string reason))
+            {
+                outside = reason;
+                return null;
+            }
+
+            pages.AddRange(importer.ImportPages(pagesId, selected, options.BaseRotation));
             outline.AddRange(importer.ImportOutline());
             destinations = importer.ImportNamedDestinations();
             layers.Append(importer.ImportOptionalContent());
-            return importer.ImportInfo();
+            return options.Info is DocumentInfoOverride overrides ? importer.ImportInfo(overrides) : importer.ImportInfo();
         });
+
+        if (outside is not null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), $"The base page selection does not fit the base document: {outside}");
+        }
 
         int groupIndex = 0;
         foreach (MergeGroup group in groups)
@@ -69,10 +185,11 @@ public static class PdfMerger
                 }));
             }
 
-            for (int position = 0; position < group.Documents.Count; position++)
+            IReadOnlyList<MergeDocument> items = group.Items ?? [.. group.Documents.Select(pdf => new MergeDocument(pdf))];
+            for (int position = 0; position < items.Count; position++)
             {
                 int mark = writer.Count;
-                if (TryImport(group.Documents[position], writer, pagesId, layers, out IReadOnlyList<int> imported, out string reason))
+                if (TryImport(items[position], writer, pagesId, layers, out IReadOnlyList<int> imported, out string reason))
                 {
                     pages.AddRange(imported);
                 }
@@ -129,22 +246,22 @@ public static class PdfMerger
         return $" /Outlines {root} 0 R";
     }
 
-    /// <summary>True when <see cref="Merge"/> would include this PDF (same filter).</summary>
+    /// <summary>True when <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> would include this PDF (same filter).</summary>
     public static bool IsReadable(byte[] pdf) => IsReadable(pdf, out _);
 
-    /// <summary>True when <see cref="Merge"/> would include this PDF; otherwise gives the reason.</summary>
+    /// <summary>True when <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> would include this PDF; otherwise gives the reason.</summary>
     public static bool IsReadable(byte[] pdf, out string? reason)
     {
-        bool readable = TryImport(pdf, new PdfWriter(), 0, null, out _, out string why);
+        bool readable = TryImport(new MergeDocument(pdf), new PdfWriter(), 0, null, out _, out string why);
         reason = readable ? null : why;
         return readable;
     }
 
-    private static bool TryImport(byte[]? pdf, PdfWriter writer, int pagesId, OptionalContent? layers, out IReadOnlyList<int> pages, out string reason)
+    private static bool TryImport(MergeDocument? document, PdfWriter writer, int pagesId, OptionalContent? layers, out IReadOnlyList<int> pages, out string reason)
     {
         pages = [];
         reason = string.Empty;
-        if (pdf is null || pdf.Length == 0)
+        if (document?.Pdf is not { Length: > 0 } pdf)
         {
             reason = "Empty document.";
             return false;
@@ -153,7 +270,13 @@ public static class PdfMerger
         try
         {
             using PdfImporter importer = new(pdf, writer);
-            pages = importer.ImportPages(pagesId);
+            IReadOnlyList<int>? selected = null;
+            if (document.Pages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out reason))
+            {
+                return false;
+            }
+
+            pages = importer.ImportPages(pagesId, selected, document.Rotation);
             OptionalContent found = importer.ImportOptionalContent();
             layers?.Append(found);
             return true;
@@ -174,4 +297,9 @@ public static class PdfMerger
         PdfDocumentEncryptedException => "The document is encrypted and requires a password.",
         _ => $"{exception.GetType().Name}: {exception.Message}",
     };
+
+    /// <summary>Returns a rotation that is 0, 90, 180 or 270; throws for any other value.</summary>
+    internal static int CheckRotation(int value, string name) => value is 0 or 90 or 180 or 270
+        ? value
+        : throw new ArgumentOutOfRangeException(name, value, "The rotation must be 0, 90, 180 or 270 degrees.");
 }
