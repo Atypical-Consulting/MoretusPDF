@@ -14,4 +14,7 @@ public static partial class AppLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Generated {What}: {Pages} page(s), {Size} bytes in {Milliseconds} ms.")]
     public static partial void Generated(ILogger logger, string what, int pages, long size, double milliseconds);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Downloading or registering the PDF fonts failed.")]
+    public static partial void FontsFailed(ILogger logger, Exception exception);
 }

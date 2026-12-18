@@ -182,12 +182,14 @@ else
                             string? quantityError = FieldError($"{id}-quantity");
                             string? priceError = FieldError($"{id}-price");
                             <li @key="line" class="rounded-box border border-base-300 bg-base-100 p-3">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-6 shrink-0 text-right text-sm tabular-nums text-base-content/50" aria-hidden="true">@number</span>
+                                @* On a phone the description takes the whole first row and the buttons wrap below it, right-aligned
+                                   (same order as the DOM, so tabbing follows what is seen); from sm up, one row. *@
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="w-6 shrink-0 text-right text-sm tabular-nums text-base-content/60" aria-hidden="true">@number</span>
                                     <label for="@($"{id}-description")" class="sr-only">Description, line @number</label>
-                                    <input id="@($"{id}-description")" class="input input-sm min-w-0 flex-1" placeholder="What you are invoicing"
+                                    <input id="@($"{id}-description")" class="input input-sm min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0" placeholder="What you are invoicing"
                                            value="@line.Description" @oninput="e => SetDescription(line, e)" autocomplete="off" />
-                                    <div class="flex shrink-0">
+                                    <div class="ml-auto flex shrink-0">
                                         <button type="button" id="@($"{id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
                                                 @onclick="() => MoveLine(index, -1)" aria-label="@($"Move line {number} up")" title="Move up">
                                             <UiIcon Name="up" />
@@ -273,7 +275,7 @@ else
                         @foreach (VatBreakdown vat in totals.ByRate)
                         {
                             <div class="flex justify-between gap-4">
-                                <dt class="text-base-content/70">VAT @culture.FormatRate(vat.Rate) <span class="text-base-content/50">on @culture.FormatAmount(vat.NetBase, _invoice.Currency)</span></dt>
+                                <dt class="text-base-content/70">VAT @culture.FormatRate(vat.Rate) <span class="text-base-content/60">on @culture.FormatAmount(vat.NetBase, _invoice.Currency)</span></dt>
                                 <dd class="tabular-nums">@culture.FormatAmount(vat.VatAmount, _invoice.Currency)</dd>
                             </div>
                         }
@@ -363,6 +365,7 @@ else
                             Update
                         </button>
                     }
+                    <FontLoadingHint />
                     <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady)">
                         @if (_downloadAfter)
                         {
@@ -507,6 +510,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Fonts.Changed += OnFontsChanged;
         string? json = null;
         try
         {
@@ -558,6 +562,9 @@ else
             await GenerateAsync();
         }
     }
+
+    // The Download button follows the font state.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 
     // ---------- Editing ----------
 
@@ -1039,14 +1046,28 @@ else
             return;
         }
 
-        if (!Fonts.IsReady)
-        {
-            return;
-        }
-
         _generating = true;
         try
         {
+            if (!Fonts.IsReady)
+            {
+                // The first preview waits for the fonts ("Updating…"); edits made meanwhile fold into the run below.
+                Render();
+                bool ready = await Fonts.WaitAsync();
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (!ready)
+                {
+                    // The layout shows why; the status badge leaves "Updating…".
+                    _generating = false;
+                    Render();
+                    return;
+                }
+            }
+
             do
             {
                 _pending = false;
@@ -1149,6 +1170,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        Fonts.Changed -= OnFontsChanged;
         _debounce?.Cancel();
         _debounce?.Dispose();
         try

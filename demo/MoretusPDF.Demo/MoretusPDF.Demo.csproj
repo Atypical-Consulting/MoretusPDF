@@ -22,6 +22,24 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Only the Merge page reads PDFs with PdfPig (CodePages is used by PdfPig alone): App.razor loads these
+         when the router goes to /merge, so they are not part of the boot download. Webcil names (.wasm). -->
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Core.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Fonts.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Package.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokenization.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="UglyToad.PdfPig.Tokens.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Text.Encoding.CodePages.wasm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The branch the site is built from, shown in the footer (AppInfo.Branch): the Pages workflow passes
+         -p:SourceBranch=<branch>. A local build leaves it out, and the footer shows the version instead. -->
+    <AssemblyMetadata Include="SourceBranch" Value="$(SourceBranch)" Condition="'$(SourceBranch)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The dialog host opens components reflectively (DaisyBlazor docs site does the same). -->
     <TrimmerRootAssembly Include="DaisyBlazor.Components" />
   </ItemGroup>

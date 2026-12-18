@@ -12,11 +12,9 @@ builder.Services.AddDaisyBlazor(options => options.DefaultButtonVariant = Varian
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<PdfInterop>();
 
-// MoretusPDF has no built-in font: fetch the app's own font files and register them before the first render.
-// A failure does not stop the app; the layout shows the error instead.
-using (HttpClient http = new() { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) })
-{
-    builder.Services.AddSingleton(await FontStatus.LoadAsync(http));
-}
+// MoretusPDF has no built-in font: the app downloads its own. Nothing font-related runs before the first render:
+// MainLayout starts the download once it is on screen, and pages wait for FontStatus before generating.
+builder.Services.AddSingleton(services =>
+    new FontStatus(new Uri(builder.HostEnvironment.BaseAddress), services.GetRequiredService<ILogger<FontStatus>>()));
 
 await builder.Build().RunAsync();
