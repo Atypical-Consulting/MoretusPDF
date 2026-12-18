@@ -21,7 +21,7 @@ public sealed partial class SiteRoutesTests
 
         string[] listed = SiteFiles.Routes().Select(route => route.Route).Order(StringComparer.Ordinal).ToArray();
 
-        Assert.Equal(["/", "/csv-to-pdf", "/gallery", "/images-to-pdf", "/inspect", "/invoice", "/markdown-to-pdf", "/merge", "/metadata", "/organize", "/page-layout", "/page-numbers"], pageRoutes);
+        Assert.Equal(["/", "/csv-to-pdf", "/gallery", "/images-to-pdf", "/inspect", "/invoice", "/mail-merge", "/markdown-to-pdf", "/merge", "/metadata", "/organize", "/page-layout", "/page-numbers"], pageRoutes);
         Assert.Equal(pageRoutes, listed);
     }
 

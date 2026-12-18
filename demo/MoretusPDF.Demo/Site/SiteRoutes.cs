@@ -42,6 +42,9 @@ public static class SiteRoutes
     public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
 
     public static SiteRoute CsvToPdf { get; } = Read("/csv-to-pdf");
+
+    public static SiteRoute MailMerge { get; } = Read("/mail-merge");
+
     public static SiteRoute Organize { get; } = Read("/organize");
 
     private static SiteRoute Read(string route) => new(

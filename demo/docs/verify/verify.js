@@ -109,7 +109,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -592,6 +592,61 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (csv to pdf)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'csv-to-pdf-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  });
+
+  // Mail merge: a deep link, the sample (3 people, a logo), the row stepper and its live preview, a missing column
+  // reported before generation, then one PDF and a ZIP of one PDF per row. Nothing is uploaded, PdfPig is not loaded.
+  await step('mail merge', async () => {
+    const lazyBefore = lazy.length;
+    await page.goto(`${base}/MoretusPDF/mail-merge`);
+    await page.getByRole('button', { name: /try with a sample/i }).first().waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /try with a sample/i }).first().click();
+    await page.locator('[data-testid="merge-summary"]').waitFor({ timeout: 10000 });
+    check('mail merge reads 3 rows and names the columns', /3 rows/.test(await page.locator('[data-testid="merge-summary"]').innerText()) && /\{course\}/.test(await page.locator('[data-testid="merge-summary"]').innerText()));
+    await page.locator('[data-testid="merge-status"]', { hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    check('mail merge previews the first row', /Row 1 of 3/.test(await page.locator('[data-testid="row-position"]').innerText()));
+    await page.getByRole('button', { name: /next row/i }).click();
+    check('mail merge steps to the second row', /Row 2 of 3/.test(await page.locator('[data-testid="row-position"]').innerText()));
+    await page.locator('[data-testid="merge-status"]', { hasText: 'Up to date' }).waitFor({ timeout: 30000 });
+    check('mail merge shows the C# of the template', /Fill\(/.test(await page.locator('section[aria-labelledby="code-heading"] code').last().innerText()));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'mail-merge.png'), fullPage: true });
+
+    // An unknown column is reported, and creating is refused until it is fixed.
+    await page.locator('#mail-body').fill('Dear {nom}, {name}');
+    await page.getByText(/columns the data does not have/i).first().waitFor({ timeout: 10000 });
+    check('mail merge reports the unknown column and blocks creating', /\{nom\}/.test(await page.locator('main').innerText()) && await page.getByRole('button', { name: /^create pdf/i }).isDisabled());
+    await page.locator('#mail-body').fill('Dear {name}, you scored {score}.');
+    await page.getByRole('button', { name: /^create pdf/i }).waitFor({ timeout: 10000 });
+
+    await page.getByRole('button', { name: /^create pdf/i }).click();
+    await page.locator('[data-testid="merge-result"]').getByText(/3 pages/).waitFor({ timeout: 30000 });
+    const [pdfDownload] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^merged\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download merged\.pdf/i }).click(),
+    ]);
+    const pdfFile = path.join(shots, '..', 'merged.pdf');
+    await pdfDownload.saveAs(pdfFile);
+    check('mail merge download is a PDF', fs.readFileSync(pdfFile).subarray(0, 5).toString() === '%PDF-');
+
+    await page.getByLabel('Make').selectOption({ label: 'A ZIP with one PDF per row' });
+    await page.getByRole('button', { name: /^create zip/i }).click();
+    await page.locator('[data-testid="merge-result"]').getByText(/3 PDFs in a ZIP/).waitFor({ timeout: 30000 });
+    const [zipDownload] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^merged\.zip$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download merged\.zip/i }).click(),
+    ]);
+    const zipFile = path.join(shots, '..', 'merged.zip');
+    await zipDownload.saveAs(zipFile);
+    const entries = require('child_process').execFileSync('unzip', ['-Z1', zipFile]).toString().trim().split('\n');
+    check('mail merge ZIP has one PDF per row named from the column', entries.length === 3 && entries[0] === 'Ada Lovelace.pdf' && entries[2] === 'Linus T-orvalds.pdf', entries.join(' | '));
+    check('mail merge does not load PdfPig', lazy.length === lazyBefore, lazy.slice(lazyBefore).join(', '));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (mail merge)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'mail-merge-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 
