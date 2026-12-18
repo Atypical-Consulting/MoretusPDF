@@ -44,6 +44,7 @@ public static class PageOverlay
         ArgumentNullException.ThrowIfNull(overlay);
 
         IReadOnlyList<PageDimensions> pages = Measure(pdf);
+        Exception? overlayFailure = null;
         Document document = Document.Create(container =>
         {
             for (int index = 0; index < pages.Count; index++)
@@ -57,13 +58,33 @@ public static class PageOverlay
                     page.Content().Layers(layers =>
                     {
                         layers.PrimaryLayer().PdfPage(pdf, pageNumber);
-                        layers.Layer().Element(layer => overlay(layer, pageNumber, pages.Count));
+                        layers.Layer().Element(layer =>
+                        {
+                            try
+                            {
+                                overlay(layer, pageNumber, pages.Count);
+                            }
+                            catch (Exception exception)
+                            {
+                                overlayFailure = exception;
+                                throw;
+                            }
+                        });
                     });
                 });
             }
         });
 
-        return (metadata is null ? document : document.WithMetadata(metadata)).GeneratePdf();
+        try
+        {
+            return (metadata is null ? document : document.WithMetadata(metadata)).GeneratePdf();
+        }
+        catch (ArgumentOutOfRangeException exception) when (overlayFailure is null)
+        {
+            // PdfPig counted more pages than the importer can find: the file is not one this tool can read. A failure
+            // of the caller's overlay is left alone.
+            throw new InvalidDataException("This file is not a PDF that can be read: its page count is inconsistent.", exception);
+        }
     }
 
     /// <summary>
