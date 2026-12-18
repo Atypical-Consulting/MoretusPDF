@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Demo
+
+- MoretusPDF Studio (`demo/`), a Blazor WebAssembly app styled with DaisyBlazor and published to GitHub Pages at https://atypical-consulting.github.io/MoretusPDF/. It generates and merges PDFs in the browser, so nothing is uploaded. It has an invoice generator (live preview, EN/FR/NL, VAT breakdown, SVG or raster logo, PDF/A-2b, JSON import and export), a PDF merger that lists skipped files with their reason, and a gallery of samples with their C# source. The demo has its own solution (`demo/MoretusPDF.Demo.slnx`), tests and workflow (`.github/workflows/demo.yml`), and the library's build and CI are unchanged.
+
 ### Performance
 
 - Text layout and drawing allocate about half as much, and the output bytes are unchanged. On the benchmark's justified report, the 5-page document goes from 12,953 KB to about 6,760 KB allocated (-49 %) and the 300-paragraph one from 122,983 KB to about 62,130 KB (-49 %); Gen2 collections on the small report drop from 375 to 16 per 1,000 runs. Numbers and the content stream are written without temporary strings, and static text keeps its laid-out lines between the two layout passes.

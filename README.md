@@ -6,6 +6,8 @@ PDF generation and manipulation for .NET, **MIT licensed, with no commercial lic
 
 The library is named after Jan Moretus, the printer who took over Christophe Plantin's workshop in Antwerp.
 
+**Live demo: [MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/)**, an invoice generator, a PDF merger and a gallery of samples. It runs MoretusPDF in your browser with Blazor WebAssembly, so nothing is uploaded.
+
 - **QuestPDF-style fluent API.** To port code, replace `QuestPDF.` with `MoretusPDF.` in the `using` directives. [docs/porting-from-questpdf.md](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/docs/porting-from-questpdf.md) lists what maps one to one, what behaves differently and what does not exist.
 - **Fully managed.** MoretusPDF writes the PDF itself, with no native library, no temporary file and no system font lookup. It runs in read-only Linux containers. The only dependency is PdfPig, used to read existing PDFs.
 - **Deterministic.** The same input and the same `TimeProvider` produce identical bytes. The system clock is never read, no random identifier is used, and resource names (fonts, images, opacity states) are assigned in a fixed order.
@@ -149,6 +151,24 @@ bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as M
 
 Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow translated, rotated, scaled and flipped content, whether `Hyperlink` is set inside or outside the transform.
 
+## Demo app
+
+[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. It has three tools:
+
+- **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo and a PDF/A-2b option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
+- **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
+- **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
+
+Each tool reports the generation time, size, page count and SHA-256 prefix of the PDF. The demo references `src/MoretusPDF` directly, so it always shows the current `main`. It has its own solution, so it is not part of the library's build:
+
+```bash
+dotnet run --project demo/MoretusPDF.Demo                # then open the URL it prints
+dotnet test --solution demo/MoretusPDF.Demo.slnx
+```
+
+The first build downloads the standalone Tailwind CLI that DaisyBlazor uses to compile the CSS. Node is not needed. `.github/workflows/demo.yml` builds, tests and publishes the app on pull requests, and deploys it to GitHub Pages from `main`.
+`demo/docs/verify/verify.js` drives the published app with Playwright under `/MoretusPDF/` and takes the screenshots in `demo/docs/screenshots`.
+
 ## Performance
 
 On an Apple M1 Max with .NET 10, MoretusPDF generates the same report and invoice documents as QuestPDF 2026.9.2 in comparable time: faster on the larger documents, slower on a 5-page report. Being fully managed, it allocates more managed memory; QuestPDF's native memory is not counted. The benchmark, its method and its limits are in [benchmarks/MoretusPDF.Benchmarks](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/benchmarks/MoretusPDF.Benchmarks).
@@ -205,6 +225,15 @@ Benchmark-only packages (`benchmarks/`, not shipped):
 |---|---|---|
 | [BenchmarkDotNet](https://github.com/dotnet/BenchmarkDotNet) | MIT | Measuring generation time and allocations |
 | [QuestPDF](https://github.com/QuestPDF/QuestPDF) | QuestPDF licence (Community tier used here) | The comparison point; no QuestPDF code is used by the library |
+
+Demo-only packages (`demo/`, not shipped):
+
+| Package | Licence | Used for |
+|---|---|---|
+| [DaisyBlazor.Components](https://github.com/phmatray/daisyblazor) | MIT | UI components and the Tailwind/daisyUI CSS pipeline of MoretusPDF Studio |
+| Microsoft.AspNetCore.Components.WebAssembly | MIT | Blazor WebAssembly runtime |
+
+The demo serves Roboto (Apache-2.0) and Source Sans 3 (SIL OFL 1.1), copied from the test assets with their licences in `demo/MoretusPDF.Demo/wwwroot/fonts`.
 
 Test assets (`tests/MoretusPDF.Tests/Assets`, each folder has a README with provenance):
 
