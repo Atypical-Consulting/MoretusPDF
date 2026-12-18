@@ -1,0 +1,717 @@
+@page "/watermark"
+@using System.Globalization
+@using MoretusPDF.Demo.Documents.Overlay
+@using MoretusPDF.Demo.Documents.Tools
+@implements IAsyncDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+@inject IJSRuntime Js
+@inject ILogger<Watermark> Logger
+
+<SiteHead Route="SiteRoutes.Watermark" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Watermark.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Watermark.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- File and settings ---------- *@
+    <div class="min-w-0 space-y-6">
+        <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="stamp-notice">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
+            <div class="space-y-1 text-sm">
+                <p>
+                    A visual signature is only a picture: it is <strong>not a digital signature</strong> and proves nothing about who signed.
+                </p>
+                <p>
+                    The pages are redrawn to stamp them: their text, vectors and images are kept, but <strong>links, form fields and annotations of the
+                    source are not</strong>. Nothing is uploaded.
+                </p>
+            </div>
+        </div>
+
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="MaxFileBytes"
+                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose the PDF to stamp" Name="pdf-file"
+                      OnFilesAdded="files => { SetSource(files.FirstOrDefault()); }" />
+
+        <section aria-labelledby="source-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="source-heading" class="text-lg font-semibold">PDF</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <FontLoadingHint />
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample" disabled="@(!Fonts.IsReady)">
+                        <UiIcon Name="sparkle" />
+                        Try with a sample PDF
+                    </button>
+                </div>
+            </div>
+            @if (_source is null)
+            {
+                <p class="mt-2 text-sm text-base-content/60">No PDF yet.</p>
+            }
+            else
+            {
+                <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="source-info">
+                    <span class="min-w-0 truncate font-medium" title="@_source.Name">@_source.Name</span>
+                    <span class="text-base-content/60">@Formatting.Bytes(_source.Size) · @_sourcePages @(_sourcePages == 1 ? "page" : "pages")</span>
+                </p>
+            }
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" class="text-base font-semibold">Stamp</h2>
+
+            <div class="join mt-3 w-full" role="radiogroup" aria-label="What to do">
+                <button type="button" role="radio" aria-checked="@(_mode == Mode.Watermark)" id="mode-watermark"
+                        class="btn join-item flex-1 @(_mode == Mode.Watermark ? "btn-primary" : "btn-outline")" @onclick="() => SetMode(Mode.Watermark)">
+                    Watermark
+                </button>
+                <button type="button" role="radio" aria-checked="@(_mode == Mode.Sign)" id="mode-sign"
+                        class="btn join-item flex-1 @(_mode == Mode.Sign ? "btn-primary" : "btn-outline")" @onclick="() => SetMode(Mode.Sign)">
+                    Sign
+                </button>
+            </div>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="flex flex-col gap-1 text-sm sm:col-span-2">
+                    Pages
+                    <input id="pages" name="pages" type="text" class="input input-sm w-full @(PagesError is not null ? "input-error" : null)" autocomplete="off" spellcheck="false"
+                           placeholder="all, or 1-3,5" aria-invalid="@(PagesError is not null ? "true" : null)" aria-describedby="@(PagesError is not null ? "pages-error" : "pages-help")"
+                           value="@_pages" @oninput="e => { _pages = e.Value as string ?? string.Empty; Changed(); }" />
+                    @if (PagesError is not null)
+                    {
+                        <span id="pages-error" class="text-xs text-error">@PagesError</span>
+                    }
+                    else
+                    {
+                        <span id="pages-help" class="text-xs text-base-content/60">Use <code>all</code>, or page numbers and ranges such as <code>1-3,5</code>.</span>
+                    }
+                </label>
+            </div>
+
+            @if (_mode == Mode.Watermark)
+            {
+                <div class="join mt-4" role="radiogroup" aria-label="Watermark kind">
+                    <button type="button" role="radio" aria-checked="@(_watermarkKind == StampKind.Text)" id="kind-text"
+                            class="btn btn-sm join-item @(_watermarkKind == StampKind.Text ? "btn-neutral" : "btn-outline")" @onclick="() => SetWatermarkKind(StampKind.Text)">
+                        Text
+                    </button>
+                    <button type="button" role="radio" aria-checked="@(_watermarkKind == StampKind.Image)" id="kind-image"
+                            class="btn btn-sm join-item @(_watermarkKind == StampKind.Image ? "btn-neutral" : "btn-outline")" @onclick="() => SetWatermarkKind(StampKind.Image)">
+                        Image or SVG
+                    </button>
+                </div>
+
+                @if (_watermarkKind == StampKind.Text)
+                {
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <FormText Label="Text" @bind-Value="_text" @bind-Value:after="Changed" Placeholder="CONFIDENTIAL" ErrorText="@TextError" />
+                        </div>
+                        <label class="flex flex-col gap-1 text-sm">
+                            Font size (points)
+                            <input id="font-size" name="font-size" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(SizeError is not null ? "input-error" : null)"
+                                   aria-invalid="@(SizeError is not null ? "true" : null)" aria-describedby="@(SizeError is not null ? "font-size-error" : null)"
+                                   value="@_sizeText" @oninput="e => { _sizeText = e.Value as string ?? string.Empty; Changed(); }" />
+                            @if (SizeError is not null)
+                            {
+                                <span id="font-size-error" class="text-xs text-error">@SizeError</span>
+                            }
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            Angle (degrees, counter-clockwise)
+                            <input id="angle" name="angle" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(AngleError is not null ? "input-error" : null)"
+                                   aria-invalid="@(AngleError is not null ? "true" : null)" aria-describedby="@(AngleError is not null ? "angle-error" : null)"
+                                   value="@_angleText" @oninput="e => { _angleText = e.Value as string ?? string.Empty; Changed(); }" />
+                            @if (AngleError is not null)
+                            {
+                                <span id="angle-error" class="text-xs text-error">@AngleError</span>
+                            }
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            Colour
+                            <input id="color" name="color" type="color" class="input input-sm w-full p-1" value="@_color" @oninput="e => { _color = e.Value as string ?? _color; Changed(); }" />
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            <span>Opacity: <span class="tabular-nums" id="opacity-value">@_opacityPercent%</span></span>
+                            <input id="opacity" name="opacity" type="range" min="5" max="100" step="5" class="range range-sm" value="@_opacityPercent"
+                                   @oninput="e => { _opacityPercent = int.TryParse(e.Value as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out int percent) ? Math.Clamp(percent, 5, 100) : _opacityPercent; Changed(); }" />
+                        </label>
+                    </div>
+                    <div class="mt-3">
+                        <Switch Label="Tile the text over the page" Color="Color.Primary" @bind-Value="_tiled" @bind-Value:after="Changed" aria-describedby="tile-help" name="tiled" />
+                        <p id="tile-help" class="mt-1 pl-14 text-xs text-base-content/60">Repeats the text in a grid of tiles that stay inside the page. Off, it is stamped once, in the centre.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="mt-3 space-y-3">
+                        <FileDropZone Accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="ImageMaxBytes"
+                                      Title="Drop a PNG, JPEG or SVG here" ButtonLabel="Choose an image" AriaLabel="Choose the image to stamp" Name="stamp-image" Icon="image"
+                                      OnFilesAdded="files => { SetImage(files.FirstOrDefault()); }" />
+                        @if (_image is not null)
+                        {
+                            <p class="text-sm" data-testid="stamp-image-info">
+                                <span class="font-medium">@_image.Name</span>
+                                <span class="text-base-content/60"> · @Formatting.Bytes(_image.Size)</span>
+                            </p>
+                        }
+                    </div>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <PlacementPicker Value="_placement" ValueChanged="SetPlacement" />
+                        <WidthField Text="_widthText" TextChanged="SetWidthText" Error="WidthError" />
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="join mt-4" role="radiogroup" aria-label="Signature kind">
+                    <button type="button" role="radio" aria-checked="@(_signKind == StampKind.Image)" id="kind-draw"
+                            class="btn btn-sm join-item @(_signKind == StampKind.Image ? "btn-neutral" : "btn-outline")" @onclick="() => SetSignKind(StampKind.Image)">
+                        Draw
+                    </button>
+                    <button type="button" role="radio" aria-checked="@(_signKind == StampKind.TypedSignature)" id="kind-type"
+                            class="btn btn-sm join-item @(_signKind == StampKind.TypedSignature ? "btn-neutral" : "btn-outline")" @onclick="() => SetSignKind(StampKind.TypedSignature)">
+                        Type
+                    </button>
+                </div>
+
+                @* The pad stays in the page (hidden when typing) so that a drawing survives a switch. *@
+                <div class="mt-3 space-y-2" hidden="@(_signKind != StampKind.Image)">
+                    <canvas @ref="_pad" id="signature-pad" role="img" aria-label="Signature pad: draw your signature with a mouse, a pen or a finger"
+                            class="block h-44 w-full cursor-crosshair rounded-box border border-dashed border-base-content/30 bg-base-100 sm:h-52"></canvas>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" class="btn btn-sm min-h-11 gap-1.5 sm:min-h-0" id="pad-undo" @onclick="UndoPadAsync" disabled="@(_strokes == 0)">
+                            <UiIcon Name="rotate-left" />
+                            Undo
+                        </button>
+                        <button type="button" class="btn btn-sm min-h-11 gap-1.5 sm:min-h-0" id="pad-clear" @onclick="ClearPadAsync" disabled="@(_strokes == 0)">
+                            <UiIcon Name="trash" />
+                            Clear
+                        </button>
+                        <p class="text-xs text-base-content/60" id="pad-help" role="status">@(_strokes == 0 ? "Draw your signature above." : $"{_strokes} {(_strokes == 1 ? "stroke" : "strokes")}.")</p>
+                    </div>
+                </div>
+
+                @if (_signKind == StampKind.TypedSignature)
+                {
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <FormText Label="Your signature" @bind-Value="_signature" @bind-Value:after="Changed" Placeholder="Jane Doe" ErrorText="@SignatureError" />
+                        </div>
+                        <label class="flex flex-col gap-1 text-sm">
+                            Font size (points)
+                            <input id="signature-size" name="signature-size" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(SignatureSizeError is not null ? "input-error" : null)"
+                                   aria-invalid="@(SignatureSizeError is not null ? "true" : null)" aria-describedby="@(SignatureSizeError is not null ? "signature-size-error" : null)"
+                                   value="@_signatureSizeText" @oninput="e => { _signatureSizeText = e.Value as string ?? string.Empty; Changed(); }" />
+                            @if (SignatureSizeError is not null)
+                            {
+                                <span id="signature-size-error" class="text-xs text-error">@SignatureSizeError</span>
+                            }
+                        </label>
+                        <label class="flex flex-col gap-1 text-sm">
+                            Ink
+                            <input id="signature-color" name="signature-color" type="color" class="input input-sm w-full p-1" value="@_signatureColor"
+                                   @oninput="e => { _signatureColor = e.Value as string ?? _signatureColor; Changed(); }" />
+                        </label>
+                    </div>
+                    <p class="mt-3 rounded-box bg-base-200 px-4 py-3 text-center text-3xl italic" style="color: @_signatureColor" aria-hidden="true" id="signature-preview">@(string.IsNullOrWhiteSpace(_signature) ? "Your signature" : _signature)</p>
+                }
+
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <PlacementPicker Value="_placement" ValueChanged="SetPlacement" />
+                    @if (_signKind == StampKind.Image)
+                    {
+                        <WidthField Text="_widthText" TextChanged="SetWidthText" Error="WidthError" />
+                    }
+                </div>
+            }
+
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
+                <button type="button" class="btn btn-primary min-h-11 gap-1.5 sm:min-h-0" id="apply" @onclick="StampAsync" disabled="@(Blocker is not null || _busy)" aria-describedby="stamp-help">
+                    @if (_busy)
+                    {
+                        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                        <span>Stamping…</span>
+                    }
+                    else
+                    {
+                        <UiIcon Name="stamp" />
+                        <span>@(_mode == Mode.Sign ? "Add the signature" : "Add the watermark")</span>
+                    }
+                </button>
+                <p id="stamp-help" class="text-xs text-base-content/60">@(Blocker ?? "The stamp is drawn over the selected pages.")</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="code-heading">
+            <h2 id="code-heading" class="mb-2 text-lg font-semibold">The C# behind it</h2>
+            <CodePanel Source="@CodeSource" FileName="StampPages.cs" AriaLabel="C# code that stamps the pages" CopyLabel="Copy the stamping code" CodeClass="max-h-96" />
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="watermark-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                @if (_result is not null && _resultVersion != _version)
+                {
+                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: stamp again</span>
+                }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(OutputName, _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
+                    <UiIcon Name="download" />
+                    Download
+                </button>
+            </div>
+        </div>
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="@_errorTitle" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_result is not null)
+            {
+                <p class="flex items-center gap-2 text-sm">
+                    <UiIcon Name="check" Class="size-4 text-success" />
+                    <span>Stamped @_stamped @(_stamped == 1 ? "page" : "pages") of @_result.PageCount: @OutputName</span>
+                </p>
+            }
+        </div>
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="Stamped PDF preview" BusyLabel="Stamping…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="stamp" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Add a PDF, set the stamp and press the button: the result appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Stamped in" />
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "watermark";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+    private const long ImageMaxBytes = 5L * 1024 * 1024;
+
+    private enum Mode
+    {
+        Watermark,
+        Sign,
+    }
+
+    private Mode _mode = Mode.Watermark;
+    private StampKind _watermarkKind = StampKind.Text;
+    private StampKind _signKind = StampKind.Image; // Image = the drawn signature
+    private WorkFile? _source;
+    private int _sourcePages;
+    private string _pages = "all";
+    private string _text = "CONFIDENTIAL";
+    private string _sizeText = "72";
+    private string _angleText = "45";
+    private string _color = "#808080";
+    private int _opacityPercent = 30;
+    private bool _tiled;
+    private WorkFile? _image;
+    private StampPlacement _placement = StampPlacement.BottomRight;
+    private string _widthText = "160";
+    private string _signature = string.Empty;
+    private string _signatureSizeText = "36";
+    private string _signatureColor = "#1A237E";
+    private bool _busy;
+    private int _version;
+    private int _resultVersion;
+    private int _stamped;
+    private GenerationResult? _result;
+    private string _errorTitle = "Nothing could be stamped";
+    private string? _error;
+
+    // The signature pad (js/signaturepad.js), loaded when the Sign mode is first shown.
+    private ElementReference _pad;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _padHandle;
+    private DotNetObjectReference<Watermark>? _self;
+    private bool _padRequested;
+    private int _strokes;
+
+    private string OutputName => _source is null ? "stamped.pdf" : Path.GetFileNameWithoutExtension(_source.Name) + "-stamped.pdf";
+
+    private StampKind Kind => _mode == Mode.Watermark ? _watermarkKind : _signKind;
+
+    private string? PagesError
+    {
+        get
+        {
+            if (_source is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                _ = Stamp.ParsePages(_pages, _sourcePages);
+                return null;
+            }
+            catch (ArgumentException exception)
+            {
+                return exception.Message;
+            }
+        }
+    }
+
+    private string? TextError => _text.Length > StampOptions.MaxTextLength ? "Use at most 100 characters." : null;
+
+    private string? SignatureError => _signature.Length > StampOptions.MaxTextLength ? "Use at most 100 characters." : null;
+
+    private string? SizeError => Number(_sizeText) is float size && size is >= StampOptions.MinFontSize and <= StampOptions.MaxFontSize ? null : "Enter a size from 6 to 300 points.";
+
+    private string? SignatureSizeError => Number(_signatureSizeText) is float size && size is >= StampOptions.MinFontSize and <= 120 ? null : "Enter a size from 6 to 120 points.";
+
+    private string? AngleError => Number(_angleText) is float angle && Math.Abs(angle) <= 360 ? null : "Enter an angle from -360 to 360 degrees.";
+
+    private string? WidthError => Number(_widthText) is float width && width is >= StampOptions.MinWidth and <= StampOptions.MaxWidth ? null : "Enter a width from 20 to 600 points.";
+
+    private static float? Number(string text) =>
+        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) && float.IsFinite(value) ? value : null;
+
+    // Why the button is off, or null when it can be pressed.
+    private string? Blocker
+    {
+        get
+        {
+            if (_source is null)
+            {
+                return "Add a PDF to stamp.";
+            }
+
+            if (PagesError is not null)
+            {
+                return "Fix the pages first.";
+            }
+
+            return _mode == Mode.Watermark
+                ? WatermarkBlocker
+                : _signKind == StampKind.Image
+                    ? (_strokes == 0 ? "Draw your signature first." : WidthError is not null ? "Fix the width first." : null)
+                    : (string.IsNullOrWhiteSpace(_signature) ? "Type your signature first." : SignatureError is not null || SignatureSizeError is not null ? "Fix the highlighted field first." : null);
+        }
+    }
+
+    private string? WatermarkBlocker
+    {
+        get
+        {
+            if (_watermarkKind == StampKind.Image)
+            {
+                return _image is null ? "Choose an image first." : WidthError is not null ? "Fix the width first." : null;
+            }
+
+            return string.IsNullOrWhiteSpace(_text) ? "Type the watermark text first."
+                : TextError is not null || SizeError is not null || AngleError is not null ? "Fix the highlighted field first." : null;
+        }
+    }
+
+    private StampOptions Options(byte[]? padPng = null)
+    {
+        if (_mode == Mode.Watermark && _watermarkKind == StampKind.Text)
+        {
+            return new StampOptions
+            {
+                Kind = StampKind.Text,
+                Pages = _pages,
+                Text = _text.Length > StampOptions.MaxTextLength ? string.Empty : _text,
+                FontSize = SizeError is null ? Number(_sizeText)!.Value : 72,
+                Angle = AngleError is null ? Number(_angleText)!.Value : 45,
+                Color = _color,
+                Opacity = _opacityPercent / 100f,
+                Tiled = _tiled,
+            };
+        }
+
+        if (_mode == Mode.Sign && _signKind == StampKind.TypedSignature)
+        {
+            return new StampOptions
+            {
+                Kind = StampKind.TypedSignature,
+                Pages = _pages,
+                Text = _signature.Length > StampOptions.MaxTextLength ? string.Empty : _signature,
+                FontSize = SignatureSizeError is null ? Number(_signatureSizeText)!.Value : 36,
+                Color = _signatureColor,
+                Placement = _placement,
+            };
+        }
+
+        bool svg = _mode == Mode.Watermark && _image is not null && IsSvg(_image);
+        return new StampOptions
+        {
+            Kind = StampKind.Image,
+            Pages = _pages,
+            Image = svg ? null : _mode == Mode.Watermark ? _image?.Bytes : padPng ?? [0],
+            Svg = svg ? System.Text.Encoding.UTF8.GetString(_image!.Bytes) : null,
+            Placement = _placement,
+            Width = WidthError is null ? Number(_widthText)!.Value : 160,
+        };
+    }
+
+    private static bool IsSvg(WorkFile file) =>
+        file.Name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || file.MediaType.Contains("svg", StringComparison.OrdinalIgnoreCase);
+
+    private string CodeSource => Stamp.Source(Options());
+
+    // A result another tool sent here ("Continue with..."): it is the PDF to stamp, no download needed.
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        SetSource(Workspace.Receive(ToolId).FirstOrDefault());
+    }
+
+    // The sample button follows the font state.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    private void Changed() => _version++;
+
+    private void SetMode(Mode mode)
+    {
+        _mode = mode;
+        _placement = mode == Mode.Sign && _placement == StampPlacement.Center ? StampPlacement.BottomRight : _placement;
+        Changed();
+    }
+
+    private void SetWatermarkKind(StampKind kind)
+    {
+        _watermarkKind = kind;
+        if (kind == StampKind.Image)
+        {
+            _placement = StampPlacement.Center;
+        }
+
+        Changed();
+    }
+
+    private void SetSignKind(StampKind kind)
+    {
+        _signKind = kind;
+        Changed();
+    }
+
+    private void SetPlacement(StampPlacement placement)
+    {
+        _placement = placement;
+        Changed();
+    }
+
+    private void SetWidthText(string text)
+    {
+        _widthText = text;
+        Changed();
+    }
+
+    private void SetImage(WorkFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        _image = file;
+        Changed();
+    }
+
+    private void SetSource(WorkFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            _sourcePages = PageOverlay.Measure(file.Bytes).Count;
+            _source = file;
+            _result = null;
+        }
+        catch (InvalidDataException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "stamp (read)");
+            _source = null;
+            _result = null;
+            _errorTitle = "This file cannot be read";
+            _error = $"{file.Name}: {exception.Message} It may be damaged or protected by a password.";
+        }
+
+        Changed();
+    }
+
+    private void UseSample()
+    {
+        try
+        {
+            SetSource(new WorkFile(StampSample.FileName, StampSample.Create(), ToolCatalog.Pdf));
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "sample file");
+            _errorTitle = "Nothing could be stamped";
+            _error = "The sample PDF could not be generated. Reload the page and try again.";
+        }
+    }
+
+    // ---------- Signature pad ----------
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The pad is attached the first time the Sign mode is shown, and its script is fetched then.
+        if (_mode == Mode.Sign && !_padRequested)
+        {
+            _padRequested = true;
+            try
+            {
+                _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/signaturepad.js");
+                _self = DotNetObjectReference.Create(this);
+                _padHandle = await _module.InvokeAsync<IJSObjectReference>("create", _pad, _self);
+            }
+            catch (JSException exception)
+            {
+                AppLog.GenerationFailed(Logger, exception, "signature pad");
+                _padRequested = false;
+                _errorTitle = "The signature pad did not start";
+                _error = "Reload the page, or type your signature instead.";
+                StateHasChanged();
+            }
+        }
+    }
+
+    /// <summary>Called by the pad after every stroke, undo and clear.</summary>
+    [JSInvokable]
+    public Task OnPadChanged(int strokes)
+    {
+        _strokes = strokes;
+        Changed();
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task UndoPadAsync()
+    {
+        if (_padHandle is not null)
+        {
+            await _padHandle.InvokeVoidAsync("undo");
+        }
+    }
+
+    private async Task ClearPadAsync()
+    {
+        if (_padHandle is not null)
+        {
+            await _padHandle.InvokeVoidAsync("clear");
+        }
+    }
+
+    private async Task StampAsync()
+    {
+        if (_source is null || Blocker is not null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        byte[]? png = null;
+        try
+        {
+            if (_mode == Mode.Sign && _signKind == StampKind.Image)
+            {
+                png = _padHandle is null ? null : await _padHandle.InvokeAsync<byte[]?>("toPng");
+                if (png is null)
+                {
+                    _errorTitle = "Nothing to sign with";
+                    _error = "The pad is empty: draw your signature first.";
+                    _busy = false;
+                    return;
+                }
+            }
+        }
+        catch (JSException exception)
+        {
+            AppLog.GenerationFailed(Logger, exception, "signature pad (read)");
+            _errorTitle = "The signature could not be read";
+            _error = "The signature pad did not answer. Clear it and draw again.";
+            _busy = false;
+            return;
+        }
+
+        await Task.Delay(1); // Blazor renders the busy state at this await; stamping then holds the only WebAssembly thread
+        StampOptions options = Options(png);
+        byte[] pdf = _source.Bytes;
+        int version = _version;
+        try
+        {
+            _stamped = Stamp.ParsePages(options.Pages, _sourcePages).Count;
+            _result = PdfGenerator.Generate(() => Stamp.Create(pdf, options));
+            _resultVersion = version;
+            AppLog.Generated(Logger, "stamp", _result.PageCount, _result.Size, _result.Elapsed.TotalMilliseconds);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            AppLog.GenerationFailed(Logger, exception, "stamp");
+            _errorTitle = "This could not be stamped";
+            _error = exception.Message;
+            _result = null;
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, "stamp");
+            _errorTitle = "Nothing could be stamped";
+            _error = "MoretusPDF could not stamp this PDF. Try another file.";
+            _result = null;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("watermark-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(OutputName, _result.Pdf);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Fonts.Changed -= OnFontsChanged;
+        try
+        {
+            if (_padHandle is not null)
+            {
+                await _padHandle.InvokeVoidAsync("dispose");
+                await _padHandle.DisposeAsync();
+            }
+
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is already gone.
+        }
+
+        _self?.Dispose();
+    }
+}
