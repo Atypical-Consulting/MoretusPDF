@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 
-namespace MoretusPDF.Demo.Services;
+namespace MoretusPDF.Demo.Documents.Generation;
 
-/// <summary>Short, culture-independent labels for sizes, durations and file names shown in the UI.</summary>
+/// <summary>Short, culture-independent labels for sizes, durations and file names shown in the UI. Lives here, next to PdfGenerator, so the tests cover it.</summary>
 public static class Formatting
 {
     /// <summary>"512 B", "48.2 KB", "3.4 MB".</summary>

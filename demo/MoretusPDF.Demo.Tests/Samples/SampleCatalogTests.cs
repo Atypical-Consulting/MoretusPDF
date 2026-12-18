@@ -125,4 +125,21 @@ public sealed class SampleCatalogTests
 
         public MoretusPDF.Infrastructure.IDocument Create() => throw new NotSupportedException();
     }
+
+    [Theory]
+    [MemberData(nameof(Ids))]
+    public void Find_returns_each_sample_by_id_ignoring_case(string id)
+    {
+        ISample expected = Sample(id);
+
+        Assert.Same(expected, SampleCatalog.Find(id));
+        Assert.Same(expected, SampleCatalog.Find(id.ToUpperInvariant()));
+    }
+
+    [Theory]
+    [InlineData("nope")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Find_returns_null_for_an_unknown_id(string? id) =>
+        Assert.Null(SampleCatalog.Find(id));
 }

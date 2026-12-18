@@ -55,6 +55,9 @@ jobs:
           rm -f "$site/index.html.br" "$site/index.html.gz"
           cp "$site/index.html" "$site/404.html"
           touch "$site/.nojekyll"
+          if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
+            echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
+          fi
 
       - name: Upload the site
         if: github.event_name != 'pull_request'
