@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/organize"
+               Title="Reorder, rotate and split PDF pages · MoretusPDF Studio"
+               Description="Reorder, rotate, delete and extract the pages of your PDFs, or split one into several. Links and bookmarks stay, and nothing is uploaded."
+               Heading="Organize pages"
+               Lead="Reorder, rotate and delete the pages of one or more PDFs, then save them as one file, keep only a selection, or split them. Nothing is uploaded." />
     <SiteRoute Include="/images-to-pdf"
                Title="Images and SVG to PDF · MoretusPDF Studio"
                Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
