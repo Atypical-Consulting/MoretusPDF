@@ -44,6 +44,11 @@
                Description="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded."
                Heading="Merge PDFs"
                Lead="Combine PDF files into one, in the order you choose, with a bookmark per file. The files are read by this page only: nothing is uploaded." />
+    <SiteRoute Include="/images-to-pdf"
+               Title="Images and SVG to PDF · MoretusPDF Studio"
+               Description="Turn PNG, JPEG and SVG files into one PDF, one image per page, with the page size, margin and fit you choose. SVG stays vector. Nothing is uploaded."
+               Heading="Images to PDF"
+               Lead="Turn PNG, JPEG and SVG files into one PDF, one image per page. SVG stays vector. The files are read by this page only: nothing is uploaded." />
     <SiteRoute Include="/inspect"
                Title="Inspect, read and repair a PDF · MoretusPDF Studio"
                Description="See what a PDF contains: pages, version, metadata, fonts, images and bookmarks. Extract its text or repair it. Your file is read by this page only."

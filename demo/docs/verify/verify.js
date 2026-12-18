@@ -106,7 +106,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'inspect', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'images-to-pdf', 'inspect', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -207,7 +207,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const categories = await grid.locator('h3').allInnerTexts();
     const links = await grid.locator('a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
     check('home tools grid is grouped by category', categories.map(c => c.toLowerCase()).join() === 'create,organize,learn', categories.join(', '));
-    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'merge', 'inspect', 'gallery']), links.join(' '));
+    check('home tools grid links every tool', JSON.stringify(links) === JSON.stringify(['invoice', 'images-to-pdf', 'merge', 'inspect', 'gallery']), links.join(' '));
   });
 
   // The Ctrl+K palette: a modal dialog that filters by title and keywords, traps the focus, closes on Escape with the
@@ -221,7 +221,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Control+k');
     await dialog.waitFor({ timeout: 10000 });
     check('Ctrl+K opens the palette with the focus in its search', await input.evaluate(el => el === document.activeElement));
-    check('the palette lists every tool before a search', (await results.count()) === 4);
+    check('the palette lists every tool before a search', (await results.count()) === 5);
     await input.fill('combine');
     const options = await results.allInnerTexts();
     check('typing a keyword filters the tools', options.length === 1 && /Merge PDFs/.test(options[0]), options.join(' | '));
@@ -245,7 +245,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Merge PDFs, Inspect PDF, then Gallery
+    await input.fill('pdf'); // Images to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     const selected = await page.locator('#palette-results [aria-selected="true"]').innerText();
@@ -338,7 +339,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('no horizontal overflow on mobile (home)', homeOverflow <= 0, homeOverflow > 0 ? `${homeOverflow}px too wide` : '');
     await page.getByRole('button', { name: 'Open menu' }).click();
     const mobileTools = await page.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    check('the mobile menu lists every tool', ['invoice', 'merge', 'inspect', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
+    check('the mobile menu lists every tool', ['invoice', 'images-to-pdf', 'merge', 'inspect', 'gallery'].every(t => mobileTools.includes(t)), mobileTools.join(' '));
     await page.screenshot({ path: path.join(shots, 'home-mobile-menu.png') });
     await page.getByRole('button', { name: 'Close menu' }).click();
     await page.goto(`${base}/MoretusPDF/invoice`);
@@ -467,6 +468,42 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (inspect)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'inspect-mobile.png'), fullPage: true });
+  });
+
+  // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
+  await step('images to pdf', async () => {
+    const lazyBefore = lazy.length;
+    await page.goto(`${base}/MoretusPDF/images-to-pdf`);
+    await page.getByRole('button', { name: /sample files/i }).first().waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /sample files/i }).first().click();
+    const rows = page.locator('section[aria-labelledby="images-heading"] ol > li');
+    await rows.nth(3).waitFor({ timeout: 10000 });
+    check('images to pdf lists the four sample files and flags the damaged one', (await rows.count()) === 4 && /scan-damaged\.png[\s\S]*left out/.test(await rows.nth(3).innerText()));
+    await page.getByRole('button', { name: /^create pdf/i }).click();
+    await page.getByText(/3 pages, one per image/i).waitFor({ timeout: 30000 });
+    await page.getByText(/1 file was left out/i).waitFor({ timeout: 10000 });
+    check('images to pdf names the damaged file and converts the others', (await page.locator('.alert-warning', { hasText: 'scan-damaged.png' }).count()) > 0);
+    await page.getByText(/Created in/i).first().waitFor({ timeout: 10000 });
+    const code = await page.locator('section[aria-labelledby="code-heading"] code').innerText();
+    check('images to pdf shows the C# of the current settings', (code.match(/container\.Page\(/g) || []).length === 3 && /Svg\(File\.ReadAllText\("badge\.svg"\)\)/.test(code));
+    await page.getByLabel('Page size').selectOption({ label: 'Letter' });
+    await page.waitForFunction(() => /PageSizes\.Letter/.test(document.querySelector('section[aria-labelledby="code-heading"] code').textContent));
+    check('images to pdf: changing a setting marks the result stale', await page.getByText(/create again/i).first().isVisible());
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'images-to-pdf.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^images/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download/i }).first().click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    check('images to pdf download is a PDF', fs.readFileSync(file).subarray(0, 5).toString() === '%PDF-', download.suggestedFilename());
+    check('images to pdf does not load PdfPig', lazy.length === lazyBefore, lazy.slice(lazyBefore).join(', '));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(500);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (images to pdf)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'images-to-pdf-mobile.png'), fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
   });
 

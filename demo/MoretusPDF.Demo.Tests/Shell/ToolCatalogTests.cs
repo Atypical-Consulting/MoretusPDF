@@ -40,8 +40,8 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "merge", "inspect", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "merge", "inspect", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "merge", "inspect", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "merge", "inspect", "gallery" })]
     [InlineData("merge", new[] { "merge" })]
     [InlineData("MERGE", new[] { "merge" })]
     [InlineData("combine", new[] { "merge" })]
@@ -58,8 +58,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Search_ranks_a_title_match_above_a_keyword_match()
     {
-        // "PDFs" starts a word of Merge's title; "pdf/a" is one of the Gallery's keywords.
-        Assert.Equal(["merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
+        // "PDF" and "PDFs" start a word of the Images to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
+        Assert.Equal(["images-to-pdf", "merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
     }
 
     [Theory]

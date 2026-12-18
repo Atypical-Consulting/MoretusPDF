@@ -87,7 +87,7 @@
 
                 @Panel("Page sizes", "sizes-heading", null)
                 <ul class="-mt-2 max-h-48 space-y-0.5 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 text-sm tabular-nums" aria-labelledby="sizes-heading">
-                    @foreach (PageSize size in _report.Pages)
+                    @foreach (PdfPageSize size in _report.Pages)
                     {
                         <li>Page @size.Number: @size.Label@(size.Rotation == 0 ? string.Empty : $", rotated {size.Rotation}°")</li>
                     }

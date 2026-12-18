@@ -35,6 +35,8 @@ public static class SiteRoutes
 
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
+    public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
+
     private static SiteRoute Read(string route) => new(
         Metadata["SiteRoute.Title:" + route],
         Metadata["SiteRoute.Description:" + route],

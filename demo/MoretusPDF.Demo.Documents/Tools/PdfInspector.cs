@@ -13,7 +13,7 @@ namespace MoretusPDF.Demo.Documents.Tools;
 /// <param name="Height">Height in points.</param>
 /// <param name="Rotation">The page's /Rotate, 0, 90, 180 or 270.</param>
 /// <param name="Name">The standard paper size ("A4", "Letter"...) when the page matches one, in either orientation.</param>
-public sealed record PageSize(int Number, double Width, double Height, int Rotation, string? Name)
+public sealed record PdfPageSize(int Number, double Width, double Height, int Rotation, string? Name)
 {
     /// <summary>E.g. "A4, 595 × 842 pt", or "595 × 842 pt" when the size has no name.</summary>
     public string Label
@@ -42,7 +42,7 @@ public sealed record PdfReport
     public required string Version { get; init; }
 
     /// <summary>The size of every page.</summary>
-    public required IReadOnlyList<PageSize> Pages { get; init; }
+    public required IReadOnlyList<PdfPageSize> Pages { get; init; }
 
     /// <summary>The Info dictionary's fields that are set, in the order Title, Author, Subject, Keywords, Creator, Producer, Created, Modified.</summary>
     public required IReadOnlyList<KeyValuePair<string, string>> Info { get; init; }
@@ -107,12 +107,12 @@ public static class PdfInspector
         using PdfDocument document = Open(pdf);
         try
         {
-            List<PageSize> pages = [];
+            List<PdfPageSize> pages = [];
             SortedSet<string> fonts = new(StringComparer.Ordinal);
             int images = 0;
             foreach (Page page in document.GetPages())
             {
-                pages.Add(new PageSize(page.Number, page.Width, page.Height, (int)page.Rotation.Value, PaperName(page.Width, page.Height)));
+                pages.Add(new PdfPageSize(page.Number, page.Width, page.Height, (int)page.Rotation.Value, PaperName(page.Width, page.Height)));
                 foreach (string font in page.Letters.Select(letter => letter.FontName).OfType<string>().Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal))
                 {
                     fonts.Add(WithoutSubsetPrefix(font));
