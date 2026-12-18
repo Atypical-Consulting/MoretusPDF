@@ -149,8 +149,10 @@
     }
 }
 
-/* FontLoadingHint: "Loading fonts…" fades in late, so a quick download never flashes it. */
-.font-loading-hint {
+/* FontLoadingHint ("Loading fonts…") and the router's "Loading the PDF reader…" fade in late,
+   so a quick download never flashes them. */
+.font-loading-hint,
+.route-loading {
     animation: font-loading-hint-in 0.3s ease-out 0.8s both;
 }
 
@@ -161,7 +163,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .font-loading-hint {
+    .font-loading-hint,
+    .route-loading {
         animation-duration: 0s;
     }
 }
