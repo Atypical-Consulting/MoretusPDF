@@ -82,14 +82,20 @@
                 </div>
             </header>
 
-            <main class="app-loading flex-1">
-                <div class="app-loading-panel">
-                    <!-- One status that never changes: the percentage is shown, not announced. -->
-                    <div class="app-loading-label">
-                        <p role="status">Loading MoretusPDF Studio&hellip;</p>
-                        <span class="app-loading-percent" aria-hidden="true"></span>
+            <main class="flex flex-1 flex-col">
+                <!-- The publish puts the route's heading and lead here, where the page shows them (Site/Site.targets):
+                     the text a crawler without JavaScript reads, and what a visitor sees until the app replaces it. -->
+                <!-- site:intro -->
+                <!-- /site:intro -->
+                <div class="app-loading flex-1">
+                    <div class="app-loading-panel">
+                        <!-- One status that never changes: the percentage is shown, not announced. -->
+                        <div class="app-loading-label">
+                            <p role="status">Loading MoretusPDF Studio&hellip;</p>
+                            <span class="app-loading-percent" aria-hidden="true"></span>
+                        </div>
+                        <div class="app-loading-track" aria-hidden="true"><div class="app-loading-fill"></div></div>
                     </div>
-                    <div class="app-loading-track" aria-hidden="true"><div class="app-loading-fill"></div></div>
                 </div>
             </main>
         </div>

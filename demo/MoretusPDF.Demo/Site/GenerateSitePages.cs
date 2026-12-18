@@ -16,6 +16,8 @@ public sealed class GenerateSitePages : Task
 {
     private const string HeadStart = "<!-- site:head -->";
     private const string HeadEnd = "<!-- /site:head -->";
+    private const string IntroStart = "<!-- site:intro -->";
+    private const string IntroEnd = "<!-- /site:intro -->";
 
     /// <summary>The published wwwroot folder, holding index.html.</summary>
     [Required]
@@ -54,10 +56,13 @@ public sealed class GenerateSitePages : Task
         }
 
         string template = File.ReadAllText(Path.Combine(SiteDirectory, "index.html"));
-        if (!template.Contains(HeadStart) || !template.Contains(HeadEnd))
+        foreach ((string start, string end) in new[] { (HeadStart, HeadEnd), (IntroStart, IntroEnd) })
         {
-            Log.LogError($"index.html has no {HeadStart} ... {HeadEnd} block to fill.");
-            return false;
+            if (!template.Contains(start) || !template.Contains(end))
+            {
+                Log.LogError($"index.html has no {start} ... {end} block to fill.");
+                return false;
+            }
         }
 
         foreach (ITaskItem route in Routes)
@@ -65,11 +70,12 @@ public sealed class GenerateSitePages : Task
             string path = route.ItemSpec.Trim('/');
             string file = path.Length == 0 ? "index.html" : path + ".html";
             string html = Replace(template, HeadStart, HeadEnd, RouteHead(route, SiteUrl + path));
+            html = Replace(html, IntroStart, IntroEnd, RouteIntro(route));
             Write(file, html);
         }
 
         // Every other path: GitHub Pages serves 404.html (with a 404 status), which boots the app on that path.
-        Write("404.html", Replace(template, HeadStart, HeadEnd, Lines(
+        Write("404.html", Replace(Replace(template, IntroStart, IntroEnd, ""), HeadStart, HeadEnd, Lines(
             $"<title>{Html(SiteName)}</title>",
             "<meta name=\"robots\" content=\"noindex\" />")));
         return !Log.HasLoggedErrors;
@@ -96,6 +102,16 @@ public sealed class GenerateSitePages : Task
             $"<meta property=\"og:image:alt\" content=\"{Html(ImageAlt)}\" />",
             "<meta name=\"twitter:card\" content=\"summary_large_image\" />");
     }
+
+    // The heading and lead where the page shows them: inside the same container as Layout/MainLayout.razor's <main>,
+    // with the page's own classes. Blazor replaces the whole of #app when it starts.
+    private static string RouteIntro(ITaskItem route) => Lines(
+        "<div class=\"mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10\">",
+        $"    <div class=\"{Html(route.GetMetadata("IntroClass"))}\">",
+        $"        <h1 class=\"{Html(route.GetMetadata("HeadingClass"))}\">{Html(route.GetMetadata("Heading"))}</h1>",
+        $"        <p class=\"{Html(route.GetMetadata("LeadClass"))}\">{Html(route.GetMetadata("Lead"))}</p>",
+        "    </div>",
+        "</div>");
 
     private void Write(string file, string content)
     {

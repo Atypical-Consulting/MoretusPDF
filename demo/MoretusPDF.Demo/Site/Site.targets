@@ -12,6 +12,16 @@
     <SiteImageAlt>MoretusPDF: deterministic PDF generation for .NET, with a QuestPDF-style fluent API. A drawing-sheet figure shows C# layout code becoming PDF bytes.</SiteImageAlt>
   </PropertyGroup>
 
+  <!-- How the page shows its heading and lead: the same classes as the page's own markup, so the static entry
+       point puts them where the app will (SiteRoutesTests checks the pages use them). -->
+  <ItemDefinitionGroup>
+    <SiteRoute>
+      <IntroClass>max-w-2xl</IntroClass>
+      <HeadingClass>text-3xl font-bold tracking-tight sm:text-4xl</HeadingClass>
+      <LeadClass>mt-2 text-base-content/70</LeadClass>
+    </SiteRoute>
+  </ItemDefinitionGroup>
+
   <ItemGroup>
     <!-- Title: at most 60 characters. Description: 120 to 160. Heading and Lead: the page's own h1 and the line
          under it, which the page shows. -->
@@ -19,6 +29,9 @@
                Title="MoretusPDF Studio · PDFs from C#, made in your browser"
                Description="Generate and merge PDFs with MoretusPDF, a .NET PDF library with a fluent, QuestPDF-compatible API, right in your browser: nothing is uploaded."
                Heading="PDF documents from C#, made in your browser"
+               IntroClass="max-w-xl"
+               HeadingClass="text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl"
+               LeadClass="mt-5 text-lg leading-relaxed text-base-content/75"
                Lead="MoretusPDF is a PDF library for .NET with a fluent, QuestPDF-compatible API, written entirely in managed code. This site runs it in WebAssembly: every invoice, merge and sample here is generated on your own machine." />
     <SiteRoute Include="/invoice"
                Title="Invoice PDF, updated as you type · MoretusPDF Studio"

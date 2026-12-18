@@ -73,6 +73,19 @@ public sealed partial class SiteRoutesTests
         Assert.Equal(SiteFiles.Property(heightProperty), height.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal("social-card.png", SiteFiles.Property("SiteImage"));
     }
+
+    [Fact]
+    public void Each_page_shows_its_heading_with_the_classes_the_static_entry_point_uses()
+    {
+        foreach (XElement route in SiteFiles.RouteItems())
+        {
+            string page = SiteFiles.PageSource((string)route.Attribute("Include")!);
+
+            Assert.Contains($"<div class=\"{SiteFiles.Metadata(route, "IntroClass")}\">", page, StringComparison.Ordinal);
+            Assert.Contains($"<h1 class=\"{SiteFiles.Metadata(route, "HeadingClass")}\">", page, StringComparison.Ordinal);
+            Assert.Contains($"<p class=\"{SiteFiles.Metadata(route, "LeadClass")}\">", page, StringComparison.Ordinal);
+        }
+    }
 }
 
 /// <summary>One entry of the SiteRoute list in Site/Site.targets.</summary>
@@ -87,7 +100,7 @@ internal static class SiteFiles
     private static XDocument Targets => XDocument.Load(Path.Combine(AppDirectory, "Site", "Site.targets"));
 
     public static IReadOnlyList<SiteRoute> Routes() =>
-        Targets.Descendants("SiteRoute")
+        RouteItems()
             .Select(item => new SiteRoute(
                 (string?)item.Attribute("Include") ?? "",
                 (string?)item.Attribute("Title") ?? "",
@@ -111,4 +124,18 @@ internal static class SiteFiles
 
         throw new DirectoryNotFoundException("demo/MoretusPDF.Demo was not found above " + AppContext.BaseDirectory);
     }
+
+    public static IReadOnlyList<XElement> RouteItems() => Targets.Descendants("SiteRoute").Where(item => item.Attribute("Include") is not null).ToArray();
+
+    /// <summary>An item's metadata: its own attribute, else the default in the ItemDefinitionGroup.</summary>
+    public static string Metadata(XElement item, string name) =>
+        (string?)item.Attribute(name)
+        ?? Targets.Descendants("ItemDefinitionGroup").Elements("SiteRoute").Elements(name).Select(element => element.Value).Single();
+
+    /// <summary>The source of the page whose @page directive is <paramref name="route"/>.</summary>
+    public static string PageSource(string route) =>
+        Directory.GetFiles(Path.Combine(AppDirectory, "Pages"), "*.razor")
+            .Select(File.ReadAllText)
+            .Single(source => source.Contains($"@page \"{route}\"\n", StringComparison.Ordinal)
+                || source.Contains($"@page \"{route}\"\r\n", StringComparison.Ordinal));
 }
