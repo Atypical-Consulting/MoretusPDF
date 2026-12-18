@@ -1,0 +1,315 @@
+@page "/markdown-to-pdf"
+@using MoretusPDF.Demo.Documents.Fonts
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject ILogger<MarkdownToPdfPage> Logger
+
+<SiteHead Route="SiteRoutes.MarkdownToPdf" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MarkdownToPdf.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.MarkdownToPdf.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- Editor and settings ---------- *@
+    <div class="min-w-0 space-y-6">
+        <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="images-notice">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
+            <p class="text-sm">
+                <strong>Images are not loaded.</strong> Nothing leaves your browser, so a picture such as <code>![logo](https://…)</code> becomes a
+                placeholder with its alt text. Embedded HTML is shown as text.
+            </p>
+        </div>
+
+        <section aria-labelledby="markdown-heading">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="markdown-heading" class="text-lg font-semibold">
+                    <label for="markdown-input">Markdown</label>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample">
+                        <UiIcon Name="sparkle" />
+                        Sample
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="Clear" disabled="@(_markdown.Length == 0)">
+                        <UiIcon Name="trash" />
+                        Clear
+                    </button>
+                </div>
+            </div>
+            <textarea id="markdown-input" name="markdown" class="textarea mt-2 h-72 w-full font-mono text-sm leading-relaxed lg:h-[28rem]"
+                      spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="markdown-help"
+                      @bind="_markdown" @bind:event="oninput" @bind:after="Changed"></textarea>
+            <p id="markdown-help" class="mt-1 flex flex-wrap justify-between gap-x-4 text-xs text-base-content/60">
+                <span>Headings, emphasis, links, lists, quotes, code, tables and rules.</span>
+                <span class="tabular-nums" data-testid="markdown-count">@Formatting.Count(_markdown.Length) of @Formatting.Count(MarkdownDocument.MaxCharacters) characters</span>
+            </p>
+        </section>
+
+        <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" class="text-base font-semibold">Page settings</h2>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <Select T="MarkdownPageSize" Label="Page size" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
+                    <SelectItem Value="MarkdownPageSize.A4">A4</SelectItem>
+                    <SelectItem Value="MarkdownPageSize.Letter">Letter</SelectItem>
+                </Select>
+                <Select T="string" Label="Font" @bind-Value="_options.FontFamily" @bind-Value:after="Changed" name="font">
+                    <SelectItem Value="DemoFonts.Roboto">Roboto</SelectItem>
+                    <SelectItem Value="DemoFonts.SourceSans3">Source Sans 3</SelectItem>
+                </Select>
+            </div>
+        </section>
+    </div>
+
+    @* ---------- Result ---------- *@
+    <section id="markdown-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 id="result-heading" class="text-lg font-semibold">Preview</h2>
+                <span class="badge badge-sm @StatusClass" data-testid="markdown-status">@StatusLabel</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <ContinueWithMenu From="@ToolId" File="@(_result is null || IsStale ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
+                <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
+                    <UiIcon Name="download" />
+                    Download @ResultName
+                </button>
+            </div>
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <ProblemAlert Title="The PDF could not be made" Message="@_error" OnDismiss="() => _error = null" />
+            }
+            @if (_fontsFailed)
+            {
+                <ProblemAlert Title="The fonts could not be loaded" Message="@Fonts.Error" Warning="true" />
+            }
+            @if (_outcome is { Truncated: true })
+            {
+                <ProblemAlert Title="The text is very long" Warning="true">
+                    Only the first part is typeset: a PDF is made from at most @Formatting.Count(MarkdownDocument.MaxCharacters) characters.
+                </ProblemAlert>
+            }
+            @if (_outcome is { ImageCount: > 0 } images)
+            {
+                <p class="flex items-center gap-2 text-sm text-base-content/70" data-testid="markdown-images">
+                    <UiIcon Name="info" Class="size-4 shrink-0" />
+                    <span>@(images.ImageCount == 1 ? "1 image is" : $"{images.ImageCount} images are") shown as a placeholder with the alt text.</span>
+                </p>
+            }
+        </div>
+
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Typesetting…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
+            <EmptyContent>
+                <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Type some Markdown: the document appears here.</p>
+            </EmptyContent>
+        </PdfPreview>
+        <GenerationStats Result="_result" TimeLabel="Typeset in" />
+    </section>
+</div>
+
+<section class="mt-10" aria-labelledby="code-heading">
+    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <p class="mt-1 max-w-2xl text-sm text-base-content/70">
+        Markdig parses the text and each block becomes a MoretusPDF element. This sketch follows the page size and font you chose; the tool also
+        maps quotes, tables and nested lists the same way.
+    </p>
+    <CodePanel Class="mt-3" Source="@_code" FileName="MarkdownToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+</section>
+
+@code {
+    private const string ToolId = "markdown-to-pdf";
+    private const string ResultName = "document.pdf";
+    private const int DebounceMilliseconds = 450;
+
+    private readonly MarkdownOptions _options = new();
+    private string _markdown = MarkdownSample.Text;
+    private string _code = string.Empty;
+
+    private int _version;
+    private int _resultVersion = -1;
+    private bool _generating;
+    private bool _pending;
+    private bool _busy;
+    private bool _disposed;
+    private bool _fontsFailed;
+    private GenerationResult? _result;
+    private MarkdownOutcome? _outcome;
+    private string? _error;
+    private CancellationTokenSource? _debounce;
+
+    private bool IsStale => _resultVersion != _version;
+
+    private string StatusLabel => _fontsFailed ? "Fonts missing" : _busy ? "Typesetting" : _result is null ? "Waiting" : IsStale ? "Updating soon" : "Up to date";
+
+    private string StatusClass => _fontsFailed ? "badge-error badge-soft" : _result is not null && !IsStale && !_busy ? "badge-success badge-soft" : "badge-warning badge-soft";
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        _code = MarkdownToPdfCode.Build(_options);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await GenerateAsync();
+        }
+    }
+
+    // The fonts arrive after the first attempt (or after a failure): typeset then, without waiting for an edit.
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(async () =>
+    {
+        if (Fonts.IsReady && _result is null && !_generating && !_disposed)
+        {
+            await GenerateAsync();
+        }
+        else
+        {
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Fonts.Changed -= OnFontsChanged;
+        _debounce?.Cancel();
+        _debounce?.Dispose();
+    }
+
+    private void UseSample()
+    {
+        _markdown = MarkdownSample.Text;
+        Changed();
+    }
+
+    private void Clear()
+    {
+        _markdown = string.Empty;
+        Changed();
+    }
+
+    /// <summary>Every edit ends here: the preview is regenerated once typing pauses.</summary>
+    private void Changed()
+    {
+        _version++;
+        _code = MarkdownToPdfCode.Build(_options);
+        _debounce?.Cancel();
+        _debounce?.Dispose();
+        _debounce = new CancellationTokenSource();
+        _ = DebouncedAsync(_debounce.Token);
+    }
+
+    private async Task DebouncedAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(DebounceMilliseconds, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return; // a newer edit restarted the wait
+        }
+
+        if (!_disposed)
+        {
+            await GenerateAsync();
+        }
+    }
+
+    /// <summary>One run at a time (generation holds the only WebAssembly thread); an edit during a run asks for one more.</summary>
+    private async Task GenerateAsync()
+    {
+        if (_generating)
+        {
+            _pending = true;
+            return;
+        }
+
+        _generating = true;
+        try
+        {
+            if (!Fonts.IsReady)
+            {
+                StateHasChanged();
+                bool ready = await Fonts.WaitAsync();
+                _fontsFailed = !ready;
+                if (_disposed || !ready)
+                {
+                    return;
+                }
+            }
+
+            _fontsFailed = false;
+            do
+            {
+                _pending = false;
+                _busy = true;
+                StateHasChanged();
+                await Task.Delay(1); // let the busy state paint: typesetting holds the only WebAssembly thread
+                if (_disposed)
+                {
+                    return;
+                }
+
+                GenerateNow();
+            }
+            while (_pending && !_disposed);
+        }
+        finally
+        {
+            _generating = false;
+            _busy = false;
+        }
+
+        StateHasChanged();
+    }
+
+    private void GenerateNow()
+    {
+        int version = _version;
+        string text = _markdown;
+        try
+        {
+            MarkdownOutcome? outcome = null;
+            GenerationResult result = PdfGenerator.Generate(() =>
+            {
+                outcome = MarkdownDocument.Create(text, _options);
+                return outcome.Pdf;
+            });
+            _result = result;
+            _outcome = outcome;
+            _resultVersion = version;
+            _error = null;
+            AppLog.Generated(Logger, ToolId, result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
+        }
+#pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            AppLog.GenerationFailed(Logger, exception, ToolId);
+            _error = "MoretusPDF could not typeset this text. Try removing the last thing you added.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result.Pdf);
+        }
+    }
+}
