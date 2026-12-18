@@ -163,7 +163,7 @@ public static class PdfMerger
             outline.AddRange(importer.ImportOutline());
             destinations = importer.ImportNamedDestinations();
             layers.Append(importer.ImportOptionalContent());
-            return importer.ImportInfo();
+            return options.Info is DocumentInfoOverride overrides ? importer.ImportInfo(overrides) : importer.ImportInfo();
         });
 
         if (outside is not null)

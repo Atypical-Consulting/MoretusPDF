@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Filters;
@@ -206,6 +207,28 @@ internal sealed class PdfImporter : IDisposable
         Write(info, text);
         Flush();
         return info is IndirectReferenceToken ? map[((IndirectReferenceToken)info).Data] : writer.Add(text.ToString());
+    }
+
+    /// <summary>
+    /// Writes the document information dictionary changed by <paramref name="overrides"/> (see
+    /// <see cref="InfoDictionary.Build"/>) and returns its id, or null when no entry is left.
+    /// </summary>
+    public int? ImportInfo(DocumentInfoOverride overrides)
+    {
+        List<(string Key, string Value)> entries = [];
+        if (!overrides.ClearAll && TryResolve(document.Structure.Trailer.Info) is DictionaryToken info)
+        {
+            foreach ((string key, IToken value) in info.Data)
+            {
+                StringBuilder text = new();
+                Write(value, text);
+                entries.Add((key, text.ToString()));
+            }
+
+            Flush();
+        }
+
+        return InfoDictionary.Build(entries, overrides) is string body ? writer.Add(body) : null;
     }
 
     /// <summary>
