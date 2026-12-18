@@ -85,6 +85,70 @@
     max-width: calc(100vw - 2rem);
 }
 
+/* The loading shell in wwwroot/index.html (plain CSS: the Tailwind scan does not read index.html). While it
+   downloads the app, Blazor sets --blazor-load-percentage and --blazor-load-percentage-text on <html>. */
+.app-loading {
+    display: grid;
+    place-items: center;
+    padding: 2rem 1rem 6rem;
+}
+
+.app-loading-panel {
+    display: grid;
+    gap: 0.625rem;
+    width: min(20rem, 100%);
+    font-size: 0.875rem;
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    /* Fades in late, so a quick start (a cached visit) only ever shows the header. */
+    animation: app-loading-in 0.3s ease-out 0.4s both;
+}
+
+.app-loading-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.app-loading-percent {
+    font-variant-numeric: tabular-nums;
+}
+
+.app-loading-percent::after {
+    content: var(--blazor-load-percentage-text, "");
+}
+
+.app-loading-track {
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    /* Not base-300: on the dark themes it is darker than the page and the track disappears. */
+    background: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+}
+
+.app-loading-fill {
+    width: var(--blazor-load-percentage, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-primary);
+    transition: width 0.2s ease-out;
+}
+
+@keyframes app-loading-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-loading-panel {
+        animation-duration: 0s;
+    }
+
+    .app-loading-fill {
+        transition: none;
+    }
+}
+
 /* FontLoadingHint: "Loading fonts…" fades in late, so a quick download never flashes it. */
 .font-loading-hint {
     animation: font-loading-hint-in 0.3s ease-out 0.8s both;
