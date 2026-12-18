@@ -219,6 +219,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await input.fill('zzz');
     check('no match says so', (await results.count()) === 0 && await dialog.getByText(/No tool matches/).isVisible());
     await input.fill('pdf');
+    await results.first().waitFor(); await page.waitForTimeout(500); // the modal fades in
     await page.screenshot({ path: path.join(shots, 'palette.png') });
     // A modal dialog makes the rest of the page inert: Tab cycles through the dialog, and past its last control the
     // focus may go to the browser's own UI (document.body here), never to an element of the page behind.
