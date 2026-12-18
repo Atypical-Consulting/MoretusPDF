@@ -40,15 +40,15 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
     [InlineData("rotate", new[] { "organize" })]
     [InlineData("split", new[] { "organize" })]
     [InlineData("merge", new[] { "merge" })]
     [InlineData("MERGE", new[] { "merge" })]
     [InlineData("combine", new[] { "merge" })]
     [InlineData("vat", new[] { "invoice" })]
-    [InlineData("table", new[] { "markdown-to-pdf", "gallery" })]
+    [InlineData("table", new[] { "csv-to-pdf", "markdown-to-pdf", "gallery" })]
     [InlineData("booklet", new[] { "page-layout" })]
     [InlineData("n-up", new[] { "page-layout" })]
     [InlineData("readme", new[] { "markdown-to-pdf" })]
@@ -64,8 +64,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Search_ranks_a_title_match_above_a_keyword_match()
     {
-        // "PDF" and "PDFs" start a word of the Images to PDF, Markdown to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
-        Assert.Equal(["images-to-pdf", "markdown-to-pdf", "merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
+        // "PDF" and "PDFs" start a word of the Images to PDF, CSV to PDF, Markdown to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
+        Assert.Equal(["images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "inspect", "gallery"], Ids(ToolCatalog.Search("pdf")));
     }
 
     [Fact]
