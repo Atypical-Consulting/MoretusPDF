@@ -76,6 +76,7 @@ public sealed class SvgAdversarialTests
         { Open + """<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/></svg>""", "cycle" },
         { Open + """<g><rect width="10" height="10"></g></svg>""", "XML" },
         { Open + """<rect width="10""", "XML" },
+        { Open + string.Concat(Enumerable.Repeat("""<g opacity="0.5"/>""", 10_001)) + "</svg>", "10000 transparency groups" },
     };
 
     [Theory]

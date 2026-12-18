@@ -192,4 +192,68 @@ public sealed class SvgCompositingTests
             """));
         Visual.AssertMatchesGolden("svg-opacity", pdf, 0);
     }
+
+    [Fact]
+    public void Drawings_differing_only_inside_a_group_stay_distinct()
+    {
+        const string Red = Open + """<g opacity="0.5"><rect width="100" height="100" fill="red"/></g></svg>""";
+        const string Blue = Open + """<g opacity="0.5"><rect width="100" height="100" fill="blue"/></g></svg>""";
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Width(50).Svg(Red);
+            column.Item().Width(50).Svg(Blue);
+        }));
+        Assets.Save("svg-group-distinct.pdf", pdf);
+
+        Assert.Equal(4, Forms(pdf).Count);
+        using SKBitmap page = Visual.Render(pdf, 0);
+        Assert.Equal(255, Pixel(page, 25, 25).Red);
+        Assert.Equal(255, Pixel(page, 25, 75).Blue);
+        Assert.InRange((int)Pixel(page, 25, 75).Red, 120, 135);
+    }
+
+    [Fact]
+    public void A_translucent_group_under_a_rotation_is_not_cut_by_its_bounding_box()
+    {
+        byte[] pdf = Draw("""<g transform="translate(50 50) rotate(45)"><g opacity="0.5"><rect x="-40" y="-10" width="80" height="20" fill="red"/></g></g>""", "svg-group-rotated.pdf");
+
+        using SKBitmap page = Visual.Render(pdf, 0);
+        foreach (SKColor end in (SKColor[])[Pixel(page, 25, 25), Pixel(page, 75, 75)])
+        {
+            Assert.Equal(255, end.Red);
+            Assert.InRange((int)end.Green, 120, 135);
+        }
+    }
+
+    [Fact]
+    public void A_translucent_shape_through_a_union_clip_keeps_its_opacity_and_shares_the_mask()
+    {
+        byte[] pdf = Draw(
+            """
+            <clipPath id="c"><path d="M10 10H60V60H10Z"/><path d="M40 40V90H90V40Z"/></clipPath>
+            <rect width="100" height="50" fill="blue" opacity="0.5" clip-path="url(#c)"/>
+            <rect y="50" width="100" height="50" fill="blue" opacity="0.5" clip-path="url(#c)"/>
+            """,
+            "svg-clip-mask-translucent.pdf");
+
+        Assert.Single(Forms(pdf), f => f.Content.EndsWith("f\n", StringComparison.Ordinal) && !f.Content.Contains(" Do", StringComparison.Ordinal) && !f.Content.Contains("rg", StringComparison.Ordinal));
+        using SKBitmap page = Visual.Render(pdf, 0);
+        foreach (SKColor inside in (SKColor[])[Pixel(page, 45, 45), Pixel(page, 55, 55)])
+        {
+            Assert.Equal(255, inside.Blue);
+            Assert.InRange((int)inside.Red, 120, 135);
+        }
+
+        Assert.Equal(SKColors.White, Pixel(page, 80, 20));
+    }
+
+    [Fact]
+    public void A_union_clip_under_a_singular_transform_still_clips()
+    {
+        byte[] pdf = Draw("""<clipPath id="c"><path d="M0 0H5V5Z"/><path d="M2 2H9V9Z"/></clipPath><path d="M0 0V50" stroke="black" transform="scale(0 1)" clip-path="url(#c)"/>""");
+
+        (string _, string content) = Assert.Single(Forms(pdf));
+        Assert.Contains("W n", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("/SMask", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+    }
 }
