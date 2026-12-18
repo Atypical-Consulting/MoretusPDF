@@ -36,10 +36,34 @@ internal sealed record SvgStyle(
         Visible: true,
         Opacity: 1,
         ClipEvenOdd: false);
+
+    /// <summary>The font-family list, in fallback order; null for the first registered family.</summary>
+    public IReadOnlyList<string>? FontFamilies { get; init; }
+
+    /// <summary>The font-size in user units (CSS medium is 16 px).</summary>
+    public double FontSize { get; init; } = 16;
+
+    /// <summary>The font-weight, 1 to 1000.</summary>
+    public int FontWeight { get; init; } = 400;
+
+    /// <summary>True for font-style italic or oblique.</summary>
+    public bool FontItalic { get; init; }
+
+    /// <summary>The text-anchor: 0 start, 1 middle, 2 end.</summary>
+    public int TextAnchor { get; init; }
+
+    /// <summary>The letter-spacing in user units, added after every character.</summary>
+    public double LetterSpacing { get; init; }
+
+    /// <summary>True under xml:space="preserve": spaces are kept, not collapsed.</summary>
+    public bool PreserveSpace { get; init; }
+
+    /// <summary>A text property set to a value text cannot be drawn with, as name="value"; it throws only where text is drawn.</summary>
+    public string? UnsupportedText { get; init; }
 }
 
 /// <summary>Walks the element tree, resolving styles and transforms, and writes what it draws.</summary>
-internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, double viewportWidth, double viewportHeight)
+internal sealed partial class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, double viewportWidth, double viewportHeight)
 {
     private readonly double diagonal = Math.Sqrt(((viewportWidth * viewportWidth) + (viewportHeight * viewportHeight)) / 2);
 
@@ -416,7 +440,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
     /// over the inherited style. Opacity is not inherited in SVG: the style carries the element's own
     /// opacity, times that of the containers above it drawn without a group of their own (see BeginComposite).
     /// </summary>
-    private SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
+    internal SvgStyle Compute(SvgNode node, SvgStyle parent, out bool displayed, out string? clipPath)
     {
         SvgStyle style = parent;
         double opacity = 1;
@@ -493,6 +517,7 @@ internal sealed class SvgRenderer(IReadOnlyDictionary<string, SvgNode> ids, doub
 
                     break;
                 default:
+                    style = ComputeText(style, name, value);
                     break;
             }
         }

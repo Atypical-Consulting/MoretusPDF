@@ -207,7 +207,8 @@ internal static class SvgParser
     internal static SvgNode Load(string svg, Dictionary<string, SvgNode> ids)
     {
         // A DOCTYPE (editors write the SVG 1.1 one) is skipped, never processed: its entities stay
-        // undeclared, so a reference to one is an XML error, and nothing is ever fetched.
+        // undeclared, so a reference to one is an XML error, and nothing is ever fetched. Whitespace
+        // is read, because it separates the words of a text element; elsewhere it is dropped below.
         XmlReaderSettings settings = new()
         {
             DtdProcessing = DtdProcessing.Ignore,
@@ -215,7 +216,6 @@ internal static class SvgParser
             MaxCharactersInDocument = MaxCharacters,
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
-            IgnoreWhitespace = true,
         };
 
         try
@@ -257,6 +257,12 @@ internal static class SvgParser
                         open.Push(node);
                     }
                 }
+                else if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace
+                    && open.TryPeek(out SvgNode? holder) && holder.IsSvg && holder.Name is "text" or "tspan" or "a" or "textPath" or "style")
+                {
+                    // Character data counts only where it is drawn (text) or read (a style sheet).
+                    holder.Children.Add(new SvgNode(SvgNode.TextName, isSvg: false) { Text = reader.Value });
+                }
             }
 
             return root ?? throw new InvalidDataException("SVG document has no root element.");
@@ -283,23 +289,27 @@ internal static class SvgParser
                 {
                     node.Attributes["xlink:href"] = reader.Value;
                 }
+                else if (reader.NamespaceURI == XmlNamespace && reader.LocalName == "space")
+                {
+                    node.Attributes["xml:space"] = reader.Value;
+                }
             }
             while (reader.MoveToNextAttribute());
 
             reader.MoveToElement();
         }
 
-        // Style sheets, scripts and animation change what is drawn wherever they appear. A class
-        // attribute does nothing without a style sheet (icon sets put one on every root), so it is ignored.
-        if (isSvg && node.Name is "style" or "script" or "animate" or "animateMotion" or "animateTransform" or "animateColor" or "set")
+        // Scripts and animation change what is drawn wherever they appear.
+        if (isSvg && node.Name is "script" or "animate" or "animateMotion" or "animateTransform" or "animateColor" or "set")
         {
-            throw new NotSupportedException(node.Name == "style"
-                ? "SVG <style> sheets are not supported; use presentation attributes or style=\"...\"."
-                : $"SVG <{node.Name}> is not supported.");
+            throw new NotSupportedException($"SVG <{node.Name}> is not supported.");
         }
 
         return node;
     }
+
+    /// <summary>The namespace of the xml: attributes (xml:space).</summary>
+    public const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
 }
 
 /// <summary>An element of the SVG document: its local name, its plain attributes and its child elements.</summary>
@@ -330,4 +340,10 @@ internal sealed class SvgNode(string name, bool isSvg)
         named.Data[ElementKey] = element;
         return named;
     }
+
+    /// <summary>The name of a node holding character data: it is in no namespace, so nothing draws it as an element.</summary>
+    public const string TextName = "#text";
+
+    /// <summary>The character data of a text node (<see cref="TextName"/>); null for an element.</summary>
+    public string? Text { get; init; }
 }
