@@ -2,7 +2,7 @@ using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
 using MoretusPDF.Infrastructure;
 
-namespace MoretusPDF.Demo.Services;
+namespace MoretusPDF.Demo.Documents.Hello;
 
 /// <summary>The minimal document of the home page. <see cref="Source"/> is the code shown there; <see cref="Create"/> runs it.</summary>
 public static class HelloSample

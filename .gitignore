@@ -11,3 +11,6 @@ tests/**/output/
 .claude/worktrees/
 .worktrees/
 .claude/decision-events.jsonl
+
+# Node tooling for demo/docs/verify
+node_modules/
