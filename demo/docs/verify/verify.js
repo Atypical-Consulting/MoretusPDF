@@ -785,8 +785,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
       const cdp = await touchContext.newCDPSession(mobile);
       const points = [[20, 100], [50, 40], [90, 120], [130, 50], [190, 110], [250, 60]];
       const touch = (type, pt) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + pt[0], y: box.y + pt[1] }] });
+      // Drawn at a hand's pace, and the finger rests before it lifts. Six moves sent back to back and lifted at full
+      // speed are a flick: Chromium on Linux starts a fling, and the next tap (on Apply) only stops that fling, with no
+      // click, so the stamp never starts.
       await touch('touchStart', points[0]);
-      for (const pt of points.slice(1)) await touch('touchMove', pt);
+      for (const pt of points.slice(1)) { await mobile.waitForTimeout(30); await touch('touchMove', pt); }
+      await mobile.waitForTimeout(250);
+      await touch('touchMove', points[points.length - 1]);
       await touch('touchEnd', points[0]);
       await mobile.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '1', null, { timeout: 5000 });
       const sizes = await mobile.evaluate(() => ['pad-undo', 'pad-clear', 'apply'].map(id => document.getElementById(id).getBoundingClientRect().height));
