@@ -1,0 +1,398 @@
+@page "/inspect"
+@using System.Text
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+
+<SiteHead Route="SiteRoutes.Inspect" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Inspect.Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Inspect.Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- The file and what it contains ---------- *@
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0"
+                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose a PDF to inspect" Name="pdf-file"
+                      Icon="search" OnFilesAdded="files => { Load(files); }" />
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="() => LoadSample(false)" disabled="@(!Fonts.IsReady || _busy)">
+                <UiIcon Name="sparkle" />
+                Try with a sample
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="() => LoadSample(true)" disabled="@(!Fonts.IsReady || _busy)">
+                <UiIcon Name="warning" />
+                Try with a damaged sample
+            </button>
+            <FontLoadingHint />
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <div id="inspect-error">
+                    <ProblemAlert Title="This file cannot be inspected" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
+            }
+        </div>
+
+        @if (_original is not null)
+        {
+            <section id="inspect-report" class="scroll-mt-20 space-y-4" aria-labelledby="report-heading" tabindex="-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="report-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
+                    <span class="text-sm text-base-content/60 tabular-nums">@FormatSize(_original!.LongLength)</span>
+                </div>
+
+                @if (_report is not null)
+                {
+                <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    @Stat("Pages", _report.PageCount.ToString(Culture))
+                    @Stat("PDF version", _report.Version)
+                    @Stat("Images", _report.ImageCount.ToString(Culture))
+                    @Stat("PDF/A", _report.PdfAClaim ?? "Not claimed")
+                </dl>
+                @if (_report.PdfAClaim is not null)
+                {
+                    <p class="text-xs text-base-content/60">The file's XMP metadata claims @_report.PdfAClaim. This page does not validate that claim.</p>
+                }
+
+                @Panel("Document information", "info-heading", _report.Info.Count == 0 ? "No Info field is set." : null)
+                @if (_report.Info.Count > 0)
+                {
+                    <dl class="-mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-box border border-base-300 bg-base-100 p-4 text-sm" aria-labelledby="info-heading">
+                        @foreach (KeyValuePair<string, string> field in _report.Info)
+                        {
+                            <dt class="font-medium">@field.Key</dt>
+                            <dd class="min-w-0 break-words text-base-content/80">@field.Value</dd>
+                        }
+                    </dl>
+                }
+
+                @Panel("Fonts", "fonts-heading", _report.Fonts.Count == 0 ? "No text font is used." : null)
+                @if (_report.Fonts.Count > 0)
+                {
+                    <ul class="-mt-2 flex flex-wrap gap-2" aria-labelledby="fonts-heading">
+                        @foreach (string font in _report.Fonts)
+                        {
+                            <li class="badge badge-soft badge-neutral h-auto break-all py-1">@font</li>
+                        }
+                    </ul>
+                }
+
+                @Panel("Page sizes", "sizes-heading", null)
+                <ul class="-mt-2 max-h-48 space-y-0.5 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 text-sm tabular-nums" aria-labelledby="sizes-heading">
+                    @foreach (PdfPageSize size in _report.Pages)
+                    {
+                        <li>Page @size.Number: @size.Label@(size.Rotation == 0 ? string.Empty : $", rotated {size.Rotation}°")</li>
+                    }
+                </ul>
+
+                @Panel("Bookmarks", "outline-heading", _report.Outline.Count == 0 ? "This file has no bookmark." : null)
+                @if (_report.Outline.Count > 0)
+                {
+                    <ul class="-mt-2 max-h-48 space-y-0.5 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-3 text-sm" aria-labelledby="outline-heading">
+                        @foreach (OutlineEntry entry in _report.Outline)
+                        {
+                            <li style="@($"padding-left: {entry.Level * 1.25}rem")">
+                                @entry.Title@(entry.Page is int page ? $" (page {page})" : string.Empty)
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @* ---------- Text ---------- *@
+                <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="text-heading">
+                    <h2 id="text-heading" class="text-base font-semibold">Text</h2>
+                    <p class="mt-1 text-xs text-base-content/60">
+                        Read in PdfPig's reading order, which is a best effort: columns and tables can come out in another order than you read them.
+                    </p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="ExtractAsync" disabled="@(_busy || _report is null)">
+                            <UiIcon Name="file" />
+                            @(_pages is null ? "Extract the text" : "Extract again")
+                        </button>
+                        @if (_pages is not null)
+                        {
+                            <CopyButton Text="@AllText" Label="Copy all" AriaLabel="Copy the text of every page" />
+                            <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="DownloadTextAsync">
+                                <UiIcon Name="download" />
+                                Download .txt
+                            </button>
+                        }
+                    </div>
+                    @if (_pages is not null)
+                    {
+                        @if (_pages.All(string.IsNullOrWhiteSpace))
+                        {
+                            <p class="mt-3 text-sm text-base-content/70">No text was found. A scanned file holds pictures of text, which is not read here (no OCR).</p>
+                        }
+                        else
+                        {
+                            <div id="inspect-text" class="mt-3 max-h-96 space-y-3 overflow-y-auto">
+                                @foreach ((string text, int number) in _pages.Select((text, index) => (text, index + 1)))
+                                {
+                                    <div>
+                                        <h3 class="text-xs font-semibold uppercase tracking-wide text-base-content/60">Page @number</h3>
+                                        <pre class="mt-1 whitespace-pre-wrap break-words font-sans text-sm">@text</pre>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </section>
+
+                }
+
+                @* ---------- Repair ---------- *@
+                <section id="repair" class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="repair-heading">
+                    <h2 id="repair-heading" class="text-base font-semibold">Repair</h2>
+                    <p class="mt-1 text-xs text-base-content/60">
+                        Rewrites the file through MoretusPDF's merger, which reads leniently and writes a clean cross-reference table.
+                        Pages, links, bookmarks, named destinations, layers and the Info fields stay. Form fields stay visible but can no longer be filled in,
+                        and the XMP metadata, tags and any protection are not carried over.
+                    </p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="RepairAsync" disabled="@_busy">
+                            @if (_busy)
+                            {
+                                <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                                <span>Repairing…</span>
+                            }
+                            else
+                            {
+                                <UiIcon Name="refresh" />
+                                <span>Repair this file</span>
+                            }
+                        </button>
+                    </div>
+                    <div id="repair-result" aria-live="polite" class="mt-3 space-y-3">
+                        @if (_repair is not null)
+                        {
+                            @if (!_repair.Rewritten)
+                            {
+                                <ProblemAlert Title="This file cannot be repaired" Message="@RepairFailure" />
+                            }
+                            else
+                            {
+                                <p class="flex items-start gap-2 text-sm">
+                                    <UiIcon Name="@(_repair.IsValid ? "check" : "warning")" Class="@($"mt-0.5 size-4 shrink-0 {(_repair.IsValid ? "text-success" : "text-warning")}")" />
+                                    <span>@RepairSummary</span>
+                                </p>
+                                @if (_repair.Skipped.Count > 0)
+                                {
+                                    <ul class="list-disc pl-5 text-sm">
+                                        @foreach (string reason in _repair.Skipped)
+                                        {
+                                            <li>@reason</li>
+                                        }
+                                    </ul>
+                                }
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <ContinueWithMenu From="@ToolId" File="@(new WorkFile(RepairedName, _repair.Pdf!, ToolCatalog.Pdf))" />
+                                    <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadRepairedAsync">
+                                        <UiIcon Name="download" />
+                                        Download @RepairedName
+                                    </button>
+                                </div>
+                            }
+                        }
+                    </div>
+                </section>
+
+                <CodePanel Source="@RepairCode" FileName="Repair.cs" AriaLabel="C# code that repairs a PDF" CopyLabel="Copy the repair code" />
+            </section>
+        }
+    </div>
+
+    @* ---------- Preview ---------- *@
+    <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
+        <h2 id="preview-heading" class="text-lg font-semibold">@(_repair?.Pdf is not null ? "Repaired file" : "Preview")</h2>
+        <PdfPreview Pdf="@(_repair?.Pdf ?? _original)" Busy="_busy" Title="PDF preview" BusyLabel="Reading…"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-14rem)]">
+            <EmptyContent>
+                <UiIcon Name="search" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">Drop a PDF: what it contains appears here and on the left.</p>
+            </EmptyContent>
+        </PdfPreview>
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "inspect";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+    private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.InvariantCulture;
+
+    private const string RepairCode = """
+        using MoretusPDF.Operations;
+
+        // Repair is a merge of one file with nothing appended: the pages are read leniently
+        // and written again with a fresh cross-reference table.
+        byte[] damaged = File.ReadAllBytes("damaged.pdf");
+        MergeResult repaired = PdfMerger.Merge(damaged, []);
+        File.WriteAllBytes("repaired.pdf", repaired.Pdf);
+        """;
+
+    private byte[]? _original;
+    private string _fileName = string.Empty;
+    private PdfReport? _report;
+    private IReadOnlyList<string>? _pages;
+    private RepairReport? _repair;
+    private string? _error;
+    private bool _busy;
+    private bool _revealAfterRender;
+
+    private string AllText => string.Join("\n\n", _pages ?? []);
+
+    private string RepairedName => $"{Path.GetFileNameWithoutExtension(_fileName)}-repaired.pdf";
+
+    private string RepairFailure => $"{_repair?.Failure} Nothing could be recovered from it.";
+
+    private string RepairSummary
+    {
+        get
+        {
+            RepairReport repair = _repair!;
+            string pages = repair.PagesAfter is int after ? $"{after} {(after == 1 ? "page" : "pages")}" : "its pages";
+            string size = $"{FormatSize(_original!.LongLength)} to {FormatSize(repair.Pdf!.LongLength)}";
+            if (!repair.IsValid)
+            {
+                return $"The file was rewritten ({pages}, {size}), but a strict reader still finds a problem in it. It may open in a viewer that is more forgiving.";
+            }
+
+            return repair.WasValid
+                ? $"This file already passed the strict check, so nothing needed fixing. It was rewritten anyway ({pages}, {size}), which can normalise it."
+                : $"Fixed: a strict reader could not open the original, and it opens the rewritten file ({pages}, {size}).";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealAfterRender)
+        {
+            _revealAfterRender = false;
+            await Interop.RevealAsync("inspect-report");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        Load(Workspace.Receive(ToolId));
+    }
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{(bytes / 1024d).ToString("0.#", Culture)} KB",
+        _ => $"{(bytes / 1048576d).ToString("0.#", Culture)} MB",
+    };
+
+    private RenderFragment Stat(string label, string value) => @<div class="rounded-box border border-base-300 bg-base-100 p-3">
+        <dt class="text-xs text-base-content/60">@label</dt>
+        <dd class="mt-0.5 break-words font-semibold tabular-nums">@value</dd>
+    </div>;
+
+    private RenderFragment Panel(string title, string id, string? empty) => @<div>
+        <h2 id="@id" class="text-base font-semibold">@title</h2>
+        @if (empty is not null)
+        {
+            <p class="mt-1 text-sm text-base-content/60">@empty</p>
+        }
+    </div>;
+
+    private void LoadSample(bool damaged) =>
+        Load([new WorkFile(damaged ? InspectSamples.DamagedName : InspectSamples.ReportName, damaged ? InspectSamples.Damaged() : InspectSamples.Report(), ToolCatalog.Pdf)]);
+
+    /// <summary>Inspects the first of the files: this page holds one PDF at a time.</summary>
+    private void Load(IReadOnlyList<WorkFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        WorkFile file = files[0];
+        _pages = null;
+        _repair = null;
+        _error = null;
+        if (file.Bytes.LongLength > MaxFileBytes)
+        {
+            _original = null;
+            _report = null;
+            _error = $"{file.Name} is larger than {FormatSize(MaxFileBytes)}.";
+            return;
+        }
+
+        _fileName = file.Name;
+        _original = file.Bytes;
+        try
+        {
+            _report = PdfInspector.Inspect(file.Bytes);
+            _revealAfterRender = true;
+        }
+        catch (PdfInspectException exception)
+        {
+            // An unreadable file is an expected outcome, shown to the visitor: not logged as an error.
+            _report = null;
+            _error = $"{file.Name}: {exception.Message} If the file is only damaged, Repair below may still rewrite it.";
+            _original = file.Bytes;
+        }
+    }
+
+    private async Task ExtractAsync()
+    {
+        _busy = true;
+        _error = null;
+        await Task.Delay(1); // Blazor renders the busy state at this await; reading then holds the only WebAssembly thread
+        try
+        {
+            _pages = PdfInspector.ExtractText(_original!);
+        }
+        catch (PdfInspectException exception)
+        {
+            _pages = null;
+            _error = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RepairAsync()
+    {
+        _busy = true;
+        await Task.Delay(1);
+        try
+        {
+            _repair = PdfRepairService.Repair(_original!);
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("repair-result");
+    }
+
+    private async Task DownloadTextAsync() =>
+        await Interop.DownloadAsync($"{Path.GetFileNameWithoutExtension(_fileName)}.txt", new UTF8Encoding(false).GetBytes(AllText), "text/plain;charset=utf-8");
+
+    private async Task DownloadRepairedAsync()
+    {
+        if (_repair?.Pdf is not null)
+        {
+            await Interop.DownloadAsync(RepairedName, _repair.Pdf);
+        }
+    }
+}

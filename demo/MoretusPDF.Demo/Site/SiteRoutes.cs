@@ -31,9 +31,15 @@ public static class SiteRoutes
 
     public static SiteRoute Merge { get; } = Read("/merge");
 
+    public static SiteRoute Inspect { get; } = Read("/inspect");
+
+    public static SiteRoute PageNumbers { get; } = Read("/page-numbers");
+
     public static SiteRoute Watermark { get; } = Read("/watermark");
 
     public static SiteRoute Gallery { get; } = Read("/gallery");
+
+    public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
 
     private static SiteRoute Read(string route) => new(
         Metadata["SiteRoute.Title:" + route],

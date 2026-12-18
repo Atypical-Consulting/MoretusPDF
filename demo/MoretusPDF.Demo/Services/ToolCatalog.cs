@@ -58,11 +58,33 @@ public static class ToolCatalog
         {
             Action = "Create an invoice",
         },
+        new("images-to-pdf", "Images to PDF", "Create", "/images-to-pdf", "image",
+            "Turn PNG, JPEG and SVG files into one PDF, one image per page. Choose the page size, margin and fit; SVG stays vector.",
+            ["photo", "picture", "scan", "png", "jpeg", "jpg", "svg", "convert", "vector", "logo"])
+        {
+            Action = "Convert images",
+        },
         new("merge", "Merge PDFs", "Organize", "/merge", "merge",
             "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
             ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])
         {
             Action = "Merge files",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("inspect", "Inspect PDF", "Organize", "/inspect", "search",
+            "See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.",
+            ["info", "metadata", "text", "extract", "repair", "fix", "damaged", "fonts", "properties", "pdf/a"])
+        {
+            Action = "Inspect a file",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("page-numbers", "Page numbers", "Edit", "/page-numbers", "hash",
+            "Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.",
+            ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
+        {
+            Action = "Number pages",
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
