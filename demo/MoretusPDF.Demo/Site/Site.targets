@@ -99,6 +99,11 @@
                Description="Stamp a text watermark, an image or a signature, drawn or typed, on the pages of a PDF you choose. It runs in your browser: nothing is uploaded."
                Heading="Watermark and sign"
                Lead="Stamp a watermark, an image or a signature on the pages you choose, in your browser. A visual signature is only a picture: it is not a digital signature." />
+    <SiteRoute Include="/protect"
+               Title="Password-protect a PDF (AES-256) · MoretusPDF Studio"
+               Description="Add an open password and restrictions to a PDF: no printing, no copying. AES-256, encrypted in your browser: the file is never uploaded."
+               Heading="Protect a PDF"
+               Lead="Set a password that opens the file and choose what it allows: printing, copying, comments. AES-256, in your browser: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

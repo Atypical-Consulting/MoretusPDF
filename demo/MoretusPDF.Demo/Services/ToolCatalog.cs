@@ -151,6 +151,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("protect", "Protect PDF", "Edit", "/protect", "lock",
+            "Add a password and restrictions to a PDF with AES-256. Nothing is uploaded: the file is encrypted in this browser.",
+            ["password", "encrypt", "lock", "secure", "aes", "restrict", "permissions", "print", "copy"])
+        {
+            Action = "Protect a file",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])

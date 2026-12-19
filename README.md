@@ -197,10 +197,11 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 
 ## Demo app
 
-[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. It has three tools:
+[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. Its tools include:
 
 - **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo and a PDF/A-2b option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
+- **Protect**: add an open password, an owner password and restrictions (printing, copying, comments, forms, editing, pages) to a PDF with AES-256. The file is encrypted in the browser, and the C# panel reads the passwords from environment variables instead of showing them.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 
 Each tool reports the generation time, size, page count and SHA-256 prefix of the PDF. The demo references `src/MoretusPDF` directly, so it always shows the current `main`. It has its own solution, so it is not part of the library's build:
