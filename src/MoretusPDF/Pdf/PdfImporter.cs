@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using MoretusPDF.Operations;
+using MoretusPDF.Pdf.Security;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Filters;
@@ -14,8 +15,8 @@ namespace MoretusPDF.Pdf;
 
 /// <summary>
 /// Copies objects of an existing PDF (read by PdfPig: object streams, xref streams, incremental
-/// updates, owner-password encryption) into a <see cref="PdfWriter"/>. Streams keep their original
-/// filters; PdfPig has already removed the encryption.
+/// updates, encryption with an empty user password or a given one) into a <see cref="PdfWriter"/>.
+/// Streams keep their original filters; PdfPig has already removed the encryption.
 /// </summary>
 internal sealed class PdfImporter : IDisposable
 {
@@ -50,9 +51,10 @@ internal sealed class PdfImporter : IDisposable
     /// destination name a link or GoTo action uses is replaced by the explicit destination it names
     /// in this document (or null when it names none), so it can never resolve into another document.
     /// </param>
-    public PdfImporter(byte[] pdf, PdfWriter writer, bool keepNamedDestinations = false)
+    /// <param name="password">The user or owner password of an encrypted PDF; null when there is none.</param>
+    public PdfImporter(byte[] pdf, PdfWriter writer, bool keepNamedDestinations = false, string? password = null)
     {
-        document = Open(pdf);
+        document = Open(pdf, password);
         this.writer = writer;
         this.keepNamedDestinations = keepNamedDestinations;
     }
@@ -61,17 +63,43 @@ internal sealed class PdfImporter : IDisposable
     /// Opens a PDF leniently, after the narrow repairs of <see cref="PdfRepair"/>: stream lengths
     /// running past the end of the file, and (only when PdfPig finds no trailer) a missing trailer.
     /// </summary>
-    public static PdfDocument Open(byte[] pdf)
+    public static PdfDocument Open(byte[] pdf, string? password = null)
     {
+        ParsingOptions options = password is null
+            ? Options
+            : new ParsingOptions { UseLenientParsing = Options.UseLenientParsing, SkipMissingFonts = Options.SkipMissingFonts, Password = password, Passwords = PasswordForms(password) };
         byte[] repaired = PdfRepair.StreamLengths(pdf);
         try
         {
-            return PdfDocument.Open(repaired, Options);
+            return PdfDocument.Open(repaired, options);
         }
         catch (PdfDocumentFormatException) when (PdfRepair.WithTrailer(repaired) is byte[] withTrailer)
         {
-            return PdfDocument.Open(withTrailer, Options);
+            return PdfDocument.Open(withTrailer, options);
         }
+    }
+
+    /// <summary>
+    /// The password as given and, when it differs, its SASLprep form: PdfPig only UTF-8 encodes the
+    /// password, while an AES-256 file (ours included) stores the hash of the prepared one.
+    /// </summary>
+    private static List<string> PasswordForms(string password)
+    {
+        List<string> forms = [password];
+        try
+        {
+            string prepared = SaslPrep.PrepareText(password);
+            if (!string.Equals(prepared, password, StringComparison.Ordinal))
+            {
+                forms.Add(prepared);
+            }
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+        {
+            // No prepared form (a prohibited character, or no normalisation data): try the password as given.
+        }
+
+        return forms;
     }
 
     public void Dispose() => document.Dispose();
@@ -906,8 +934,8 @@ internal sealed class PdfImporter : IDisposable
                     }
                 }
 
-                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {data.Length} >>");
-                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), data));
+                // The writer adds " /Length n" before the closing " >>".
+                writer.SetEncodedStream(id, dictionary.ToString(), data, " >>");
                 continue;
             }
 

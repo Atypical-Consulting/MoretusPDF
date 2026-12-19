@@ -3,8 +3,8 @@ namespace MoretusPDF.Infrastructure;
 /// <summary>
 /// Generation settings, returned by <see cref="IDocument.GetSettings"/>. It exists so that QuestPDF documents
 /// (<c>GetSettings() =&gt; DocumentSettings.Default</c>) compile unchanged. The settings are
-/// <see cref="PDFA_Conformance"/> and the MoretusPDF-only <see cref="Attachments"/>: streams are always compressed the
-/// same way and images keep their original data.
+/// <see cref="PDFA_Conformance"/> and, MoretusPDF only, <see cref="Attachments"/> and <see cref="Encryption"/>: streams
+/// are always compressed the same way and images keep their original data.
 /// </summary>
 public sealed class DocumentSettings
 {
@@ -33,6 +33,15 @@ public sealed class DocumentSettings
     /// An invalid attachment throws <see cref="ArgumentException"/> before the document is composed.
     /// </summary>
     public IList<Fluent.DocumentOperation.DocumentAttachment> Attachments { get; } = new List<Fluent.DocumentOperation.DocumentAttachment>();
+
+    /// <summary>
+    /// Encrypts the generated document with AES-256 and the given passwords and permissions (MoretusPDF only:
+    /// QuestPDF encrypts an existing file through <see cref="Fluent.DocumentOperation.Encrypt"/>); null, the default,
+    /// writes it in clear. The settings are read when the document is generated, before it is composed: both
+    /// passwords empty throw <see cref="ArgumentException"/>, and encryption together with
+    /// <see cref="PDFA_Conformance"/> throws <see cref="InvalidOperationException"/>, because PDF/A forbids encryption.
+    /// </summary>
+    public Fluent.DocumentOperation.Encryption256Bit? Encryption { get; set; }
 }
 
 /// <summary>

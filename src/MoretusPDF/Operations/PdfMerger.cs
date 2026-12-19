@@ -1,5 +1,7 @@
+using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Pdf;
+using MoretusPDF.Pdf.Security;
 using UglyToad.PdfPig.Exceptions;
 using static MoretusPDF.Pdf.PdfFormat;
 
@@ -43,6 +45,12 @@ public sealed record MergeDocument(byte[] Pdf, PageSelection? Pages = null, int 
         get => rotation;
         init => rotation = PdfMerger.CheckRotation(value, nameof(Rotation));
     }
+
+    /// <summary>
+    /// The password (user or owner) that opens an encrypted PDF; not needed when it has only an owner password. With a
+    /// missing or wrong password the document is skipped and reported as encrypted.
+    /// </summary>
+    public string? Password { get; init; }
 }
 
 /// <summary>What <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/> changes in the base document.</summary>
@@ -67,6 +75,19 @@ public sealed record MergeOptions
 
     /// <summary>Changes to the document information dictionary; null keeps the base document's as it is.</summary>
     public DocumentInfoOverride? Info { get; init; }
+
+    /// <summary>
+    /// The password (user or owner) that opens an encrypted base document; not needed when it has only an owner
+    /// password. A missing or wrong password makes <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/>
+    /// throw <see cref="InvalidDataException"/>.
+    /// </summary>
+    public string? BasePassword { get; init; }
+
+    /// <summary>
+    /// Encrypts the result with AES-256 and the given passwords and permissions; null, the default, writes it in
+    /// clear. The settings are read when the merge runs.
+    /// </summary>
+    public DocumentOperation.Encryption256Bit? Encryption { get; init; }
 }
 
 /// <summary>
@@ -117,6 +138,11 @@ public sealed record MergeResult(byte[] Pdf, IReadOnlyList<SkippedDocument> Skip
 /// <summary>Operations on existing PDF files.</summary>
 public static class PdfMerger
 {
+    private const string BaseDocument = "base document";
+
+    /// <summary>Where the password of an encrypted base document comes from, named in the error when it is missing or wrong.</summary>
+    private const string PasswordSources = "MergeOptions.BasePassword, or the DocumentOperation password";
+
     /// <summary>
     /// Appends groups of external PDFs after <paramref name="basePdf"/>. The result keeps the base
     /// document's information dictionary, bookmarks, named destinations and attachments (embedded
@@ -131,12 +157,16 @@ public static class PdfMerger
     /// <summary>
     /// Appends groups of external PDFs after <paramref name="basePdf"/>, as
     /// <see cref="Merge(byte[], IEnumerable{MergeGroup})"/> does, with <paramref name="options"/>
-    /// choosing the base pages to keep, their rotation and the information dictionary. Pages are
-    /// copied whole: links, annotations and form fields stay. Output is deterministic for the same
-    /// inputs.
+    /// choosing the base pages to keep, their rotation, the information dictionary, the base document's password and
+    /// the encryption of the result. Pages are copied whole: links, annotations and form fields stay. Output is
+    /// deterministic for the same inputs.
     /// </summary>
-    /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The base document or a separator cannot be read, or the base document is encrypted and
+    /// <see cref="MergeOptions.BasePassword"/> is missing or wrong.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="MergeOptions.BasePages"/> names a page the base document does not have.</exception>
+    /// <exception cref="ArgumentException"><see cref="MergeOptions.Encryption"/> has neither a user nor an owner password, or a password SASLprep refuses.</exception>
     public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options) => Merge(basePdf, groups, options, []);
 
     /// <summary>
@@ -145,7 +175,10 @@ public static class PdfMerger
     /// uses replaces that entry, in the name tree and in /AF, when its <c>Replace</c> is set. Dates an attachment
     /// leaves unset stay out of its /Params: a merge has no document dates of its own.
     /// </summary>
-    /// <exception cref="ArgumentException">An attachment reuses a key without <c>Replace</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// An attachment reuses a key without <c>Replace</c>, or <see cref="MergeOptions.Encryption"/> has neither a user nor
+    /// an owner password, or a password SASLprep refuses.
+    /// </exception>
     internal static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options, IReadOnlyList<ResolvedAttachment> attachments)
     {
         ArgumentNullException.ThrowIfNull(basePdf);
@@ -154,6 +187,7 @@ public static class PdfMerger
         ArgumentNullException.ThrowIfNull(attachments);
         List<ResolvedAttachment> added = Added(attachments);
         HashSet<string> addedKeys = new(added.Select(attachment => attachment.Key), StringComparer.Ordinal);
+        EncryptionOptions? encryption = options.Encryption?.Snapshot();
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
@@ -165,7 +199,7 @@ public static class PdfMerger
         OptionalContent layers = new();
         string? outside = null;
 
-        int? info = Import(basePdf, "base document", keepNamedDestinations: true, importer =>
+        int? info = Import(basePdf, BaseDocument, options.BasePassword, keepNamedDestinations: true, importer =>
         {
             IReadOnlyList<int>? selected = null;
             if (options.BasePages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out string reason))
@@ -199,7 +233,7 @@ public static class PdfMerger
             int firstPage = pages.Count;
             if (group.Separator is byte[] separator)
             {
-                pages.AddRange(Import(separator, $"separator of group {groupIndex}", keepNamedDestinations: false, importer =>
+                pages.AddRange(Import(separator, $"separator of group {groupIndex}", password: null, keepNamedDestinations: false, importer =>
                 {
                     IReadOnlyList<int> imported = importer.ImportPages(pagesId);
                     layers.Append(importer.ImportOptionalContent());
@@ -232,17 +266,25 @@ public static class PdfMerger
 
         IReadOnlyList<EmbeddedFileEntry> written = EmbeddedFiles.Write(writer, added, new DocumentMetadata());
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        string names = CatalogNames.Entry(destinations.NameTree, EmbeddedFiles.NameTree([.. embedded.Entries, .. written]));
+        string names = CatalogNames.Entry(destinations.NameTree, EmbeddedFiles.NameTree([.. embedded.Entries, .. written]), encryption is null ? null : writer);
         string associated = EmbeddedFiles.AssociatedFiles([.. embedded.AssociatedFiles, .. written.Select(entry => entry.FileSpec)]);
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations.CatalogDests}{names}{associated}{layers.CatalogEntry()} >>");
-        return new MergeResult(writer.Finish(catalog, info), skipped);
+        string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations.CatalogDests}{names}{associated}{layers.CatalogEntry()}{extensions} >>");
+        return new MergeResult(writer.Finish(catalog, info, encryption), skipped);
 
-        T Import<T>(byte[] pdf, string role, bool keepNamedDestinations, Func<PdfImporter, T> action)
+        T Import<T>(byte[] pdf, string role, string? password, bool keepNamedDestinations, Func<PdfImporter, T> action)
         {
             try
             {
-                using PdfImporter importer = new(pdf, writer, keepNamedDestinations);
+                using PdfImporter importer = new(pdf, writer, keepNamedDestinations, password);
                 return action(importer);
+            }
+            catch (PdfDocumentEncryptedException exception) when (role == BaseDocument)
+            {
+                string state = password is null
+                    ? $"no password was given ({PasswordSources})"
+                    : $"the password given ({PasswordSources}) is wrong";
+                throw new InvalidDataException($"The {role} cannot be read: it is encrypted and {state}.", exception);
             }
             catch (Exception exception) when (IsReadFailure(exception))
             {
@@ -321,7 +363,7 @@ public static class PdfMerger
 
         try
         {
-            using PdfImporter importer = new(pdf, writer);
+            using PdfImporter importer = new(pdf, writer, password: document.Password);
             IReadOnlyList<int>? selected = null;
             if (document.Pages is PageSelection selection && !selection.TryResolve(importer.PageCount, out selected, out reason))
             {

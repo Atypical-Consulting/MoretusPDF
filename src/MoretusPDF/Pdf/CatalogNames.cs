@@ -16,9 +16,12 @@ internal static class CatalogNames
 {
     /// <summary>
     /// The catalog entry <c> /Names &lt;&lt; /Dests … /EmbeddedFiles … &gt;&gt;</c> holding the trees that are not
-    /// null, in that order; an empty string when both are null.
+    /// null, in that order; an empty string when both are null. With <paramref name="indirect"/> (an encrypted
+    /// document), the dictionary is added to that writer as its own object and the entry is <c> /Names n 0 R</c>:
+    /// PdfPig reads the catalog before it sets up decryption, so strings written directly in the catalog (the name
+    /// tree keys) would reach it, and the next import, still encrypted.
     /// </summary>
-    public static string Entry(string? destinations, string? embeddedFiles)
+    public static string Entry(string? destinations, string? embeddedFiles, PdfWriter? indirect = null)
     {
         if (destinations is null && embeddedFiles is null)
         {
@@ -27,6 +30,7 @@ internal static class CatalogNames
 
         string dests = destinations is null ? string.Empty : $" /Dests {destinations}";
         string files = embeddedFiles is null ? string.Empty : $" /EmbeddedFiles {embeddedFiles}";
-        return $" /Names <<{dests}{files} >>";
+        string dictionary = $"<<{dests}{files} >>";
+        return indirect is null ? $" /Names {dictionary}" : $" /Names {indirect.Add(dictionary)} 0 R";
     }
 }

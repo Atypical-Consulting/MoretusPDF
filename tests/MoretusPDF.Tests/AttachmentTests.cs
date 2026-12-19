@@ -298,15 +298,6 @@ public sealed class AttachmentTests
     }
 
     [Fact]
-    public void Operation_with_a_password_is_not_supported_yet()
-    {
-        DocumentOperation operation = DocumentOperation.FromBinaryData(SimplePdf(), "secret");
-
-        NotSupportedException error = Assert.Throws<NotSupportedException>(() => operation.Save());
-        Assert.Contains("password", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Operation_arguments_are_checked()
     {
         Assert.Throws<ArgumentNullException>(() => DocumentOperation.FromBinaryData(null!));
@@ -871,5 +862,94 @@ public sealed class AttachmentTests
     public void Name_tree_keys_are_decoded_as_pdf_text_strings(string hex, string expected)
     {
         Assert.Equal(expected, MoretusPDF.Pdf.PdfImporter.DecodedText(Convert.FromHexString(hex)));
+    }
+
+    private static IReadOnlyList<UglyToad.PdfPig.Content.EmbeddedFile> PdfPigFiles(byte[] pdf, string password)
+    {
+        using UglyToad.PdfPig.PdfDocument document = UglyToad.PdfPig.PdfDocument.Open(pdf, new UglyToad.PdfPig.ParsingOptions { Password = password, UseLenientParsing = false });
+        Assert.True(document.Advanced.TryGetEmbeddedFiles(out IReadOnlyList<UglyToad.PdfPig.Content.EmbeddedFile>? files), "PdfPig finds no embedded files");
+        return [.. files!];
+    }
+
+    [Fact]
+    public void Encrypted_operation_attachments_round_trip_with_the_password_and_reopen_from_the_encrypted_file()
+    {
+        byte[] pdf = DocumentOperation.FromBinaryData(SimplePdf())
+            .AddAttachment(DataXml())
+            .Encrypt(new() { UserPassword = "u", OwnerPassword = "o" })
+            .Save();
+        byte[] decrypted = Assets.SaveEncrypted("attachment-operation-encrypted.pdf", pdf, "u");
+        string path = System.IO.Path.Combine(Assets.OutputDirectory, "attachment-operation-encrypted.pdf");
+
+        // The file specification strings and the embedded file stream are encrypted like every other object.
+        string raw = Encoding.Latin1.GetString(pdf);
+        Assert.Contains("/Encrypt ", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("(data.xml)", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("(Source data)", raw, StringComparison.Ordinal);
+        Assert.Contains("(data.xml)", Encoding.Latin1.GetString(decrypted), StringComparison.Ordinal);
+        Assert.Contains("(Source data)", Encoding.Latin1.GetString(decrypted), StringComparison.Ordinal);
+        Assert.Equal(1, EmbeddedFileStreams(pdf));
+
+        Assert.Equal(["data.xml"], PdfValidation.QpdfAttachmentKeys(path, "u"));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml", "u"));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml", "o"));
+        UglyToad.PdfPig.Content.EmbeddedFile file = Assert.Single(PdfPigFiles(pdf, "u"));
+        Assert.Equal("data.xml", file.Name);
+        Assert.Equal(InvoiceXml, file.Bytes.ToArray());
+
+        // The encrypted file opens with its password: its attachment is decrypted and kept next to the new one.
+        string reopened = System.IO.Path.Combine(Assets.OutputDirectory, "attachment-operation-encrypted-reopened.pdf");
+        DocumentOperation.LoadFile(path, "u").AddAttachment(Notes()).Save(reopened);
+        byte[] plain = File.ReadAllBytes(reopened);
+        PdfValidation.Validate(plain, reopened);
+        Assert.DoesNotContain("/Encrypt ", Encoding.Latin1.GetString(plain), StringComparison.Ordinal);
+        Assert.Equal(["data.xml", "notes.txt"], PdfValidation.QpdfAttachmentKeys(reopened));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(reopened, "data.xml"));
+        Assert.Equal(NotesText, PdfValidation.QpdfAttachment(reopened, "notes.txt"));
+        Assert.Equal(2, AssociatedFiles(plain).Count);
+
+        // Without the password the encrypted source is refused, attachment or not.
+        Assert.Throws<InvalidDataException>(() => DocumentOperation.LoadFile(path).AddAttachment(Notes()).Save());
+
+        // Same input, same bytes.
+        Assert.Equal(pdf, DocumentOperation.FromBinaryData(SimplePdf()).AddAttachment(DataXml()).Encrypt(new() { UserPassword = "u", OwnerPassword = "o" }).Save());
+    }
+
+    [Fact]
+    public void Generated_attachments_are_encrypted_with_the_document()
+    {
+        DocumentSettings settings = new() { Encryption = new() { UserPassword = "u", OwnerPassword = "o" } };
+        settings.Attachments.Add(DataXml());
+        byte[] pdf = Document.Create(container => container.Page(page => page.Content().Text("Attachments").FontFamily("Roboto")))
+            .WithSettings(settings)
+            .GeneratePdf();
+        Assets.SaveEncrypted("attachment-generated-encrypted.pdf", pdf, "u");
+        string path = System.IO.Path.Combine(Assets.OutputDirectory, "attachment-generated-encrypted.pdf");
+
+        Assert.DoesNotContain("(data.xml)", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+        Assert.Equal(["data.xml"], PdfValidation.QpdfAttachmentKeys(path, "u"));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml", "u"));
+        Assert.Equal(InvoiceXml, Assert.Single(PdfPigFiles(pdf, "u")).Bytes.ToArray());
+
+        // The name tree is its own (encrypted) object, not a direct catalog entry PdfPig would read still encrypted.
+        Assert.Matches(@"/Type /Catalog [^\n]*/Names \d+ 0 R", Encoding.Latin1.GetString(pdf));
+        byte[] reopened = DocumentOperation.FromBinaryData(pdf, "u").Save();
+        UglyToad.PdfPig.Content.EmbeddedFile file = Assert.Single(PdfPigFiles(reopened));
+        Assert.Equal("data.xml", file.Name);
+        Assert.Equal(InvoiceXml, file.Bytes.ToArray());
+    }
+
+    [Theory]
+    [InlineData(PDFA_Conformance.PDFA_3B)]
+    [InlineData(PDFA_Conformance.PDFA_3U)]
+    public void PDFA_3_with_attachments_and_encryption_is_refused_before_composing(PDFA_Conformance conformance)
+    {
+        StrongBox<bool> composed = new();
+        Document document = Build([DataXml()], composed, conformance);
+        document.GetSettings().Encryption = new() { UserPassword = "u" };
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => document.GeneratePdf());
+        Assert.Equal("PDF/A (ISO 19005) forbids encryption: set DocumentSettings.PDFA_Conformance to None or remove DocumentSettings.Encryption.", error.Message);
+        Assert.False(composed.Value, "Compose ran before the settings were checked");
     }
 }
