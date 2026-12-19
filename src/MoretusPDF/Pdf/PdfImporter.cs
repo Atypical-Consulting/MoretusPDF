@@ -773,8 +773,8 @@ internal sealed class PdfImporter : IDisposable
                     }
                 }
 
-                dictionary.Append(CultureInfo.InvariantCulture, $" /Length {data.Length} >>");
-                writer.SetRaw(id, PdfWriter.StreamObject(dictionary.ToString(), data));
+                // The writer adds " /Length n" before the closing " >>".
+                writer.SetEncodedStream(id, dictionary.ToString(), data, " >>");
                 continue;
             }
 

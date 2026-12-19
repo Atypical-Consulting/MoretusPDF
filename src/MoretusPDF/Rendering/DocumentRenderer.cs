@@ -5,6 +5,7 @@ using MoretusPDF.Elements;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Pdf;
+using MoretusPDF.Pdf.Security;
 using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Rendering;
@@ -70,7 +71,13 @@ internal static class DocumentRenderer
     /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
     /// between passes, so no layout state leaks from one pass to the next.
     /// </summary>
-    public static byte[] Generate(IDocument document)
+    public static byte[] Generate(IDocument document) => Generate(document, encryption: null);
+
+    /// <summary>
+    /// <see cref="Generate(IDocument)"/>, with every string and stream encrypted (AES-256, revision 6) when
+    /// <paramref name="encryption"/> is set: the catalog gains the /Extensions entry and the trailer /Encrypt.
+    /// </summary>
+    internal static byte[] Generate(IDocument document, EncryptionOptions? encryption)
     {
         PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
         DocumentContainer container = new();
@@ -103,7 +110,7 @@ internal static class DocumentRenderer
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance);
+                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance, encryption);
             }
 
             total = pages.Count;
@@ -203,7 +210,7 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance)
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, EncryptionOptions? encryption)
     {
         if (conformance is not null)
         {
@@ -235,8 +242,9 @@ internal static class DocumentRenderer
 
         writer.Set(resourcesId, resources.Write(writer));
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{PdfAEntries(writer, metadata, conformance)} >>");
-        return writer.Finish(catalog, writer.Add(Info(metadata)));
+        string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
+        return writer.Finish(catalog, writer.Add(Info(metadata)), encryption);
     }
 
     private static string Action(LinkAnnotation link) => link.Section is string section

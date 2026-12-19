@@ -1,4 +1,5 @@
 using MoretusPDF.Pdf;
+using MoretusPDF.Pdf.Security;
 using UglyToad.PdfPig.Exceptions;
 using static MoretusPDF.Pdf.PdfFormat;
 
@@ -135,7 +136,14 @@ public static class PdfMerger
     /// </summary>
     /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="MergeOptions.BasePages"/> names a page the base document does not have.</exception>
-    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options)
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options) => Merge(basePdf, groups, options, encryption: null);
+
+    /// <summary>
+    /// <see cref="Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/>, with every string and stream of the result
+    /// encrypted (AES-256, revision 6) when <paramref name="encryption"/> is set: the catalog gains the /Extensions
+    /// entry and the trailer /Encrypt.
+    /// </summary>
+    internal static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options, EncryptionOptions? encryption)
     {
         ArgumentNullException.ThrowIfNull(basePdf);
         ArgumentNullException.ThrowIfNull(groups);
@@ -209,8 +217,9 @@ public static class PdfMerger
         }
 
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations}{layers.CatalogEntry()} >>");
-        return new MergeResult(writer.Finish(catalog, info), skipped);
+        string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations}{layers.CatalogEntry()}{extensions} >>");
+        return new MergeResult(writer.Finish(catalog, info, encryption), skipped);
 
         T Import<T>(byte[] pdf, string role, bool keepNamedDestinations, Func<PdfImporter, T> action)
         {
