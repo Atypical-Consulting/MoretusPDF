@@ -28,25 +28,40 @@ internal static class SaslPrep
     /// <summary><see cref="Prepare(string)"/> with the NFKC normalisation supplied, so tests can model a runtime without it.</summary>
     internal static byte[] Prepare(string password, Func<string, string> normalizeKc)
     {
-        if (password.AsSpan().ContainsAnyExceptInRange((char)0x20, (char)0x7E))
-        {
-            string mapped = Map(password);
-            string normalized = Ascii.IsValid(mapped) ? mapped : Normalize(mapped, normalizeKc);
-            foreach (Rune rune in normalized.EnumerateRunes())
-            {
-                if (Prohibited(rune.Value))
-                {
-                    throw new ArgumentException(
-                        string.Create(CultureInfo.InvariantCulture, $"The password contains U+{rune.Value:X4}, which SASLprep (RFC 4013) prohibits."),
-                        nameof(password));
-                }
-            }
+        byte[] bytes = Encoding.UTF8.GetBytes(PrepareText(password, normalizeKc));
+        return bytes.Length <= MaxBytes ? bytes : bytes[..MaxBytes];
+    }
 
-            password = normalized;
+    /// <summary>
+    /// The SASLprep form of <paramref name="password"/>, before UTF-8 and truncation: what a reader
+    /// that does not prepare passwords itself (PdfPig) must be given to open a file this handler wrote.
+    /// </summary>
+    /// <exception cref="ArgumentException">The password holds a character SASLprep prohibits.</exception>
+    /// <exception cref="NotSupportedException">
+    /// The password is not ASCII and this runtime has no Unicode normalisation data (globalization-invariant mode).
+    /// </exception>
+    public static string PrepareText(string password) => PrepareText(password, static text => text.Normalize(NormalizationForm.FormKC));
+
+    private static string PrepareText(string password, Func<string, string> normalizeKc)
+    {
+        if (!password.AsSpan().ContainsAnyExceptInRange((char)0x20, (char)0x7E))
+        {
+            return password;
         }
 
-        byte[] bytes = Encoding.UTF8.GetBytes(password);
-        return bytes.Length <= MaxBytes ? bytes : bytes[..MaxBytes];
+        string mapped = Map(password);
+        string normalized = Ascii.IsValid(mapped) ? mapped : Normalize(mapped, normalizeKc);
+        foreach (Rune rune in normalized.EnumerateRunes())
+        {
+            if (Prohibited(rune.Value))
+            {
+                throw new ArgumentException(
+                    string.Create(CultureInfo.InvariantCulture, $"The password contains U+{rune.Value:X4}, which SASLprep (RFC 4013) prohibits."),
+                    nameof(password));
+            }
+        }
+
+        return normalized;
     }
 
     private static string Map(string password)

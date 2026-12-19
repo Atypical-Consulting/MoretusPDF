@@ -37,15 +37,18 @@ internal sealed class StandardSecurityHandler
         EncryptMetadata = options.EncryptMetadata;
         randomness = options.Randomness is RandomNumberGenerator source
             ? EncryptionRandomness.Drawn(source)
-            : EncryptionRandomness.Derived(EncryptionRandomness.Seed(user, owner, Permissions, EncryptMetadata, contentHash));
+            : EncryptionRandomness.Derived(EncryptionRandomness.Seed(Permissions, EncryptMetadata, contentHash));
 
         ReadOnlySpan<byte> zeroIv = stackalloc byte[16];
         byte[] userSalts = randomness.UserSalts;
         byte[] ownerSalts = randomness.OwnerSalts;
         U = [.. Hash(user, userSalts.AsSpan(0, 8), []), .. userSalts];
-        UE = AesCipher.EncryptCbc(Hash(user, userSalts.AsSpan(8), []), zeroIv, FileKey, pad: false);
         O = [.. Hash(owner, ownerSalts.AsSpan(0, 8), U), .. ownerSalts];
-        OE = AesCipher.EncryptCbc(Hash(owner, ownerSalts.AsSpan(8), U), zeroIv, FileKey, pad: false);
+        byte[] userKey = Hash(user, userSalts.AsSpan(8), []);
+        byte[] ownerKey = Hash(owner, ownerSalts.AsSpan(8), U);
+        randomness.DeriveFileKey(userKey, ownerKey);
+        UE = AesCipher.EncryptCbc(userKey, zeroIv, FileKey, pad: false);
+        OE = AesCipher.EncryptCbc(ownerKey, zeroIv, FileKey, pad: false);
 
         byte[] perms = new byte[16];
         BinaryPrimitives.WriteInt32LittleEndian(perms, Permissions);
@@ -89,14 +92,32 @@ internal sealed class StandardSecurityHandler
     public static (byte[] User, byte[] Owner) PreparePasswords(EncryptionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        string user = options.UserPassword ?? string.Empty;
-        string owner = string.IsNullOrEmpty(options.OwnerPassword) ? user : options.OwnerPassword;
+        byte[] user = Prepared(options.UserPassword, "user");
+        byte[] owner = Prepared(options.OwnerPassword, "owner");
+        if (owner.Length == 0)
+        {
+            owner = user;
+        }
+
         if (owner.Length == 0)
         {
             throw new ArgumentException("Encryption needs a user password or an owner password; both are empty.", nameof(options));
         }
 
-        return (SaslPrep.Prepare(user), SaslPrep.Prepare(owner));
+        return (user, owner);
+
+        static byte[] Prepared(string? password, string role)
+        {
+            byte[] prepared = SaslPrep.Prepare(password ?? string.Empty);
+            if (prepared.Length == 0 && !string.IsNullOrEmpty(password))
+            {
+                throw new ArgumentException(
+                    $"The {role} password holds only characters SASLprep (RFC 4013) removes, so it would be empty.",
+                    nameof(options));
+            }
+
+            return prepared;
+        }
     }
 
     /// <summary>

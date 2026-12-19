@@ -170,7 +170,7 @@ Document.Create(container => { /* ... */ })
 DocumentOperation.LoadFile("report.pdf").Encrypt(encryption).Save("report-protected.pdf");
 ```
 
-The file is AES-256 encrypted (standard security handler, revision 6), with every string and stream encrypted and the permissions written to `/P`. Salts and IVs are derived from the passwords and the content, so the output stays deterministic; set `Randomness = RandomNumberGenerator.Create()` for fresh ones. `PdfMerger.Merge` encrypts its result with `MergeOptions.Encryption` and reads encrypted sources with `MergeDocument.Password` and `MergeOptions.BasePassword`. Encryption cannot be combined with PDF/A, which forbids it. Where the platform has no AES (browser WebAssembly), a managed AES implementation takes over and gives the same bytes; it is table-based, not constant-time.
+The file is AES-256 encrypted (standard security handler, revision 6), with every string and stream encrypted and the permissions written to `/P`. Salts and IVs are derived from the content and the permissions, with the passwords entering the file key only through the slow revision 6 hash, so the output stays deterministic and the clear salts never shortcut a password guess; set `Randomness = RandomNumberGenerator.Create()` for fresh ones. `PdfMerger.Merge` encrypts its result with `MergeOptions.Encryption` and reads encrypted sources with `MergeDocument.Password` and `MergeOptions.BasePassword`. Encryption cannot be combined with PDF/A, which forbids it. Where the platform has no AES (browser WebAssembly), a managed AES implementation takes over and gives the same bytes; it is table-based, not constant-time.
 
 ## Supported API
 

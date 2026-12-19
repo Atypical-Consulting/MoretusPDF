@@ -332,6 +332,19 @@ public sealed partial class EncryptionTests
         Assert.Throws<ArgumentException>(() => DocumentOperation.FromBinaryData([]).Save(string.Empty));
     }
 
+    [Theory]
+    [InlineData("\uFF50\uFF41\uFF53\uFF53")]
+    [InlineData("cafe\u0301")]
+    [InlineData("a\u00A0b")]
+    public void A_password_SASLprep_changes_reopens_the_file_it_encrypted(string password)
+    {
+        byte[] secret = Report(new() { UserPassword = password }).GeneratePdf();
+
+        byte[] clear = DocumentOperation.FromBinaryData(secret, password).Save();
+
+        Assert.Equal(Pdf.PageTexts(Report().GeneratePdf()), Pdf.PageTexts(clear));
+    }
+
     [Fact]
     public void Encryption_settings_default_to_every_permission_allowed()
     {

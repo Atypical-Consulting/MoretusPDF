@@ -109,6 +109,33 @@ public sealed class SecurityHandlerTests
         Assert.Throws<ArgumentException>(() => StandardSecurityHandler.PreparePasswords(new EncryptionOptions { OwnerPassword = string.Empty }));
     }
 
+    [Theory]
+    [InlineData("\u200B", "")]
+    [InlineData("secret", "\u00AD")]
+    [InlineData("\uFEFF", "owner")]
+    public void A_password_SASLprep_reduces_to_nothing_is_refused(string user, string owner)
+    {
+        ArgumentException refused = Assert.Throws<ArgumentException>(
+            () => StandardSecurityHandler.PreparePasswords(new EncryptionOptions { UserPassword = user, OwnerPassword = owner }));
+
+        Assert.Contains("SASLprep", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Derived_salts_do_not_depend_on_the_passwords_but_the_file_key_does()
+    {
+        StandardSecurityHandler first = new(Defaults, ContentHash);
+        StandardSecurityHandler otherUser = new(Defaults with { UserPassword = "v" }, ContentHash);
+        StandardSecurityHandler otherOwner = new(Defaults with { OwnerPassword = "p" }, ContentHash);
+
+        foreach (StandardSecurityHandler other in (StandardSecurityHandler[])[otherUser, otherOwner])
+        {
+            Assert.Equal(first.U[32..], other.U[32..]);
+            Assert.Equal(first.O[32..], other.O[32..]);
+            Assert.NotEqual(first.FileKey, other.FileKey);
+        }
+    }
+
     [Fact]
     public void Empty_user_password_with_an_owner_password_validates_the_empty_string()
     {

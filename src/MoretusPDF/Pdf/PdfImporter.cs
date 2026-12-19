@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using MoretusPDF.Operations;
+using MoretusPDF.Pdf.Security;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Filters;
@@ -66,7 +67,7 @@ internal sealed class PdfImporter : IDisposable
     {
         ParsingOptions options = password is null
             ? Options
-            : new ParsingOptions { UseLenientParsing = Options.UseLenientParsing, SkipMissingFonts = Options.SkipMissingFonts, Password = password };
+            : new ParsingOptions { UseLenientParsing = Options.UseLenientParsing, SkipMissingFonts = Options.SkipMissingFonts, Password = password, Passwords = PasswordForms(password) };
         byte[] repaired = PdfRepair.StreamLengths(pdf);
         try
         {
@@ -76,6 +77,29 @@ internal sealed class PdfImporter : IDisposable
         {
             return PdfDocument.Open(withTrailer, options);
         }
+    }
+
+    /// <summary>
+    /// The password as given and, when it differs, its SASLprep form: PdfPig only UTF-8 encodes the
+    /// password, while an AES-256 file (ours included) stores the hash of the prepared one.
+    /// </summary>
+    private static List<string> PasswordForms(string password)
+    {
+        List<string> forms = [password];
+        try
+        {
+            string prepared = SaslPrep.PrepareText(password);
+            if (!string.Equals(prepared, password, StringComparison.Ordinal))
+            {
+                forms.Add(prepared);
+            }
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+        {
+            // No prepared form (a prohibited character, or no normalisation data): try the password as given.
+        }
+
+        return forms;
     }
 
     public void Dispose() => document.Dispose();
