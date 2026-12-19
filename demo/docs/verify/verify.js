@@ -531,13 +531,18 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.locator('#protect-password').fill(password);
     await page.locator('#protect-confirm').fill(password);
     await page.locator('#protect-allow-printing').uncheck();
+    await page.locator('#protect-allow-comments').uncheck();
+    await page.locator('#protect-allow-editing').uncheck();
     await page.locator('#protect-run').click();
     await page.locator('#protect-summary').waitFor({ timeout: 60000 });
     const summary = await page.locator('#protect-summary').innerText();
-    check('protect says the file is encrypted and what it does not allow', /AES-256/.test(summary) && /opens with the password/.test(summary) && /printing not allowed/.test(summary), summary);
+    check('protect says the file is encrypted and what it does not allow', /AES-256/.test(summary) && /opens with the password/.test(summary)
+      && /printing, comments and editing not allowed/.test(summary), summary);
+    check('protect warns that without an owner password the open password lifts the restrictions', /also lifts the restrictions/.test(summary), summary);
     const code = await page.locator('code', { hasText: 'Encryption256Bit' }).first().innerText();
     check('protect shows the C# with the passwords from the environment', code.includes('Encrypt(new DocumentOperation.Encryption256Bit')
-      && code.includes('PDF_USER_PASSWORD') && /AllowPrinting = false/.test(code) && !code.includes(password), code.slice(0, 300));
+      && code.includes('PDF_USER_PASSWORD') && /AllowPrinting = false/.test(code) && /AllowAnnotation = false/.test(code)
+      && /AllowModification = false/.test(code) && !/AllowFillingForms = false/.test(code) && !code.includes(password), code.slice(0, 300));
     check('protect offers no "Continue with" (the other tools cannot decrypt AES in the browser)', (await page.locator('summary', { hasText: 'Continue with' }).count()) === 0);
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(shots, 'protect.png'), fullPage: true });
@@ -553,6 +558,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.locator('#protect-run').click();
     await page.locator('#protect-error').waitFor({ timeout: 10000 });
     check('protect refuses a confirmation that differs', /not the same/.test(await page.locator('#protect-error').innerText()));
+    check('protect drops the earlier result once a setting changes', (await page.locator('#protect-summary').count()) === 0
+      && (await page.getByRole('button', { name: /download .*-protected\.pdf/i }).count()) === 0);
+    await page.locator('#protect-password').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-confirm').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-error').filter({ hasText: /non-ASCII password/ }).waitFor({ timeout: 10000 });
+    check('protect explains that a non-ASCII password needs normalisation data', /non-ASCII password/.test(await page.locator('#protect-error').innerText()));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
