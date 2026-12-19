@@ -196,7 +196,7 @@ function normalize(text) {
     // the routes walk the English ones; the "languages" checks walk the others.
     allRoutes = locs.map(loc => loc.slice(siteUrl.length));
     routes = allRoutes.filter(route => !languages.some(language => route.startsWith(`${language}/`)));
-    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'gallery'];
+    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'gallery'];
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
       && JSON.stringify(routes) === JSON.stringify(english)
       && JSON.stringify(allRoutes) === JSON.stringify([...english, ...languages.flatMap(language => english.map(route => `${language}/${route}`))])
@@ -209,7 +209,7 @@ function normalize(text) {
       const links = [...block.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)" \/>/g)].map(m => `${m[1]}=${m[2]}`);
       return JSON.stringify(links) !== JSON.stringify(alternatesOf(route));
     });
-    check('sitemap names the four language alternates of every URL', blocks.length === 45 && wrongAlternates.length === 0
+    check('sitemap names the four language alternates of every URL', blocks.length === english.length * (1 + languages.length) && wrongAlternates.length === 0
       && /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/.test(sitemapText), `${blocks.length} URLs; wrong: ${wrongAlternates.slice(0, 2).join(' | ')}`);
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
@@ -405,7 +405,8 @@ function normalize(text) {
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, Protect PDF, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -673,6 +674,59 @@ function normalize(text) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (metadata)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'metadata-mobile.png'), fullPage: true });
+  });
+
+  // Protect: AES-256 encryption of a sample with an open password, in the browser (the managed AES path on WebAssembly).
+  // The code panel shows the settings but reads the passwords from the environment: the typed one never appears.
+  await step('protect', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${base}/MoretusPDF/protect`);
+    await page.getByRole('button', { name: /^try with a sample$/i }).waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#protect-form').waitFor({ timeout: 30000 });
+    const password = 'verify-sesame';
+    await page.locator('#protect-password').fill(password);
+    await page.locator('#protect-confirm').fill(password);
+    await page.locator('#protect-allow-printing').uncheck();
+    await page.locator('#protect-allow-comments').uncheck();
+    await page.locator('#protect-allow-editing').uncheck();
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-summary').waitFor({ timeout: 60000 });
+    const summary = await page.locator('#protect-summary').innerText();
+    check('protect says the file is encrypted and what it does not allow', /AES-256/.test(summary) && /opens with the password/.test(summary)
+      && /printing, comments and editing not allowed/.test(summary), summary);
+    check('protect warns that without an owner password the open password lifts the restrictions', /also lifts the restrictions/.test(summary), summary);
+    const code = await page.locator('code', { hasText: 'Encryption256Bit' }).first().innerText();
+    check('protect shows the C# with the passwords from the environment', code.includes('Encrypt(new DocumentOperation.Encryption256Bit')
+      && code.includes('PDF_USER_PASSWORD') && /AllowPrinting = false/.test(code) && /AllowAnnotation = false/.test(code)
+      && /AllowModification = false/.test(code) && !/AllowFillingForms = false/.test(code) && !code.includes(password), code.slice(0, 300));
+    check('protect offers no "Continue with" (the other tools cannot decrypt AES in the browser)', (await page.locator('summary', { hasText: 'Continue with' }).count()) === 0);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'protect.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-protected\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-protected\.pdf/i }).click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    const text = fs.readFileSync(file).toString('latin1');
+    check('protect downloads an AES-256 (R 6) encrypted PDF', text.startsWith('%PDF-') && /\/Encrypt\s/.test(text) && /\/R\s+6\b/.test(text) && /\/AESV3/.test(text) && !/Quarterly report/.test(text), download.suggestedFilename());
+    await page.locator('#protect-confirm').fill('something else');
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-error').waitFor({ timeout: 10000 });
+    check('protect refuses a confirmation that differs', /not the same/.test(await page.locator('#protect-error').innerText()));
+    check('protect drops the earlier result once a setting changes', (await page.locator('#protect-summary').count()) === 0
+      && (await page.getByRole('button', { name: /download .*-protected\.pdf/i }).count()) === 0);
+    await page.locator('#protect-password').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-confirm').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-error').filter({ hasText: /non-ASCII password/ }).waitFor({ timeout: 10000 });
+    check('protect explains that a non-ASCII password needs normalisation data', /non-ASCII password/.test(await page.locator('#protect-error').innerText()));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (protect)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'protect-mobile.png'), fullPage: true });
   });
 
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
@@ -994,7 +1048,7 @@ function normalize(text) {
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 7 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 8 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();

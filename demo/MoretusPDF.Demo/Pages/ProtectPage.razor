@@ -1,0 +1,308 @@
+@page "/protect"
+@page "/fr/protect"
+@page "/nl/protect"
+@using MoretusPDF.Demo.Documents.Tools
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+@inject Locale Locale
+@inject IStringLocalizer<ProtectPage> L
+
+<SiteHead Route="SiteRoutes.Protect" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Protect.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Protect.For(Locale.Language).Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0"
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
+                      Icon="file" OnFilesAdded="files => { Load(files); }" />
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="LoadSample" disabled="@(!Fonts.IsReady)">
+                <UiIcon Name="sparkle" />
+                @L["Sample"]
+            </button>
+            <FontLoadingHint />
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <div id="protect-error">
+                    <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
+            }
+        </div>
+
+        @if (_original is not null)
+        {
+            <section id="protect-form" class="scroll-mt-20 space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="form-heading" tabindex="-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="form-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
+                    <span class="text-sm text-base-content/60 tabular-nums">@Locale.Bytes(_original.LongLength)</span>
+                </div>
+                <p class="text-xs text-base-content/60">@L["Intro"]</p>
+
+                <form @onsubmit="ProtectAsync" class="space-y-3">
+                    <div>
+                        <label for="protect-password" class="text-sm font-medium">@L["Password.Label"]</label>
+                        <input id="protect-password" type="password" class="input input-sm mt-1 w-full" value="@_options.UserPassword"
+                               autocomplete="new-password" spellcheck="false" aria-describedby="protect-password-help"
+                               @oninput="e => Edit(() => _options.UserPassword = e.Value?.ToString() ?? string.Empty)" />
+                        <p id="protect-password-help" class="mt-1 text-xs text-base-content/60">@L["Password.Help"]</p>
+                    </div>
+                    <div>
+                        <label for="protect-confirm" class="text-sm font-medium">@L["Confirm.Label"]</label>
+                        <input id="protect-confirm" type="password" class="input input-sm mt-1 w-full" value="@_confirm"
+                               autocomplete="new-password" spellcheck="false" aria-invalid="@(Mismatch ? "true" : null)"
+                               @oninput="e => Edit(() => _confirm = e.Value?.ToString() ?? string.Empty)" />
+                    </div>
+                    <div>
+                        <label for="protect-owner" class="text-sm font-medium">@L["Owner.Label"] <span class="font-normal text-base-content/60">@L["Owner.Optional"]</span></label>
+                        <input id="protect-owner" type="password" class="input input-sm mt-1 w-full" value="@_options.OwnerPassword"
+                               autocomplete="new-password" spellcheck="false" aria-describedby="protect-owner-help"
+                               @oninput="e => Edit(() => _options.OwnerPassword = e.Value?.ToString() ?? string.Empty)" />
+                        <p id="protect-owner-help" class="mt-1 text-xs text-base-content/60">@L["Owner.Help"]</p>
+                    </div>
+
+                    <fieldset class="space-y-2">
+                        <legend class="text-sm font-medium">@L["Allows"]</legend>
+                        @foreach (Permission permission in Permissions)
+                        {
+                            string id = $"protect-allow-{permission.Id}";
+                            <label for="@id" class="flex items-center gap-2 text-sm">
+                                <input id="@id" type="checkbox" class="checkbox checkbox-sm checkbox-primary" checked="@permission.Get(_options)"
+                                       @onchange="e => Edit(() => permission.Set(_options, e.Value is true))" />
+                                @Label(permission.Id)
+                            </label>
+                        }
+                        <p class="text-xs text-base-content/60">@L["Allows.Note"]</p>
+                    </fieldset>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button id="protect-run" type="submit" class="btn btn-sm btn-primary gap-1.5" disabled="@_busy">
+                            <UiIcon Name="lock" />
+                            @L["Run"]
+                        </button>
+                    </div>
+                </form>
+
+                <div id="protect-result" aria-live="polite" class="space-y-3">
+                    @if (_result is not null)
+                    {
+                        <p class="flex items-start gap-2 text-sm">
+                            <UiIcon Name="check" Class="mt-0.5 size-4 shrink-0 text-success" />
+                            <span id="protect-summary">@_summary</span>
+                        </p>
+                        @* No "Continue with": the other tools read PDFs with PdfPig, which cannot decrypt AES in the browser
+                           (the platform has no AES there), even when the file opens without a password. *@
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync">
+                                <UiIcon Name="download" />
+                                @L["Download", ResultName]
+                            </button>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <CodePanel Source="@Code" FileName="Protect.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" />
+        }
+    </div>
+
+    <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
+        <h2 id="preview-heading" class="text-lg font-semibold">@L["Preview"]</h2>
+        <PdfPreview Pdf="@_original" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Busy"]"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-14rem)]">
+            <EmptyContent>
+                <UiIcon Name="lock" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
+            </EmptyContent>
+        </PdfPreview>
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "protect";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    /// <summary>A permission checkbox: its id suffix (which also picks its texts) and the option it reads and writes.</summary>
+    private sealed record Permission(string Id, Func<ProtectOptions, bool> Get, Action<ProtectOptions, bool> Set);
+
+    private static readonly Permission[] Permissions =
+    [
+        new("printing", o => o.AllowPrinting, (o, v) => o.AllowPrinting = v),
+        new("copying", o => o.AllowContentExtraction, (o, v) => o.AllowContentExtraction = v),
+        new("comments", o => o.AllowAnnotation, (o, v) => o.AllowAnnotation = v),
+        new("forms", o => o.AllowFillingForms, (o, v) => o.AllowFillingForms = v),
+        new("editing", o => o.AllowModification, (o, v) => o.AllowModification = v),
+        new("pages", o => o.AllowAssembly, (o, v) => o.AllowAssembly = v),
+    ];
+
+    // The passwords live in these fields only while the page is open: never logged, never stored, never in the code shown.
+    private readonly ProtectOptions _options = new();
+    private string _confirm = string.Empty;
+    private byte[]? _original;
+    private byte[]? _result;
+    private string _fileName = string.Empty;
+    private string _summary = string.Empty;
+    private string? _error;
+    private bool _busy;
+    private bool _revealAfterRender;
+
+    private string ResultName => $"{Path.GetFileNameWithoutExtension(_fileName)}-protected.pdf";
+
+    private bool Mismatch => _confirm.Length > 0 && !string.Equals(_confirm, _options.UserPassword, StringComparison.Ordinal);
+
+    private string Code => ProtectCode.Code(_options);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealAfterRender)
+        {
+            _revealAfterRender = false;
+            await Interop.RevealAsync("protect-form");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        Load(Workspace.Receive(ToolId));
+    }
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    /// <summary>A permission's checkbox label.</summary>
+    private string Label(string id) => id switch
+    {
+        "printing" => L["Allow.Printing"],
+        "copying" => L["Allow.Copying"],
+        "comments" => L["Allow.Comments"],
+        "forms" => L["Allow.Forms"],
+        "editing" => L["Allow.Editing"],
+        _ => L["Allow.Pages"],
+    };
+
+    /// <summary>A permission, named in the summary's list of what the file does not allow.</summary>
+    private string Denied(string id) => id switch
+    {
+        "printing" => L["Denied.Printing"],
+        "copying" => L["Denied.Copying"],
+        "comments" => L["Denied.Comments"],
+        "forms" => L["Denied.Forms"],
+        "editing" => L["Denied.Editing"],
+        _ => L["Denied.Pages"],
+    };
+
+    /// <summary>
+    /// What the protected file does, in one sentence and in the page's language: how it opens and what it does not
+    /// allow. The English is <see cref="PdfProtector.Describe"/>'s, word for word.
+    /// </summary>
+    private string Describe(ProtectOptions options)
+    {
+        string[] denied = [.. Permissions.Where(permission => !permission.Get(options)).Select(permission => Denied(permission.Id))];
+        string opens = (options.UserPassword.Length > 0, options.OwnerPassword.Length > 0 || denied.Length == 0) switch
+        {
+            (true, true) => L["Opens.Password"],
+            (true, false) => L["Opens.PasswordLifts"],
+            _ => L["Opens.OwnerOnly"],
+        };
+        string permissions = denied.Length switch
+        {
+            0 => L["Allowed.All"],
+            1 => L["Denied", denied[0]],
+            _ => L["Denied", L["List.And", string.Join(", ", denied[..^1]), denied[^1]]],
+        };
+        return L["Summary", opens, permissions];
+    }
+
+    private void LoadSample() => Load([new WorkFile(InspectSamples.ReportName, InspectSamples.Report(), ToolCatalog.Pdf)]);
+
+    /// <summary>Opens the first of the files: this page holds one PDF at a time.</summary>
+    private void Load(IReadOnlyList<WorkFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        WorkFile file = files[0];
+        _result = null;
+        _error = null;
+        if (file.Bytes.LongLength > MaxFileBytes)
+        {
+            _original = null;
+            _error = L["TooLarge", file.Name, Locale.Bytes(MaxFileBytes)];
+            return;
+        }
+
+        _fileName = file.Name;
+        _original = file.Bytes;
+        _revealAfterRender = true;
+    }
+
+    /// <summary>A change makes the shown result stale: it goes until the next protect.</summary>
+    private void Edit(Action change)
+    {
+        change();
+        _result = null;
+    }
+
+    private async Task ProtectAsync()
+    {
+        _error = null;
+        if (_options.UserPassword.Length == 0 && _options.OwnerPassword.Length == 0)
+        {
+            _error = L["Error.NoPassword"];
+            return;
+        }
+
+        if (!string.Equals(_confirm, _options.UserPassword, StringComparison.Ordinal))
+        {
+            _error = L["Error.Mismatch"];
+            return;
+        }
+
+        _busy = true;
+        await Task.Delay(1); // Blazor renders the busy state at this await; the encryption then holds the only WebAssembly thread
+        try
+        {
+            _result = PdfProtector.Protect(_original!, _options);
+            _summary = Describe(_options);
+        }
+        catch (Exception exception) when (exception is PdfInspectException or ArgumentException or NotSupportedException)
+        {
+            // An unreadable file or a password this build cannot prepare is an expected outcome, shown to the
+            // visitor, and not logged: the message never holds a password.
+            _result = null;
+            _error = exception.Message;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _result = null;
+            _error = L["EncryptFailed", exception.Message];
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync("protect-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result);
+        }
+    }
+}

@@ -236,6 +236,22 @@
     <value>sign,signature,stamp,draft,confidential,logo,seal,image</value>
     <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
   </data>
+  <data name="Protect.Title" xml:space="preserve">
+    <value>Protect PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Description" xml:space="preserve">
+    <value>Add a password and restrictions to a PDF with AES-256. Nothing is uploaded: the file is encrypted in this browser.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Action" xml:space="preserve">
+    <value>Protect a file</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Keywords" xml:space="preserve">
+    <value>password,encrypt,lock,secure,aes,restrict,permissions,print,copy</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Gallery</value>
     <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>

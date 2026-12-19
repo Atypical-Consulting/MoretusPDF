@@ -23,7 +23,7 @@ public sealed partial class SiteRoutesTests
 
         string[] listed = SiteFiles.Routes().Select(route => route.Route).Order(StringComparer.Ordinal).ToArray();
 
-        Assert.Equal(["/", "/csv-to-pdf", "/gallery", "/images-to-pdf", "/inspect", "/invoice", "/labels", "/mail-merge", "/markdown-to-pdf", "/merge", "/metadata", "/organize", "/page-layout", "/page-numbers", "/watermark"], pageRoutes);
+        Assert.Equal(["/", "/csv-to-pdf", "/gallery", "/images-to-pdf", "/inspect", "/invoice", "/labels", "/mail-merge", "/markdown-to-pdf", "/merge", "/metadata", "/organize", "/page-layout", "/page-numbers", "/protect", "/watermark"], pageRoutes);
         Assert.Equal(pageRoutes, listed);
     }
 
@@ -101,8 +101,9 @@ public sealed partial class SiteRoutesTests
     [Fact]
     public void Titles_and_descriptions_fit_search_results()
     {
-        // Every route in every language: 15 English, 15 French, 15 Dutch.
-        SiteRoute[] all = [.. SiteFiles.Routes(), .. SiteFiles.Translations()];
+        // Every route in every language: each English route, once in French and once in Dutch.
+        IReadOnlyList<SiteRoute> english = SiteFiles.Routes();
+        SiteRoute[] all = [.. english, .. SiteFiles.Translations()];
         foreach (SiteRoute route in all)
         {
             Assert.InRange(route.Title.Length, 10, 60);
@@ -111,7 +112,7 @@ public sealed partial class SiteRoutesTests
             Assert.False(string.IsNullOrWhiteSpace(route.Lead), route.Route);
         }
 
-        Assert.Equal(45, all.Length);
+        Assert.Equal(3 * english.Count, all.Length);
         Assert.Equal(all.Length, all.Select(route => route.Title).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(all.Length, all.Select(route => route.Description).Distinct(StringComparer.Ordinal).Count());
     }

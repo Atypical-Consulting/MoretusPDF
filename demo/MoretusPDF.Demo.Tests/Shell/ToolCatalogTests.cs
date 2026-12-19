@@ -109,8 +109,8 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "protect", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "protect", "gallery" })]
     [InlineData("qr code", new[] { "labels" })]
     [InlineData("avery", new[] { "labels" })]
     [InlineData("rotate", new[] { "organize" })]
@@ -136,8 +136,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Search_ranks_a_title_match_above_a_keyword_match()
     {
-        // "PDF" and "PDFs" start a word of the Images to PDF, CSV to PDF, Markdown to PDF, Merge and Inspect titles; "pdf/a" is one of the Gallery's keywords.
-        Assert.Equal(["images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "inspect", "gallery"], Ids(English.Search("pdf")));
+        // "PDF" and "PDFs" start a word of the Images to PDF, CSV to PDF, Markdown to PDF, Merge, Inspect and Protect titles; "pdf/a" is one of the Gallery's keywords.
+        Assert.Equal(["images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "inspect", "protect", "gallery"], Ids(English.Search("pdf")));
     }
 
     [Fact]
@@ -172,8 +172,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Only_tools_that_read_pdfs_accept_them_and_load_the_pdf_reader()
     {
-        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
-        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "protect"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "protect"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
         Assert.Empty(ToolCatalog.Accepting("image/png"));
         Assert.All(ToolCatalog.Accepting(ToolCatalog.Pdf), tool => Assert.True(tool.NeedsPdfReader, tool.Id));
         Assert.Equal("merge", ToolCatalog.Find("merge")?.Href);

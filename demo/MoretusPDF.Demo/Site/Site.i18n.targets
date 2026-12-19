@@ -83,6 +83,11 @@
                    Description="Apposez un filigrane texte, une image ou une signature, dessinée ou saisie, sur les pages d'un PDF que vous choisissez. Rien n'est envoyé."
                    Heading="Filigrane et signature"
                    Lead="Apposez un filigrane, une image ou une signature sur les pages de votre choix, dans votre navigateur. Une signature visuelle n'est qu'une image&#xA0;: ce n'est pas une signature numérique." />
+    <SiteRouteText Include="fr:/protect"
+                   Title="Protéger un PDF par mot de passe · MoretusPDF Studio"
+                   Description="Ajoutez un mot de passe et des restrictions à un PDF&#xA0;: ni impression, ni copie. Chiffrement AES-256 dans votre navigateur, sans aucun envoi du fichier."
+                   Heading="Protéger un PDF"
+                   Lead="Définissez un mot de passe d'ouverture et choisissez ce que le fichier permet&#xA0;: impression, copie, commentaires. AES-256, dans votre navigateur&#xA0;: rien n'est envoyé." />
     <SiteRouteText Include="fr:/gallery"
                    Title="Galerie&#xA0;: exemples PDF et leur C# · MoretusPDF Studio"
                    Description="Six documents PDF, une fonctionnalité de MoretusPDF chacun. Choisissez-en un pour le générer ici dans votre navigateur, puis lisez le C# qui l'a produit."
@@ -159,6 +164,11 @@
                    Description="Plaats een tekstwatermerk, een afbeelding of een handtekening, getekend of getypt, op de pagina's van een PDF die je kiest. Er wordt niets geüpload."
                    Heading="Watermerk en handtekening"
                    Lead="Plaats een watermerk, een afbeelding of een handtekening op de pagina's die je kiest, in je browser. Een visuele handtekening is alleen een afbeelding, geen digitale handtekening." />
+    <SiteRouteText Include="nl:/protect"
+                   Title="Een PDF beveiligen met een wachtwoord · MoretusPDF Studio"
+                   Description="Voeg een openingswachtwoord en beperkingen toe aan een PDF: niet afdrukken, niet kopiëren. AES-256, versleuteld in je browser: er wordt niets geüpload."
+                   Heading="Een PDF beveiligen"
+                   Lead="Stel een wachtwoord in waarmee het bestand opent en kies wat het toestaat: afdrukken, kopiëren, opmerkingen. AES-256, in je browser: er wordt niets geüpload." />
     <SiteRouteText Include="nl:/gallery"
                    Title="Galerij: PDF-voorbeelden en hun C# · MoretusPDF Studio"
                    Description="Zes PDF-documenten, elk met één functie van MoretusPDF. Kies er een om hem hier in je browser te maken en lees daarna de C#-broncode die hem heeft gemaakt."

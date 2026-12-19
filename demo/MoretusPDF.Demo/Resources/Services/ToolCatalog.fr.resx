@@ -180,6 +180,18 @@
   <data name="Watermark.Keywords" xml:space="preserve">
     <value>signer,signature,tampon,brouillon,confidentiel,logo,cachet,image,filigrane</value>
   </data>
+  <data name="Protect.Title" xml:space="preserve">
+    <value>Protéger un PDF</value>
+  </data>
+  <data name="Protect.Description" xml:space="preserve">
+    <value>Ajoutez un mot de passe et des restrictions à un PDF avec AES-256. Rien n'est envoyé : le fichier est chiffré dans ce navigateur.</value>
+  </data>
+  <data name="Protect.Action" xml:space="preserve">
+    <value>Protéger un fichier</value>
+  </data>
+  <data name="Protect.Keywords" xml:space="preserve">
+    <value>mot de passe,chiffrer,crypter,verrouiller,sécuriser,aes,restreindre,autorisations,imprimer,copier</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerie</value>
   </data>

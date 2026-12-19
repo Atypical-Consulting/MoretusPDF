@@ -180,6 +180,18 @@
   <data name="Watermark.Keywords" xml:space="preserve">
     <value>ondertekenen,handtekening,stempel,concept,vertrouwelijk,logo,zegel,afbeelding,watermerk</value>
   </data>
+  <data name="Protect.Title" xml:space="preserve">
+    <value>Een PDF beveiligen</value>
+  </data>
+  <data name="Protect.Description" xml:space="preserve">
+    <value>Voeg een wachtwoord en beperkingen toe aan een PDF met AES-256. Er wordt niets geüpload: het bestand wordt in deze browser versleuteld.</value>
+  </data>
+  <data name="Protect.Action" xml:space="preserve">
+    <value>Een bestand beveiligen</value>
+  </data>
+  <data name="Protect.Keywords" xml:space="preserve">
+    <value>wachtwoord,versleutelen,vergrendelen,beveiligen,aes,beperken,rechten,afdrukken,kopiëren</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerij</value>
   </data>

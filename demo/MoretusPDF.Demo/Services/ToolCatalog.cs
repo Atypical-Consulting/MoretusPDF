@@ -85,6 +85,7 @@ public static class ToolCatalog
         new("metadata", "Organize", "/metadata", "info") { Accepts = [Pdf], NeedsPdfReader = true },
         new("page-numbers", "Edit", "/page-numbers", "hash") { Accepts = [Pdf], NeedsPdfReader = true },
         new("watermark", "Edit", "/watermark", "stamp") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("protect", "Edit", "/protect", "lock") { Accepts = [Pdf], NeedsPdfReader = true },
         new("gallery", "Learn", "/gallery", "gallery"),
     ];
 

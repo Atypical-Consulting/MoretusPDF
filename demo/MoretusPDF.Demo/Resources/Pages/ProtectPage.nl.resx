@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies een PDF om met een wachtwoord te beveiligen</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Dit bestand kan niet worden beveiligd</value>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Het bestand wordt in deze browser met AES-256 versleuteld: de wachtwoorden en het bestand verlaten hem nooit. Bewaar het wachtwoord goed: zonder kun je het bestand op geen enkele manier openen.</value>
+  </data>
+  <data name="Password.Label" xml:space="preserve">
+    <value>Openingswachtwoord</value>
+  </data>
+  <data name="Password.Help" xml:space="preserve">
+    <value>Nodig om het bestand te openen. Laat het leeg als je alleen wilt beperken wat het bestand toestaat.</value>
+  </data>
+  <data name="Confirm.Label" xml:space="preserve">
+    <value>Bevestig het openingswachtwoord</value>
+  </data>
+  <data name="Owner.Label" xml:space="preserve">
+    <value>Eigenaarswachtwoord</value>
+  </data>
+  <data name="Owner.Optional" xml:space="preserve">
+    <value>(optioneel)</value>
+  </data>
+  <data name="Owner.Help" xml:space="preserve">
+    <value>Heft de beperkingen hieronder op. Laat je het leeg, dan is het het openingswachtwoord en kan wie het bestand opent ze opheffen.</value>
+  </data>
+  <data name="Allows" xml:space="preserve">
+    <value>Het bestand staat toe</value>
+  </data>
+  <data name="Allow.Printing" xml:space="preserve">
+    <value>Afdrukken</value>
+  </data>
+  <data name="Allow.Copying" xml:space="preserve">
+    <value>Tekst en afbeeldingen kopiëren</value>
+  </data>
+  <data name="Allow.Comments" xml:space="preserve">
+    <value>Opmerkingen toevoegen</value>
+  </data>
+  <data name="Allow.Forms" xml:space="preserve">
+    <value>Formulieren invullen</value>
+  </data>
+  <data name="Allow.Editing" xml:space="preserve">
+    <value>De inhoud bewerken</value>
+  </data>
+  <data name="Allow.Pages" xml:space="preserve">
+    <value>Pagina's invoegen, draaien of verwijderen</value>
+  </data>
+  <data name="Allows.Note" xml:space="preserve">
+    <value>Beperkingen gelden alleen in PDF-lezers die ze respecteren; het wachtwoord is wat de inhoud privé houdt.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Beveiligen</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die een PDF met een wachtwoord versleutelt</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De beveiligingscode kopiëren</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de PDF</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Bezig met versleutelen…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Sleep een PDF hierheen: kies het wachtwoord en wat het bestand toestaat, en beveilig het dan.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is groter dan {1}.</value>
+  </data>
+  <data name="Error.NoPassword" xml:space="preserve">
+    <value>Stel een openingswachtwoord, een eigenaarswachtwoord of allebei in.</value>
+  </data>
+  <data name="Error.Mismatch" xml:space="preserve">
+    <value>Het openingswachtwoord en de bevestiging zijn niet hetzelfde.</value>
+  </data>
+  <data name="EncryptFailed" xml:space="preserve">
+    <value>Het bestand kon niet worden versleuteld: {0}</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>Versleuteld met AES-256; {0}; {1}.</value>
+  </data>
+  <data name="Opens.Password" xml:space="preserve">
+    <value>opent met het wachtwoord</value>
+  </data>
+  <data name="Opens.PasswordLifts" xml:space="preserve">
+    <value>opent met het wachtwoord, dat ook de beperkingen opheft (stel een eigenaarswachtwoord in om ze te behouden)</value>
+  </data>
+  <data name="Opens.OwnerOnly" xml:space="preserve">
+    <value>opent zonder wachtwoord, en het eigenaarswachtwoord heft de beperkingen op</value>
+  </data>
+  <data name="Allowed.All" xml:space="preserve">
+    <value>alles is toegestaan</value>
+  </data>
+  <data name="Denied" xml:space="preserve">
+    <value>niet toegestaan: {0}</value>
+  </data>
+  <data name="Denied.Printing" xml:space="preserve">
+    <value>afdrukken</value>
+  </data>
+  <data name="Denied.Copying" xml:space="preserve">
+    <value>kopiëren</value>
+  </data>
+  <data name="Denied.Comments" xml:space="preserve">
+    <value>opmerkingen</value>
+  </data>
+  <data name="Denied.Forms" xml:space="preserve">
+    <value>formulieren invullen</value>
+  </data>
+  <data name="Denied.Editing" xml:space="preserve">
+    <value>bewerken</value>
+  </data>
+  <data name="Denied.Pages" xml:space="preserve">
+    <value>pagina's wijzigen</value>
+  </data>
+  <data name="List.And" xml:space="preserve">
+    <value>{0} en {1}</value>
+  </data>
+</root>
