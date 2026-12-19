@@ -49,7 +49,11 @@ internal static partial class PdfValidation
         return errors;
     }
 
-    /// <summary>Header, startxref, classic xref table, trailer, and "N G obj" at every offset.</summary>
+    /// <summary>
+    /// Header, the cross-reference chain from the last startxref back through every /Prev (classic
+    /// tables and xref streams), the trailer, and "N G obj" at the offset of every newest entry.
+    /// Newer sections win; entry 0 is checked in the oldest section only; /Size never shrinks.
+    /// </summary>
     private static XrefTable? CheckFileStructure(byte[] pdf, List<string> errors)
     {
         string text = Encoding.Latin1.GetString(pdf);
@@ -70,23 +74,151 @@ internal static partial class PdfValidation
             return null;
         }
 
-        int xrefOffset = int.Parse(startxref.Groups[1].Value, CultureInfo.InvariantCulture);
-        if (xrefOffset >= pdf.Length || !text.AsSpan(xrefOffset).StartsWith("xref"))
+        // Newest first, following /Prev; then reversed so later sections override earlier ones.
+        List<XrefPart> sections = [];
+        long? next = long.Parse(startxref.Groups[1].Value, CultureInfo.InvariantCulture);
+        while (next is long at)
         {
-            errors.Add($"startxref {xrefOffset} does not point at an xref table");
+            if (sections.Exists(section => section.Offset == at))
+            {
+                errors.Add($"/Prev {at} loops back to an xref section already read");
+                return null;
+            }
+
+            XrefPart? section = ReadXrefPart(pdf, text, at, sections.Count == 0 ? "startxref" : "/Prev", errors);
+            if (section is null)
+            {
+                return null;
+            }
+
+            sections.Add(section);
+            next = section.Prev;
+        }
+
+        sections.Reverse();
+        XrefPart oldest = sections[0];
+        int zero = oldest.Entries.FindIndex(entry => entry.Id == 0);
+        if (zero < 0 || oldest.Entries[zero].Type != 0 || (!oldest.IsStream && oldest.Entries[zero].Field3 != 65535))
+        {
+            errors.Add("xref entry 0 must be free with generation 65535");
+        }
+
+        SortedDictionary<int, (long Offset, int Generation)> used = [];
+        SortedDictionary<int, int> compressed = [];
+        List<long> boundaries = [pdf.Length];
+        int? previousSize = null;
+        foreach (XrefPart section in sections)
+        {
+            boundaries.Add(section.Offset);
+            boundaries.Add(section.End);
+            foreach (XrefEntry entry in section.Entries.Where(entry => entry.Id != 0))
+            {
+                used.Remove(entry.Id);
+                compressed.Remove(entry.Id);
+                if (entry.Type == 1)
+                {
+                    used[entry.Id] = (entry.Field2, entry.Field3);
+                    boundaries.Add(entry.Field2);
+                }
+                else if (entry.Type == 2)
+                {
+                    compressed[entry.Id] = (int)entry.Field2;
+                }
+            }
+
+            int entries = section.Entries.Count == 0 ? 0 : section.Entries.Max(entry => entry.Id) + 1;
+            if (section.Size is not int declared)
+            {
+                errors.Add("trailer has no /Size");
+            }
+            else if (sections.Count == 1 && !section.IsStream)
+            {
+                if (declared != entries || declared != (used.Count == 0 ? 1 : used.Keys.Max() + 1))
+                {
+                    errors.Add($"trailer /Size {declared} but the xref has {entries} entries and the highest object is {(used.Count == 0 ? 0 : used.Keys.Max())}");
+                }
+            }
+            else
+            {
+                if (declared < entries)
+                {
+                    errors.Add($"trailer /Size {declared} of the xref section at {section.Offset} but it lists object {entries - 1}");
+                }
+
+                if (previousSize is int previous && declared < previous)
+                {
+                    errors.Add($"trailer /Size {declared} of the xref section at {section.Offset} shrinks from {previous}");
+                }
+
+                previousSize = declared;
+            }
+        }
+
+        foreach ((int id, (long offset, int generation)) in used)
+        {
+            string expected = $"{id} {generation} obj";
+            if (offset >= pdf.Length || !text.AsSpan((int)offset).StartsWith(expected) || !IsWhitespace(text, (int)offset + expected.Length))
+            {
+                errors.Add($"xref offset {offset} of object {id} does not point at \"{expected}\"");
+            }
+        }
+
+        foreach ((int id, int container) in compressed)
+        {
+            if (!used.ContainsKey(container))
+            {
+                errors.Add($"object {id} is in object stream {container}, which is not in the xref");
+            }
+        }
+
+        string trailer = sections[^1].Trailer;
+        Match root = TrailerRef("Root").Match(trailer);
+        if (!root.Success || !Resolves(int.Parse(root.Groups[1].Value, CultureInfo.InvariantCulture)))
+        {
+            errors.Add("trailer /Root is missing or does not resolve");
+        }
+
+        Match info = TrailerRef("Info").Match(trailer);
+        if (info.Success && !Resolves(int.Parse(info.Groups[1].Value, CultureInfo.InvariantCulture)))
+        {
+            errors.Add("trailer /Info does not resolve");
+        }
+
+        return new XrefTable(used, [.. compressed.Keys], [.. boundaries.Distinct().Order()]);
+
+        bool Resolves(int id) => used.ContainsKey(id) || compressed.ContainsKey(id);
+    }
+
+    /// <summary>One cross-reference section at <paramref name="at"/>: a classic table or an xref stream.</summary>
+    private static XrefPart? ReadXrefPart(byte[] pdf, string text, long at, string pointer, List<string> errors)
+    {
+        if (at < pdf.Length && text.AsSpan((int)at).StartsWith("xref"))
+        {
+            return ReadXrefTable(text, (int)at, errors);
+        }
+
+        Match header = at < pdf.Length ? ObjectHeader().Match(text, (int)at) : Match.Empty;
+        string? dictionary = header.Success ? DictionaryAt(text, header.Index + header.Length, out _) : null;
+        if (dictionary is null || !XrefStreamType().IsMatch(dictionary))
+        {
+            errors.Add($"{pointer} {at} does not point at an xref table");
             return null;
         }
 
+        return ReadXrefStream(pdf, text, (int)at, header.Index + header.Length, errors);
+    }
+
+    private static XrefPart? ReadXrefTable(string text, int xrefOffset, List<string> errors)
+    {
         int trailerAt = text.IndexOf("trailer", xrefOffset, StringComparison.Ordinal);
-        if (trailerAt < 0)
+        string? trailer = trailerAt < 0 ? null : DictionaryAt(text, trailerAt, out _);
+        if (trailer is null)
         {
             errors.Add("no trailer after the xref table");
             return null;
         }
 
-        SortedDictionary<int, (long Offset, int Generation)> used = [];
-        int entries = 0;
-        bool firstIsFreeHead = false;
+        List<XrefEntry> entries = [];
         foreach (Match section in XrefSection().Matches(text[xrefOffset..trailerAt]))
         {
             int start = int.Parse(section.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -102,94 +234,228 @@ internal static partial class PdfValidation
                 string line = block.Substring(i * 20, 20);
                 long offset = long.Parse(line[..10], CultureInfo.InvariantCulture);
                 int generation = int.Parse(line[11..16], CultureInfo.InvariantCulture);
-                int id = start + i;
-                entries = Math.Max(entries, id + 1);
-                if (id == 0)
-                {
-                    firstIsFreeHead = line[17] == 'f' && generation == 65535;
-                }
-                else if (line[17] == 'n')
-                {
-                    used[id] = (offset, generation);
-                }
+                entries.Add(new XrefEntry(start + i, line[17] == 'n' ? 1 : 0, offset, generation));
             }
         }
 
-        if (!firstIsFreeHead)
-        {
-            errors.Add("xref entry 0 must be free with generation 65535");
-        }
-
-        string trailer = text[trailerAt..];
-        Match size = TrailerSize().Match(trailer);
-        if (!size.Success)
-        {
-            errors.Add("trailer has no /Size");
-        }
-        else if (int.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture) is int declared && (declared != entries || declared != (used.Count == 0 ? 1 : used.Keys.Max() + 1)))
-        {
-            errors.Add($"trailer /Size {declared} but the xref has {entries} entries and the highest object is {(used.Count == 0 ? 0 : used.Keys.Max())}");
-        }
-
-        foreach ((int id, (long offset, int generation)) in used)
-        {
-            string expected = $"{id} {generation} obj";
-            if (offset >= pdf.Length || !text.AsSpan((int)offset).StartsWith(expected) || !IsWhitespace(text, (int)offset + expected.Length))
-            {
-                errors.Add($"xref offset {offset} of object {id} does not point at \"{expected}\"");
-            }
-        }
-
-        Match root = TrailerRef("Root").Match(trailer);
-        if (!root.Success || !used.ContainsKey(int.Parse(root.Groups[1].Value, CultureInfo.InvariantCulture)))
-        {
-            errors.Add("trailer /Root is missing or does not resolve");
-        }
-
-        Match info = TrailerRef("Info").Match(trailer);
-        if (info.Success && !used.ContainsKey(int.Parse(info.Groups[1].Value, CultureInfo.InvariantCulture)))
-        {
-            errors.Add("trailer /Info does not resolve");
-        }
-
-        return new XrefTable(used, xrefOffset);
+        return new XrefPart(xrefOffset, xrefOffset, false, entries, trailer, Integer(TrailerSize(), trailer), Integer(TrailerPrev(), trailer));
     }
 
-    /// <summary>Per object: exact stream /Length, complete FlateDecode data, resolvable references, Type0 fonts with ToUnicode.</summary>
+    /// <summary>Decodes an xref stream (/W, /Index, FlateDecode and PNG predictors) into entries.</summary>
+    private static XrefPart? ReadXrefStream(byte[] pdf, string text, int offset, int dictionaryStart, List<string> errors)
+    {
+        string dictionary = DictionaryAt(text, dictionaryStart, out int dictionaryEnd)!;
+        Match widths = XrefWidths().Match(dictionary);
+        Match length = DirectLength().Match(dictionary);
+        Match keyword = StreamStart().Match(text, dictionaryEnd);
+        if (!widths.Success || !length.Success || !keyword.Success)
+        {
+            errors.Add($"xref stream at {offset} has no /W, no direct /Length or no stream keyword");
+            return null;
+        }
+
+        int[] w = [.. Enumerable.Range(1, 3).Select(group => int.Parse(widths.Groups[group].Value, CultureInfo.InvariantCulture))];
+        int dataStart = keyword.Index + keyword.Length;
+        int dataLength = int.Parse(length.Groups[1].Value, CultureInfo.InvariantCulture);
+        if (dataStart + dataLength > pdf.Length)
+        {
+            errors.Add($"xref stream at {offset} runs past the end of the file");
+            return null;
+        }
+
+        byte[] data = pdf.AsSpan(dataStart, dataLength).ToArray();
+        try
+        {
+            if (FlateFilter().IsMatch(dictionary))
+            {
+                using MemoryStream input = new(data);
+                using ZLibStream zlib = new(input, CompressionMode.Decompress);
+                using MemoryStream output = new();
+                zlib.CopyTo(output);
+                data = output.ToArray();
+            }
+        }
+        catch (InvalidDataException exception)
+        {
+            errors.Add($"xref stream at {offset} does not inflate: {exception.Message}");
+            return null;
+        }
+
+        int rowLength = w.Sum();
+        int predictor = Integer(Predictor(), dictionary) ?? 1;
+        if (predictor >= 10)
+        {
+            data = Unpredict(data, Integer(Columns(), dictionary) ?? 1);
+        }
+        else if (predictor > 1)
+        {
+            errors.Add($"xref stream at {offset} uses predictor {predictor}, which the validator does not decode");
+            return null;
+        }
+
+        int? size = Integer(TrailerSize(), dictionary);
+        Match index = XrefIndex().Match(dictionary);
+        int[] pairs = index.Success
+            ? [.. index.Groups[1].Value.Split((char[])[' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Select(value => int.Parse(value, CultureInfo.InvariantCulture))]
+            : [0, size ?? 0];
+        List<XrefEntry> entries = [];
+        int row = 0;
+        for (int pair = 0; pair + 1 < pairs.Length; pair += 2)
+        {
+            for (int id = pairs[pair]; id < pairs[pair] + pairs[pair + 1]; id++, row++)
+            {
+                if ((row + 1) * rowLength > data.Length)
+                {
+                    errors.Add($"xref stream at {offset} has fewer rows than its /Index announces");
+                    return null;
+                }
+
+                ReadOnlySpan<byte> fields = data.AsSpan(row * rowLength, rowLength);
+                int type = w[0] == 0 ? 1 : (int)Field(fields[..w[0]]);
+                entries.Add(new XrefEntry(id, type, Field(fields.Slice(w[0], w[1])), (int)Field(fields.Slice(w[0] + w[1], w[2]))));
+            }
+        }
+
+        // The xref stream is an object too: its bytes end where the startxref after its data begins.
+        int end = text.IndexOf("startxref", dataStart + dataLength, StringComparison.Ordinal);
+        return new XrefPart(offset, end < 0 ? pdf.Length : end, true, entries, dictionary, size, Integer(TrailerPrev(), dictionary));
+    }
+
+    private static long Field(ReadOnlySpan<byte> bytes)
+    {
+        long value = 0;
+        foreach (byte b in bytes)
+        {
+            value = (value << 8) | b;
+        }
+
+        return value;
+    }
+
+    /// <summary>Reverses the PNG predictors (ISO 32000-1 §7.4.4.4), one filter-type byte per row of <paramref name="columns"/> bytes.</summary>
+    private static byte[] Unpredict(byte[] data, int columns)
+    {
+        int rows = data.Length / (columns + 1);
+        byte[] output = new byte[rows * columns];
+        for (int r = 0; r < rows; r++)
+        {
+            byte filter = data[r * (columns + 1)];
+            for (int x = 0; x < columns; x++)
+            {
+                int value = data[(r * (columns + 1)) + 1 + x];
+                int left = x > 0 ? output[(r * columns) + x - 1] : 0;
+                int up = r > 0 ? output[((r - 1) * columns) + x] : 0;
+                int upLeft = x > 0 && r > 0 ? output[((r - 1) * columns) + x - 1] : 0;
+                int p = left + up - upLeft;
+                int paeth = Math.Abs(p - left) <= Math.Abs(p - up) && Math.Abs(p - left) <= Math.Abs(p - upLeft) ? left : Math.Abs(p - up) <= Math.Abs(p - upLeft) ? up : upLeft;
+                output[(r * columns) + x] = (byte)(filter switch
+                {
+                    1 => value + left,
+                    2 => value + up,
+                    3 => value + ((left + up) / 2),
+                    4 => value + paeth,
+                    _ => value,
+                });
+            }
+        }
+
+        return output;
+    }
+
+    /// <summary>The dictionary that starts at the first "&lt;&lt;" from <paramref name="from"/>, nested dictionaries included.</summary>
+    private static string? DictionaryAt(string text, int from, out int end)
+    {
+        end = -1;
+        int start = text.IndexOf("<<", from, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        int depth = 0;
+        for (int i = start; i + 1 < text.Length; i++)
+        {
+            if (text[i] == '<' && text[i + 1] == '<')
+            {
+                depth++;
+                i++;
+            }
+            else if (text[i] == '>' && text[i + 1] == '>')
+            {
+                depth--;
+                i++;
+                if (depth == 0)
+                {
+                    end = i + 1;
+                    return text[start..end];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static int? Integer(Regex pattern, string dictionary) =>
+        pattern.Match(dictionary) is { Success: true } match ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+
+    /// <summary>
+    /// Per object: exact stream /Length, complete FlateDecode data, resolvable references, Type0 fonts with ToUnicode.
+    /// Objects inside object streams have no bytes of their own: only their references and fonts are checked.
+    /// </summary>
     private static void CheckObjects(byte[] pdf, XrefTable xref, List<string> errors)
     {
         using PdfDocument? document = OpenStrict(pdf, errors);
         if (document is not null)
         {
-            List<long> boundaries = [.. xref.Used.Values.Select(v => v.Offset).Append(xref.XrefOffset).Order()];
             foreach ((int id, (long offset, int generation)) in xref.Used)
             {
-                IToken token;
-                try
+                if (Read(document, id, generation, errors) is IToken token)
                 {
-                    token = document.Structure.GetObject(new IndirectReference(id, generation)).Data;
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException)
-                {
-                    errors.Add($"object {id}: PdfPig cannot read it: {exception.Message}");
-                    continue;
-                }
-
-                long end = boundaries[boundaries.BinarySearch(offset) + 1];
-                CheckObjectBytes(pdf.AsSpan((int)offset, (int)(end - offset)), id, token, document, errors);
-                foreach (IndirectReference reference in References(token))
-                {
-                    if (!xref.Used.TryGetValue((int)reference.ObjectNumber, out (long Offset, int Generation) target) || target.Generation != reference.Generation)
-                    {
-                        errors.Add($"object {id} references {reference.ObjectNumber} {reference.Generation} R, which is not in the xref table");
-                    }
-                }
-
-                if (token is DictionaryToken font && Is(font, "Type", "Font") && Is(font, "Subtype", "Type0") && Resolve(font.Data.GetValueOrDefault("ToUnicode"), document) is not StreamToken)
-                {
-                    errors.Add($"object {id}: Type0 font without a ToUnicode stream (text would not extract)");
+                    long end = xref.Boundaries[xref.Boundaries.BinarySearch(offset) + 1];
+                    CheckObjectBytes(pdf.AsSpan((int)offset, (int)(end - offset)), id, token, document, errors);
+                    CheckObjectReferences(id, token, xref, document, errors);
                 }
             }
+
+            foreach (int id in xref.Compressed)
+            {
+                if (Read(document, id, 0, errors) is IToken token)
+                {
+                    CheckObjectReferences(id, token, xref, document, errors);
+                }
+            }
+        }
+    }
+
+    private static IToken? Read(PdfDocument document, int id, int generation, List<string> errors)
+    {
+        try
+        {
+            return document.Structure.GetObject(new IndirectReference(id, generation)).Data;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            errors.Add($"object {id}: PdfPig cannot read it: {exception.Message}");
+            return null;
+        }
+    }
+
+    private static void CheckObjectReferences(int id, IToken token, XrefTable xref, PdfDocument document, List<string> errors)
+    {
+        foreach (IndirectReference reference in References(token))
+        {
+            bool found = xref.Used.TryGetValue((int)reference.ObjectNumber, out (long Offset, int Generation) target)
+                ? target.Generation == reference.Generation
+                : reference.Generation == 0 && xref.Compressed.Contains((int)reference.ObjectNumber);
+            if (!found)
+            {
+                errors.Add($"object {id} references {reference.ObjectNumber} {reference.Generation} R, which is not in the xref table");
+            }
+        }
+
+        if (token is DictionaryToken font && Is(font, "Type", "Font") && Is(font, "Subtype", "Type0") && Resolve(font.Data.GetValueOrDefault("ToUnicode"), document) is not StreamToken)
+        {
+            errors.Add($"object {id}: Type0 font without a ToUnicode stream (text would not extract)");
         }
     }
 
@@ -264,7 +530,11 @@ internal static partial class PdfValidation
         }
     }
 
-    /// <summary>Inflates the whole stream and checks the zlib Adler-32 trailer, which proves nothing was truncated.</summary>
+    /// <summary>
+    /// Inflates the whole stream and checks the zlib Adler-32 trailer, which proves nothing was truncated.
+    /// Some third-party writers count the end of line before endstream in /Length: the trailer is then
+    /// looked for before those end-of-line bytes.
+    /// </summary>
     private static string? InflateProblem(ReadOnlySpan<byte> data)
     {
         if (data.Length < 6)
@@ -294,8 +564,22 @@ internal static partial class PdfValidation
             b = (b + a) % 65521;
         }
 
-        uint expected = (uint)((data[^4] << 24) | (data[^3] << 16) | (data[^2] << 8) | data[^1]);
-        return ((b << 16) | a) == expected ? null : "is truncated or corrupt (Adler-32 mismatch)";
+        uint actual = (b << 16) | a;
+        for (int trailing = 0; trailing <= 2 && data.Length - trailing >= 6; trailing++)
+        {
+            ReadOnlySpan<byte> end = data[..^trailing];
+            if (trailing > 0 && data[^trailing] is not ((byte)'\r' or (byte)'\n'))
+            {
+                break;
+            }
+
+            if ((uint)((end[^4] << 24) | (end[^3] << 16) | (end[^2] << 8) | end[^1]) == actual)
+            {
+                return null;
+            }
+        }
+
+        return "is truncated or corrupt (Adler-32 mismatch)";
     }
 
     /// <summary>Every page opens with lenient parsing off, and its text, letters, images and annotations are readable.</summary>
@@ -478,16 +762,16 @@ internal static partial class PdfValidation
 
     private static bool IsWhitespace(string text, int index) => index < text.Length && char.IsWhiteSpace(text[index]);
 
-    [GeneratedRegex(@"\A%PDF-[12]\.\d\r?\n")]
+    [GeneratedRegex(@"\A%PDF-[12]\.\d(?:\r\n|\n|\r)")]
     private static partial Regex Header();
 
     [GeneratedRegex(@"startxref\s+(\d+)\s+%%EOF\s*\z")]
     private static partial Regex StartXref();
 
-    [GeneratedRegex(@"(\d+) (\d+)\r?\n((?:\d{10} \d{5} [nf](?: \r| \n|\r\n))*)")]
+    [GeneratedRegex(@"(\d+) (\d+)[ \t]*(?:\r\n|\r|\n)((?:\d{10} \d{5} [nf](?: \r| \n|\r\n))*)")]
     private static partial Regex XrefSection();
 
-    [GeneratedRegex(@"/Size (\d+)")]
+    [GeneratedRegex(@"/Size\s+(\d+)")]
     private static partial Regex TrailerSize();
 
     [GeneratedRegex(@"endobj\s*\z")]
@@ -502,7 +786,50 @@ internal static partial class PdfValidation
     [GeneratedRegex(@"D:(\d{14})")]
     private static partial Regex PdfDate();
 
-    private static Regex TrailerRef(string key) => new($@"/{key} (\d+) (\d+) R", RegexOptions.CultureInvariant);
+    private static Regex TrailerRef(string key) => new($@"/{key}\s+(\d+)\s+(\d+)\s+R", RegexOptions.CultureInvariant);
 
-    private sealed record XrefTable(SortedDictionary<int, (long Offset, int Generation)> Used, long XrefOffset);
+    /// <summary>The newest entry of every object, after following every /Prev.</summary>
+    /// <param name="Used">Objects at a byte offset, with their generation.</param>
+    /// <param name="Compressed">Objects inside an object stream.</param>
+    /// <param name="Boundaries">Every offset where an object or a cross-reference section starts, sorted: an object's bytes end at the next one.</param>
+    private sealed record XrefTable(SortedDictionary<int, (long Offset, int Generation)> Used, SortedSet<int> Compressed, List<long> Boundaries);
+
+    /// <summary>
+    /// One cross-reference section: <paramref name="Trailer"/> is the trailer dictionary (or the xref stream's
+    /// dictionary). <paramref name="End"/> is where an xref stream object's bytes end (a table's own offset).
+    /// </summary>
+    private sealed record XrefPart(long Offset, long End, bool IsStream, List<XrefEntry> Entries, string Trailer, int? Size, int? Prev);
+
+    /// <summary>Type 0 free, 1 at offset <paramref name="Field2"/> with generation <paramref name="Field3"/>, 2 in object stream <paramref name="Field2"/>.</summary>
+    private readonly record struct XrefEntry(int Id, int Type, long Field2, int Field3);
+
+    [GeneratedRegex(@"\G(\d+)\s+(\d+)\s+obj\b")]
+    private static partial Regex ObjectHeader();
+
+    [GeneratedRegex(@"/Type\s*/XRef\b")]
+    private static partial Regex XrefStreamType();
+
+    [GeneratedRegex(@"/W\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s*\]")]
+    private static partial Regex XrefWidths();
+
+    [GeneratedRegex(@"/Index\s*\[([\d\s]*)\]")]
+    private static partial Regex XrefIndex();
+
+    [GeneratedRegex(@"/Length\s+(\d+)(?!\s+\d+\s+R)")]
+    private static partial Regex DirectLength();
+
+    [GeneratedRegex(@"\G\s*stream(?:\r\n|\n)")]
+    private static partial Regex StreamStart();
+
+    [GeneratedRegex(@"/Filter\s*(?:\[\s*)?/FlateDecode\b")]
+    private static partial Regex FlateFilter();
+
+    [GeneratedRegex(@"/Predictor\s+(\d+)")]
+    private static partial Regex Predictor();
+
+    [GeneratedRegex(@"/Columns\s+(\d+)")]
+    private static partial Regex Columns();
+
+    [GeneratedRegex(@"/Prev\s+(\d+)")]
+    private static partial Regex TrailerPrev();
 }
