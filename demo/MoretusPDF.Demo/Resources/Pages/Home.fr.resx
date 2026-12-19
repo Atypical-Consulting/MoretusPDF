@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Hero.Private" xml:space="preserve">
+    <value>Tout fonctionne ici dans votre navigateur : rien n'est envoyé.</value>
+  </data>
+  <data name="Hero.PrivateDetail" xml:space="preserve">
+    <value>Les données de vos factures et vos PDF restent sur cet appareil.</value>
+  </data>
+  <data name="Facts.Label" xml:space="preserve">
+    <value>Ce que MoretusPDF propose</value>
+  </data>
+  <data name="Fact.Fluent.Title" xml:space="preserve">
+    <value>API fluide</value>
+  </data>
+  <data name="Fact.Fluent.Detail" xml:space="preserve">
+    <value>compatible avec le code QuestPDF</value>
+  </data>
+  <data name="Fact.Managed.Title" xml:space="preserve">
+    <value>Entièrement managé</value>
+  </data>
+  <data name="Fact.Managed.Detail" xml:space="preserve">
+    <value>aucune bibliothèque native à livrer</value>
+  </data>
+  <data name="Fact.Deterministic.Title" xml:space="preserve">
+    <value>Déterministe</value>
+  </data>
+  <data name="Fact.Deterministic.Detail" xml:space="preserve">
+    <value>même entrée, mêmes octets</value>
+  </data>
+  <data name="Fact.PdfA.Title" xml:space="preserve">
+    <value>PDF/A-2b</value>
+  </data>
+  <data name="Fact.PdfA.Detail" xml:space="preserve">
+    <value>format d'archivage sur demande</value>
+  </data>
+  <data name="Fact.Merging.Title" xml:space="preserve">
+    <value>Fusion</value>
+  </data>
+  <data name="Fact.Merging.Detail" xml:space="preserve">
+    <value>avec signets, fichiers endommagés ignorés</value>
+  </data>
+  <data name="Fact.Licence.Title" xml:space="preserve">
+    <value>Licence MIT</value>
+  </data>
+  <data name="Fact.Licence.Detail" xml:space="preserve">
+    <value>libre pour tout usage</value>
+  </data>
+  <data name="Hero.Invoice" xml:space="preserve">
+    <value>Créer une facture</value>
+  </data>
+  <data name="Hero.Gallery" xml:space="preserve">
+    <value>Parcourir la galerie</value>
+  </data>
+  <data name="Code.Label" xml:space="preserve">
+    <value>Exemple de code C#</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code d'exemple</value>
+  </data>
+  <data name="Run.Busy" xml:space="preserve">
+    <value>Exécution…</value>
+  </data>
+  <data name="Run.First" xml:space="preserve">
+    <value>Exécuter ce code</value>
+  </data>
+  <data name="Run.Again" xml:space="preserve">
+    <value>Exécuter à nouveau</value>
+  </data>
+  <data name="Run.Open" xml:space="preserve">
+    <value>Ouvrir le PDF</value>
+  </data>
+  <data name="Run.Download" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="Run.Hint" xml:space="preserve">
+    <value>MoretusPDF s'exécute dans cet onglet, sans aucun serveur.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>L'exemple n'a pas pu s'exécuter</value>
+  </data>
+  <data name="Error.Message" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu générer l'exemple. Rechargez la page et réessayez.</value>
+  </data>
+  <data name="Tools.Heading" xml:space="preserve">
+    <value>Outils</value>
+  </data>
+  <data name="Tools.Lead" xml:space="preserve">
+    <value>Utiles en soi, et un tour d'horizon de ce que fait la bibliothèque.</value>
+  </data>
+  <data name="Install.Heading" xml:space="preserve">
+    <value>Utilisez-la dans votre projet</value>
+  </data>
+  <data name="Install.Lead" xml:space="preserve">
+    <value>Un seul paquet, aucune dépendance native. Elle fonctionne partout où .NET tourne : serveurs, postes de travail, conteneurs et navigateur.</value>
+  </data>
+  <data name="Install.Copy" xml:space="preserve">
+    <value>Copier la commande d'installation</value>
+  </data>
+</root>

@@ -7,6 +7,7 @@
 @inject FontStatus Fonts
 @inject ILogger<CsvToPdfPage> Logger
 @inject Locale Locale
+@inject IStringLocalizer<CsvToPdfPage> L
 
 <SiteHead Route="SiteRoutes.CsvToPdf" />
 
@@ -19,56 +20,57 @@
     @* ---------- Data and settings ---------- *@
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" Multiple="false" MaxFiles="1" MaxFileBytes="MaxFileBytes"
-                      Title="Drop a CSV file here" ButtonLabel="Choose a CSV file" AriaLabel="Choose a CSV file" Name="csv-file" Icon="table"
-                      TypeLabel="CSV" Hint="One file, up to 2 MB." OnFilesAdded="LoadFileAsync" />
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Button"]" Name="csv-file" Icon="table"
+                      TypeLabel="CSV" Hint="@L["Drop.Hint", Locale.Bytes(MaxFileBytes)]" OnFilesAdded="LoadFileAsync" />
 
         <section aria-labelledby="data-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="data-heading" class="text-lg font-semibold">CSV data</h2>
+                <h2 id="data-heading" class="text-lg font-semibold">@L["Data.Heading"]</h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample">
                         <UiIcon Name="sparkle" />
-                        Try with a sample
+                        @L["Sample"]
                     </button>
                     @if (_text.Length > 0)
                     {
                         <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="Clear">
                             <UiIcon Name="trash" />
-                            Clear
+                            @L["Clear"]
                         </button>
                     }
                 </div>
             </div>
-            <label for="csv-text" class="sr-only">CSV text</label>
+            <label for="csv-text" class="sr-only">@L["Text.Label"]</label>
             <textarea id="csv-text" name="csv-text" rows="8" spellcheck="false" wrap="off"
-                      class="textarea mt-2 w-full font-mono text-xs leading-relaxed" placeholder="Paste CSV here, or drop a file above"
+                      class="textarea mt-2 w-full font-mono text-xs leading-relaxed" placeholder="@L["Text.Placeholder"]"
                       aria-describedby="data-status" value="@_text" @oninput="OnTextInput"></textarea>
 
             <div id="data-status" aria-live="polite" class="mt-2 space-y-2">
                 @if (_parseError is not null)
                 {
-                    <ProblemAlert Title="This data cannot be used" Message="@_parseError" />
+                    <ProblemAlert Title="@L["Parse.Title"]" Message="@_parseError" />
                 }
                 else if (_table is not null)
                 {
                     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="csv-summary">
                         <UiIcon Name="check" Class="size-4 text-success" />
                         <span>
-                            @(_delimiter == DelimiterChoice.Auto ? "Detected" : "Using") @CsvTable.DelimiterName(_table.Delimiter) as the delimiter:
-                            @_table.ColumnCount @(_table.ColumnCount == 1 ? "column" : "columns"), @_table.Rows.Count.ToString("N0") @(_table.Rows.Count == 1 ? "row" : "rows").
+                            @(_delimiter == DelimiterChoice.Auto
+                                ? L["Summary.Detected", DelimiterName(_table.Delimiter), ColumnsText(_table.ColumnCount), RowsText(_table.Rows.Count)]
+                                : L["Summary.Using", DelimiterName(_table.Delimiter), ColumnsText(_table.ColumnCount), RowsText(_table.Rows.Count)])
                         </span>
                     </p>
                     @if (_numeric.Contains(true))
                     {
                         <p class="text-xs text-base-content/60">
-                            Right-aligned as numbers: @NumericNames().
+                            @L["Numeric", NumericNames()]
                         </p>
                     }
                     @if (_suggestLandscape && !_landscape)
                     {
                         <p class="flex items-start gap-2 text-xs text-warning-content/80 text-warning">
                             <UiIcon Name="info" Class="mt-0.5 size-4 shrink-0" />
-                            <span>This table is wide: landscape gives its columns more room.</span>
+                            <span>@L["Wide"]</span>
                         </p>
                     }
                 }
@@ -76,9 +78,9 @@
 
             @if (_table is not null)
             {
-                <div class="mt-3 overflow-x-auto rounded-box border border-base-300" tabindex="0" role="region" aria-label="First rows of the data">
+                <div class="mt-3 overflow-x-auto rounded-box border border-base-300" tabindex="0" role="region" aria-label="@L["Table.Label"]">
                     <table class="table table-xs">
-                        <caption class="sr-only">First rows of the data</caption>
+                        <caption class="sr-only">@L["Table.Label"]</caption>
                         <thead>
                             <tr>
                                 @foreach (int c in Enumerable.Range(0, _table.ColumnCount))
@@ -102,47 +104,47 @@
                 </div>
                 @if (_table.Rows.Count > PreviewRows)
                 {
-                    <p class="mt-1 text-xs text-base-content/60">The first @PreviewRows of @_table.Rows.Count.ToString("N0") rows.</p>
+                    <p class="mt-1 text-xs text-base-content/60">@L["Table.More", Locale.Integer(PreviewRows), Locale.Integer(_table.Rows.Count)]</p>
                 }
             }
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" class="text-base font-semibold">Table settings</h2>
+            <h2 id="settings-heading" class="text-base font-semibold">@L["Settings.Heading"]</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <Select T="DelimiterChoice" Label="Delimiter" @bind-Value="_delimiter" @bind-Value:after="DataChanged" name="delimiter"
-                        HelperText="Auto picks comma, semicolon or tab from the first lines.">
-                    <SelectItem Value="DelimiterChoice.Auto">Auto-detect</SelectItem>
-                    <SelectItem Value="DelimiterChoice.Comma">Comma</SelectItem>
-                    <SelectItem Value="DelimiterChoice.Semicolon">Semicolon</SelectItem>
-                    <SelectItem Value="DelimiterChoice.Tab">Tab</SelectItem>
+                <Select T="DelimiterChoice" Label="@L["Delimiter.Label"]" @bind-Value="_delimiter" @bind-Value:after="DataChanged" name="delimiter"
+                        HelperText="@L["Delimiter.Help"]">
+                    <SelectItem Value="DelimiterChoice.Auto">@L["DelimiterChoice.Auto"]</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Comma">@L["DelimiterChoice.Comma"]</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Semicolon">@L["DelimiterChoice.Semicolon"]</SelectItem>
+                    <SelectItem Value="DelimiterChoice.Tab">@L["DelimiterChoice.Tab"]</SelectItem>
                 </Select>
-                <FormText Label="Title" @bind-Value="_title" @bind-Value:after="OptionsChanged" Placeholder="e.g. Sales, January"
-                          ErrorText="@(_title.Length > CsvToPdfOptions.MaxTitleLength ? "Use at most 200 characters." : null)" />
+                <FormText Label="@L["Title.Label"]" @bind-Value="_title" @bind-Value:after="OptionsChanged" Placeholder="@L["Title.Placeholder"]"
+                          ErrorText="@(_title.Length > CsvToPdfOptions.MaxTitleLength ? L["Title.TooLong", Locale.Integer(CsvToPdfOptions.MaxTitleLength)].Value : null)" />
             </div>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <Switch Label="First row is the header" Color="Color.Primary" @bind-Value="_hasHeader" @bind-Value:after="DataChanged" name="has-header" />
-                <Switch Label="Landscape" Color="Color.Primary" @bind-Value="_landscape" @bind-Value:after="OptionsChanged" name="landscape" />
-                <Switch Label="Shade every other row" Color="Color.Primary" @bind-Value="_zebra" @bind-Value:after="OptionsChanged" name="zebra" />
-                <Switch Label="Page numbers" Color="Color.Primary" @bind-Value="_pageNumbers" @bind-Value:after="OptionsChanged" name="page-numbers" />
+                <Switch Label="@L["Header.Label"]" Color="Color.Primary" @bind-Value="_hasHeader" @bind-Value:after="DataChanged" name="has-header" />
+                <Switch Label="@L["Landscape.Label"]" Color="Color.Primary" @bind-Value="_landscape" @bind-Value:after="OptionsChanged" name="landscape" />
+                <Switch Label="@L["Zebra.Label"]" Color="Color.Primary" @bind-Value="_zebra" @bind-Value:after="OptionsChanged" name="zebra" />
+                <Switch Label="@L["PageNumbers.Label"]" Color="Color.Primary" @bind-Value="_pageNumbers" @bind-Value:after="OptionsChanged" name="page-numbers" />
             </div>
-            <p class="mt-3 text-xs text-base-content/60">The header is repeated at the top of every page.</p>
+            <p class="mt-3 text-xs text-base-content/60">@L["Header.Help"]</p>
             <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
                 <button type="button" class="btn btn-primary gap-1.5" @onclick="CreateAsync" disabled="@(!CanCreate)" aria-describedby="create-help">
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                        <span>Creating…</span>
+                        <span>@L["Creating"]</span>
                     }
                     else
                     {
                         <UiIcon Name="table" />
-                        <span>Create PDF</span>
+                        <span>@L["Create"]</span>
                     }
                 </button>
                 <FontLoadingHint />
                 <p id="create-help" class="text-xs text-base-content/60">
-                    @(_table is null ? "Add CSV data to convert." : "A table that breaks across pages, one header on each.")
+                    @(_table is null ? L["Create.Empty"] : L["Create.Help"])
                 </p>
             </div>
         </section>
@@ -152,17 +154,17 @@
     <section id="csv-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Result.Heading"]</h2>
                 @if (_result is not null && _resultVersion != _version)
                 {
-                    <span class="badge badge-sm badge-warning badge-soft">Data or settings changed: create again</span>
+                    <span class="badge badge-sm badge-warning badge-soft">@L["Result.Stale"]</span>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
                 <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
                     <UiIcon Name="download" />
-                    Download @ResultName
+                    @L["Download", ResultName]
                 </button>
             </div>
         </div>
@@ -170,34 +172,34 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="The PDF could not be created" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_result is not null)
             {
                 <p class="flex items-center gap-2 text-sm">
                     <UiIcon Name="check" Class="size-4 text-success" />
-                    <span>@_result.PageCount @(_result.PageCount == 1 ? "page" : "pages"), @_resultRows.ToString("N0") @(_resultRows == 1 ? "row" : "rows").</span>
+                    <span>@PagesText(_result.PageCount), @RowsText(_resultRows).</span>
                 </p>
             }
         </div>
 
-        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Creating…"
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Creating"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
             <EmptyContent>
                 <UiIcon Name="table" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Add CSV data and press Create PDF: the table appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
             </EmptyContent>
         </PdfPreview>
-        <GenerationStats Result="_result" TimeLabel="Created in" />
+        <GenerationStats Result="_result" TimeLabel="@L["CreatedIn"]" />
     </section>
 </div>
 
 <section class="mt-10" aria-labelledby="code-heading">
-    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <h2 id="code-heading" class="text-lg font-semibold">@L["Code.Heading"]</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/70">
-        This program follows your data and settings: the column widths and alignments, the repeated header, the shading. It lists the first rows only.
+        @L["Code.Text"]
     </p>
-    <CodePanel Class="mt-3" Source="@_code" FileName="CsvToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+    <CodePanel Class="mt-3" Source="@_code" FileName="CsvToPdf.cs" AriaLabel="@L["Code.Aria"]" CodeClass="max-h-96 overflow-y-auto" />
 </section>
 
 @code {
@@ -249,7 +251,21 @@
 
     private string NumericNames() => string.Join(
         ", ",
-        _table!.Headers.Select((header, index) => (header, index)).Where(item => _numeric[item.index]).Select(item => item.header.Length == 0 ? "(no name)" : item.header));
+        _table!.Headers.Select((header, index) => (header, index)).Where(item => _numeric[item.index]).Select(item => item.header.Length == 0 ? L["NoName"] : item.header));
+
+    private string DelimiterName(char delimiter) => delimiter switch
+    {
+        ',' => L["DelimiterName.Comma"],
+        ';' => L["DelimiterName.Semicolon"],
+        '\t' => L["DelimiterName.Tab"],
+        _ => CsvTable.DelimiterName(delimiter), // any other delimiter is shown quoted, the same in every language
+    };
+
+    private string ColumnsText(int count) => count == 1 ? L["Columns.One", Locale.Integer(count)] : L["Columns.Other", Locale.Integer(count)];
+
+    private string RowsText(int count) => count == 1 ? L["Rows.One", Locale.Integer(count)] : L["Rows.Other", Locale.Integer(count)];
+
+    private string PagesText(int count) => count == 1 ? L["Pages.One", Locale.Integer(count)] : L["Pages.Other", Locale.Integer(count)];
 
     private CsvToPdfOptions Options() => new()
     {
@@ -356,7 +372,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, ToolId);
-            _error = "MoretusPDF could not create the PDF. Check the data and the delimiter, then try again.";
+            _error = L["Error.Failed"];
             _result = null;
         }
         finally

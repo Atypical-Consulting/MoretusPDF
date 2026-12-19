@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Images.Notice" xml:space="preserve">
+    <value>&lt;strong&gt;Images are not loaded.&lt;/strong&gt; Nothing leaves your browser, so a picture such as &lt;code&gt;![logo](https://…)&lt;/code&gt; becomes a placeholder with its alt text. Embedded HTML is shown as text.</value>
+    <comment>HTML, shown as markup</comment>
+  </data>
+  <data name="Markdown.Label" xml:space="preserve">
+    <value>Markdown</value>
+    <comment>keep: the format's name</comment>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Sample</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Markdown.Help" xml:space="preserve">
+    <value>Headings, emphasis, links, lists, quotes, code, tables and rules.</value>
+  </data>
+  <data name="Markdown.Count" xml:space="preserve">
+    <value>{0} of {1} characters</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Page settings</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Page size</value>
+  </data>
+  <data name="Font.Label" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>The PDF could not be made</value>
+  </data>
+  <data name="Error.Text" xml:space="preserve">
+    <value>MoretusPDF could not typeset this text. Try removing the last thing you added.</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>The fonts could not be loaded</value>
+  </data>
+  <data name="Truncated.Title" xml:space="preserve">
+    <value>The text is very long</value>
+  </data>
+  <data name="Truncated.Text" xml:space="preserve">
+    <value>Only the first part is typeset: a PDF is made from at most {0} characters.</value>
+  </data>
+  <data name="Images.One" xml:space="preserve">
+    <value>1 image is shown as a placeholder with the alt text.</value>
+  </data>
+  <data name="Images.Other" xml:space="preserve">
+    <value>{0} images are shown as a placeholder with the alt text.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF preview</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Typesetting…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Type some Markdown: the document appears here.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Typeset in</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>The same in C#</value>
+  </data>
+  <data name="Code.Lead" xml:space="preserve">
+    <value>Markdig parses the text and each block becomes a MoretusPDF element. This sketch follows the page size and font you chose; the tool also maps quotes, tables and nested lists the same way.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code for the current settings</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the C# code</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Fonts missing</value>
+  </data>
+  <data name="Status.Typesetting" xml:space="preserve">
+    <value>Typesetting</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Status.UpdatingSoon" xml:space="preserve">
+    <value>Updating soon</value>
+  </data>
+  <data name="Status.UpToDate" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+</root>

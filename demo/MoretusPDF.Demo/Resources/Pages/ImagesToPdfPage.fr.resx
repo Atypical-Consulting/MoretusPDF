@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez vos images ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir des images</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir des fichiers PNG, JPEG ou SVG</value>
+  </data>
+  <data name="Drop.Type" xml:space="preserve">
+    <value>PNG, JPEG ou SVG</value>
+  </data>
+  <data name="Images.Heading" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Essayer avec des exemples</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>Pas encore d'image</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Ajoutez des fichiers PNG, JPEG ou SVG ci-dessus, ou essayez les exemples : deux PNG, un SVG et un scan abîmé, pour voir comment un fichier défectueux est signalé.</value>
+  </data>
+  <data name="Item.Svg" xml:space="preserve">
+    <value>SVG, reste vectoriel</value>
+  </data>
+  <data name="Item.Image" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Item.Problem" xml:space="preserve">
+    <value>Inutilisable, il sera écarté : {0}</value>
+  </data>
+  <data name="Item.Up.Aria" xml:space="preserve">
+    <value>Déplacer {0} vers le haut</value>
+  </data>
+  <data name="Item.Up.Title" xml:space="preserve">
+    <value>Vers le haut</value>
+  </data>
+  <data name="Item.Down.Aria" xml:space="preserve">
+    <value>Déplacer {0} vers le bas</value>
+  </data>
+  <data name="Item.Down.Title" xml:space="preserve">
+    <value>Vers le bas</value>
+  </data>
+  <data name="Item.Remove.Aria" xml:space="preserve">
+    <value>Retirer {0}</value>
+  </data>
+  <data name="Item.Remove.Title" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Réglages des pages</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Format de page</value>
+  </data>
+  <data name="ImagesPageSize.FitToImage" xml:space="preserve">
+    <value>À la taille de l'image</value>
+  </data>
+  <data name="Orientation.Label" xml:space="preserve">
+    <value>Orientation</value>
+  </data>
+  <data name="Orientation.FitToImage" xml:space="preserve">
+    <value>Chaque page prend la forme de son image.</value>
+  </data>
+  <data name="Orientation.Help" xml:space="preserve">
+    <value>Automatique met une image large en paysage.</value>
+  </data>
+  <data name="ImagesOrientation.Auto" xml:space="preserve">
+    <value>Automatique</value>
+  </data>
+  <data name="ImagesOrientation.Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="ImagesOrientation.Landscape" xml:space="preserve">
+    <value>Paysage</value>
+  </data>
+  <data name="Fit.Label" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Fit.Help" xml:space="preserve">
+    <value>Ajuster garde les proportions. Remplir étire un PNG ou un JPEG sur toute la surface ; un SVG garde toujours ses proportions.</value>
+  </data>
+  <data name="ImagesFit.Fit" xml:space="preserve">
+    <value>Ajuster dans les marges</value>
+  </data>
+  <data name="ImagesFit.Fill" xml:space="preserve">
+    <value>Remplir les marges</value>
+  </data>
+  <data name="Margin.Label" xml:space="preserve">
+    <value>Marge (mm)</value>
+  </data>
+  <data name="Margin.Help" xml:space="preserve">
+    <value>De 0 à {0} mm.</value>
+  </data>
+  <data name="Creating" xml:space="preserve">
+    <value>Création…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Créer le PDF</value>
+  </data>
+  <data name="Create.Empty" xml:space="preserve">
+    <value>Ajoutez au moins une image à convertir.</value>
+  </data>
+  <data name="Create.Help" xml:space="preserve">
+    <value>Une image par page, dans l'ordre de la liste. Les fichiers illisibles sont écartés et signalés.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Réglages modifiés : recréez le PDF</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Rien n'a pu être converti</value>
+  </data>
+  <data name="Error.NoImages" xml:space="preserve">
+    <value>Ajoutez au moins un fichier PNG, JPEG ou SVG.</value>
+  </data>
+  <data name="Error.NoneReadable" xml:space="preserve">
+    <value>Aucun de ces fichiers n'a pu être lu comme une image.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu créer le PDF. Retirez la dernière image ajoutée et réessayez.</value>
+  </data>
+  <data name="Result.One" xml:space="preserve">
+    <value>{0} page, une par image.</value>
+  </data>
+  <data name="Result.Other" xml:space="preserve">
+    <value>{0} pages, une par image.</value>
+  </data>
+  <data name="Skipped.One" xml:space="preserve">
+    <value>1 fichier a été écarté</value>
+  </data>
+  <data name="Skipped.Other" xml:space="preserve">
+    <value>{0} fichiers ont été écartés</value>
+  </data>
+  <data name="Skipped.Text" xml:space="preserve">
+    <value>Un fichier illisible n'arrête jamais les autres : chacun est cité ici avec la raison.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Ajoutez des images et appuyez sur Créer le PDF : le document s'affiche ici.</value>
+  </data>
+  <data name="CreatedIn" xml:space="preserve">
+    <value>Créé en</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>La même chose en C#</value>
+  </data>
+  <data name="Code.Text" xml:space="preserve">
+    <value>Ce programme suit vos fichiers et vos réglages, une page par fichier utilisable. Lancez-le dans un projet console qui référence MoretusPDF, à côté des fichiers.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# des réglages actuels</value>
+  </data>
+</root>

@@ -12,6 +12,7 @@
 @inject FontStatus Fonts
 @inject ILogger<Gallery> Logger
 @inject Locale Locale
+@inject IStringLocalizer<Gallery> L
 
 <SiteHead Route="SiteRoutes.Gallery" Title="@SampleTitle" />
 
@@ -22,22 +23,22 @@
 
 @if (_unknownId is not null)
 {
-    <ProblemAlert Warning="true" Class="mt-6" Title="@($"There is no sample called “{_unknownId}”")"
-                  Message="Pick one of the samples below." />
+    <ProblemAlert Warning="true" Class="mt-6" Title="@L["Unknown.Title", _unknownId]"
+                  Message="@L["Unknown.Message"]" />
 }
 
 <div class="mt-8 grid items-start gap-8 @(_sample is null ? null : "lg:grid-cols-[19rem_minmax(0,1fr)]")">
-    <nav aria-label="Samples">
+    <nav aria-label="@L["Nav.Label"]">
         <ul class="grid gap-3 @(_sample is null ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-1")">
             @foreach (ISample sample in SampleCatalog.All)
             {
                 bool selected = sample == _sample;
                 <li>
-                    <a href="@($"gallery/{sample.Id}")" aria-current="@(selected ? "page" : null)"
+                    <a href="@Locale.Href($"gallery/{sample.Id}")" aria-current="@(selected ? "page" : null)"
                        class="@($"flex h-full flex-col gap-2 rounded-box border p-4 transition-colors {(selected ? "border-primary bg-primary/5" : "border-base-300 bg-base-100 hover:border-primary/50 hover:bg-base-200/50")}")">
-                        <span class="font-semibold">@sample.Title</span>
-                        <span class="badge badge-sm badge-soft badge-primary h-auto self-start py-0.5 text-left leading-snug">@sample.Feature</span>
-                        <span class="text-sm leading-relaxed text-base-content/70 @(_sample is null ? null : "lg:line-clamp-2")">@sample.Description</span>
+                        <span class="font-semibold">@Title(sample)</span>
+                        <span class="badge badge-sm badge-soft badge-primary h-auto self-start py-0.5 text-left leading-snug">@Feature(sample)</span>
+                        <span class="text-sm leading-relaxed text-base-content/70 @(_sample is null ? null : "lg:line-clamp-2")">@Description(sample)</span>
                     </a>
                 </li>
             }
@@ -49,32 +50,32 @@
         <section id="sample-detail" class="scroll-mt-20 min-w-0 space-y-3" aria-labelledby="sample-heading">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <h2 id="sample-heading" tabindex="-1" class="text-2xl font-bold tracking-tight focus:outline-none">@_sample.Title</h2>
-                    <p class="mt-1 max-w-2xl text-sm text-base-content/70">@_sample.Description</p>
+                    <h2 id="sample-heading" tabindex="-1" class="text-2xl font-bold tracking-tight focus:outline-none">@Title(_sample)</h2>
+                    <p class="mt-1 max-w-2xl text-sm text-base-content/70">@Description(_sample)</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <FontLoadingHint />
                     <button type="button" class="btn btn-primary btn-sm gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
                         <UiIcon Name="download" />
-                        Download PDF
+                        @L["Download"]
                     </button>
                 </div>
             </div>
 
             @if (_error is not null)
             {
-                <ProblemAlert Title="This sample could not be generated" Message="@_error" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" />
             }
 
-            <Tabs @bind-ActiveIndex="_tab" Variant="TabsVariant.Border" AriaLabel="Sample views">
-                <Tab Title="Preview">
+            <Tabs @bind-ActiveIndex="_tab" Variant="TabsVariant.Border" AriaLabel="@L["Tabs.Label"]">
+                <Tab Title="@L["Tab.Preview"]">
                     <div class="space-y-3 pt-4">
-                        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@($"{_sample.Title} preview")"
+                        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title", Title(_sample)]"
                                     HeightClass="h-72 md:h-[75vh] md:min-h-[30rem]" />
                         <GenerationStats Result="_result" />
                     </div>
                 </Tab>
-                <Tab Title="C# source">
+                <Tab Title="@L["Tab.Source"]">
                     <div class="pt-4">
                         <div class="overflow-hidden rounded-box border border-base-300 bg-base-200">
                             <div class="flex items-center justify-between gap-2 border-b border-base-300 px-4 py-2">
@@ -82,9 +83,9 @@
                                     <UiIcon Name="code" Class="size-4 shrink-0 text-base-content/50" />
                                     <span class="truncate">@SourceFileName</span>
                                 </span>
-                                <CopyButton Text="@_source" Label="Copy" AriaLabel="Copy the sample's C# source" Class="btn btn-ghost btn-xs gap-1.5" />
+                                <CopyButton Text="@_source" AriaLabel="@L["Source.Copy"]" Class="btn btn-ghost btn-xs gap-1.5" />
                             </div>
-                            <CodeBlock Source="@_source" AriaLabel="@($"C# source of {_sample.Title}")"
+                            <CodeBlock Source="@_source" AriaLabel="@L["Source.Label", Title(_sample)]"
                                        Class="code-scroll max-h-[75vh] overflow-auto p-4 text-[0.8125rem] leading-normal" />
                         </div>
                     </div>
@@ -98,8 +99,8 @@
     private readonly Dictionary<string, GenerationResult> _cache = new(StringComparer.Ordinal);
     private ISample? _sample;
 
-    // A sample's own title in the browser tab; the gallery's when none is picked.
-    private string? SampleTitle => _sample is null ? null : $"{_sample.Title} · MoretusPDF Studio";
+    // A sample's own title in the browser tab, in the page's language; the gallery's when none is picked.
+    private string? SampleTitle => _sample is null ? null : $"{Title(_sample)} · MoretusPDF Studio";
     private string _source = string.Empty;
     private string? _unknownId;
     private GenerationResult? _result;
@@ -172,7 +173,7 @@
             if (Fonts.IsReady)
             {
                 // Only the extra font failed; a core font failure is the layout's alert.
-                _error = "A font this sample needs could not be downloaded. Check your connection and reload the page. Its source is still in the C# source tab.";
+                _error = L["Error.Font"];
             }
 
             StateHasChanged();
@@ -191,7 +192,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, sample.Id);
-            _error = "MoretusPDF stopped while making this document. Its source is still in the C# source tab.";
+            _error = L["Error.Failed"];
         }
         finally
         {
@@ -207,6 +208,20 @@
         {
             await Interop.DownloadAsync($"{_sample.Id}.pdf", _result.Pdf);
         }
+    }
+
+    // A sample's texts in the page's language, by sample id (Sample.<id>.Title...); the C# source stays English, and
+    // a sample with no entry yet shows its own English text.
+    private string Title(ISample sample) => SampleText(sample, "Title", sample.Title);
+
+    private string Description(ISample sample) => SampleText(sample, "Description", sample.Description);
+
+    private string Feature(ISample sample) => SampleText(sample, "Feature", sample.Feature);
+
+    private string SampleText(ISample sample, string field, string english)
+    {
+        LocalizedString text = L[$"Sample.{sample.Id}.{field}"];
+        return text.ResourceNotFound ? english : text.Value;
     }
 
     public void Dispose() => _disposed = true;

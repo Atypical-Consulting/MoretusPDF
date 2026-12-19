@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez vos PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir des PDF</value>
+  </data>
+  <data name="Drop.Label" xml:space="preserve">
+    <value>Choisir les PDF à organiser</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Ajoutez d'autres fichiers à tout moment : leurs pages se placent à la fin.</value>
+  </data>
+  <data name="Received.One" xml:space="preserve">
+    <value>{0} fichier n'a pas été ajouté</value>
+  </data>
+  <data name="Received.Other" xml:space="preserve">
+    <value>{0} fichiers n'ont pas été ajoutés</value>
+  </data>
+  <data name="Received.Limit" xml:space="preserve">
+    <value>Vous pouvez organiser jusqu'à {0} fichiers à la fois.</value>
+  </data>
+  <data name="Unreadable.One" xml:space="preserve">
+    <value>1 fichier n'a pas pu être lu</value>
+  </data>
+  <data name="Unreadable.Other" xml:space="preserve">
+    <value>{0} fichiers n'ont pas pu être lus</value>
+  </data>
+  <data name="Unreadable.Text" xml:space="preserve">
+    <value>Il est écarté ; les autres fichiers sont prêts à être organisés.</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
+  <data name="Pages.Heading" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Essayer avec des exemples</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>Lecture des fichiers…</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>Aucune page pour l'instant</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Ajoutez des PDF ci-dessus, ou essayez les exemples : un manuel avec des liens et des signets, un budget, et un scan endommagé pour voir comment il est signalé.</value>
+  </data>
+  <data name="Files.Label" xml:space="preserve">
+    <value>Fichiers</value>
+  </data>
+  <data name="File.Pages" xml:space="preserve">
+    <value>{0} p.</value>
+  </data>
+  <data name="File.SomePages" xml:space="preserve">
+    <value>{0}/{1} p.</value>
+  </data>
+  <data name="File.Remove" xml:space="preserve">
+    <value>Retirer les pages de {0}</value>
+  </data>
+  <data name="File.Remove.Short" xml:space="preserve">
+    <value>Retirer ses pages</value>
+  </data>
+  <data name="Toolbar.Label" xml:space="preserve">
+    <value>Pages sélectionnées</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>Sélection : {0}</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Tout sélectionner</value>
+  </data>
+  <data name="SelectNone" xml:space="preserve">
+    <value>Tout désélectionner</value>
+  </data>
+  <data name="Rotate.Left.Label" xml:space="preserve">
+    <value>Faire pivoter les pages sélectionnées vers la gauche</value>
+  </data>
+  <data name="Rotate.Left" xml:space="preserve">
+    <value>Gauche</value>
+  </data>
+  <data name="Rotate.Right.Label" xml:space="preserve">
+    <value>Faire pivoter les pages sélectionnées vers la droite</value>
+  </data>
+  <data name="Rotate.Right" xml:space="preserve">
+    <value>Droite</value>
+  </data>
+  <data name="Delete.Label" xml:space="preserve">
+    <value>Supprimer les pages sélectionnées</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Pages.Help" xml:space="preserve">
+    <value>Faites glisser les pages pour changer leur ordre, même d'un fichier à l'autre. Au clavier : les flèches passent d'une page à l'autre, Espace sélectionne, Alt+flèches déplace les pages sélectionnées, R et Maj+R font pivoter, Suppr supprime.</value>
+  </data>
+  <data name="AllRemoved" xml:space="preserve">
+    <value>Toutes les pages ont été retirées</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Rétablir toutes les pages</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Exporter</value>
+  </data>
+  <data name="Output.Legend" xml:space="preserve">
+    <value>Ce qu'il faut exporter</value>
+  </data>
+  <data name="Output.All" xml:space="preserve">
+    <value>Toutes les pages</value>
+  </data>
+  <data name="Output.Selected" xml:space="preserve">
+    <value>Pages sélectionnées</value>
+  </data>
+  <data name="Output.AsOne" xml:space="preserve">
+    <value>, en un seul PDF</value>
+  </data>
+  <data name="Output.Split" xml:space="preserve">
+    <value>Diviser en plusieurs PDF, dans un ZIP</value>
+  </data>
+  <data name="Split.Legend" xml:space="preserve">
+    <value>Où diviser</value>
+  </data>
+  <data name="Split.Every" xml:space="preserve">
+    <value>Toutes les</value>
+  </data>
+  <data name="Split.Every.Label" xml:space="preserve">
+    <value>Pages par fichier</value>
+  </data>
+  <data name="Split.Every.Pages" xml:space="preserve">
+    <value>pages</value>
+  </data>
+  <data name="Split.Ranges" xml:space="preserve">
+    <value>Par plages</value>
+  </data>
+  <data name="Split.Ranges.Label" xml:space="preserve">
+    <value>Plages de pages, un fichier chacune</value>
+  </data>
+  <data name="Split.Ranges.Help" xml:space="preserve">
+    <value>Un fichier par plage, numérotée comme les pages affichées.</value>
+  </data>
+  <data name="Split.OnePerPage" xml:space="preserve">
+    <value>Un fichier par page</value>
+  </data>
+  <data name="Export.Busy" xml:space="preserve">
+    <value>Exportation…</value>
+  </data>
+  <data name="Export.Error" xml:space="preserve">
+    <value>Rien n'a pu être exporté</value>
+  </data>
+  <data name="Export.Zip" xml:space="preserve">
+    <value>{0} PDF dans {1}, en {2} ms.</value>
+  </data>
+  <data name="Export.Pdf.One" xml:space="preserve">
+    <value>{0} page dans {1}, en {2} ms.</value>
+  </data>
+  <data name="Export.Pdf.Other" xml:space="preserve">
+    <value>{0} pages dans {1}, en {2} ms.</value>
+  </data>
+  <data name="Export.Stale" xml:space="preserve">
+    <value>Pages modifiées : exportez à nouveau</value>
+  </data>
+  <data name="Export.ZipFiles" xml:space="preserve">
+    <value>Fichiers du ZIP</value>
+  </data>
+  <data name="Part.One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="Part.Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="Export.Download" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>La même chose en C#</value>
+  </data>
+  <data name="Code.Text" xml:space="preserve">
+    <value>Ce programme suit les pages à mesure que vous les arrangez. PdfMerger copie chaque page en entier : les liens, les champs de formulaire et les signets du fichier qui a le plus de pages sont conservés. Exécutez-le dans un projet console qui référence MoretusPDF, à côté des fichiers.</value>
+  </data>
+  <data name="Code.Label" xml:space="preserve">
+    <value>Code C# des pages actuelles</value>
+  </data>
+  <data name="Help.Empty" xml:space="preserve">
+    <value>Ajoutez un PDF pour en exporter les pages.</value>
+  </data>
+  <data name="Help.Select" xml:space="preserve">
+    <value>Sélectionnez d'abord des pages : clic, Ctrl+clic ou Maj+clic, ou Espace.</value>
+  </data>
+  <data name="Help.Ranges" xml:space="preserve">
+    <value>Saisissez les plages de pages, par exemple 1-3,4-6.</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>Les pages sont copiées telles quelles : liens, formulaires et signets sont conservés.</value>
+  </data>
+  <data name="Error.Samples" xml:space="preserve">
+    <value>Les exemples n'ont pas pu être générés. Rechargez la page et réessayez.</value>
+  </data>
+  <data name="Error.Open" xml:space="preserve">
+    <value>Ces fichiers n'ont pas pu être ouverts ensemble. Retirez le dernier fichier ajouté et réessayez.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu exporter ces pages. Retirez le dernier fichier ajouté et réessayez.</value>
+  </data>
+</root>

@@ -11,6 +11,7 @@
 @inject Workspace Workspace
 @inject ILogger<PageLayout> Logger
 @inject Locale Locale
+@inject IStringLocalizer<PageLayout> L
 
 <SiteHead Route="SiteRoutes.PageLayout" />
 
@@ -25,12 +26,12 @@
         @if (_source is null)
         {
             <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="MaxFileBytes"
-                          Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose the PDF to lay out" Name="pdf-file"
+                          Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
                           OnFilesAdded="files => { SetSource(files.FirstOrDefault()); }" @ref="_dropZone" />
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample" disabled="@(!Fonts.IsReady)">
                     <UiIcon Name="sparkle" />
-                    Try with a sample PDF
+                    @L["Sample"]
                 </button>
                 <FontLoadingHint />
             </div>
@@ -38,72 +39,72 @@
         else
         {
             <section class="rounded-box border border-base-300 bg-base-100 p-3" aria-labelledby="file-heading">
-                <h2 id="file-heading" class="sr-only">Source file</h2>
+                <h2 id="file-heading" class="sr-only">@L["SourceHeading"]</h2>
                 <div class="flex items-center gap-3">
                     <UiIcon Name="file" Class="size-5 shrink-0 text-base-content/60" />
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-medium" title="@_source.Name">@_source.Name</p>
                         <p class="text-xs text-base-content/60">
-                            @(_pages.Count == 1 ? "1 page" : $"{_pages.Count} pages"), @Formatting.Bytes(_source.Size)
+                            @PageCount(_pages.Count), @Locale.Bytes(_source.Size)
                         </p>
                     </div>
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="ClearSource">
                         <UiIcon Name="x" />
-                        Change file
+                        @L["Change"]
                     </button>
                 </div>
             </section>
         }
         @if (_error is not null && _source is null)
         {
-            <ProblemAlert Title="This file cannot be laid out" Message="@_error" OnDismiss="() => _error = null" />
+            <ProblemAlert Title="@L["Error.Source"]" Message="@_error" OnDismiss="() => _error = null" />
         }
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="options-heading">
-            <h2 id="options-heading" class="text-base font-semibold">Layout</h2>
+            <h2 id="options-heading" class="text-base font-semibold">@L["Options"]</h2>
 
             <fieldset class="mt-3">
-                <legend class="sr-only">Mode</legend>
-                <div class="join w-full" role="radiogroup" aria-label="Layout mode">
-                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="Several per sheet" checked="@(_mode == LayoutMode.NUp)"
+                <legend class="sr-only">@L["Mode"]</legend>
+                <div class="join w-full" role="radiogroup" aria-label="@L["Mode.Group"]">
+                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="@L["LayoutMode.NUp"]" checked="@(_mode == LayoutMode.NUp)"
                            @onchange="() => SetMode(LayoutMode.NUp)" />
-                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="Booklet" checked="@(_mode == LayoutMode.Booklet)"
+                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="@L["LayoutMode.Booklet"]" checked="@(_mode == LayoutMode.Booklet)"
                            @onchange="() => SetMode(LayoutMode.Booklet)" />
-                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="Fit to paper" checked="@(_mode == LayoutMode.Fit)"
+                    <input type="radio" name="mode" class="btn btn-sm join-item flex-1" aria-label="@L["LayoutMode.Fit"]" checked="@(_mode == LayoutMode.Fit)"
                            @onchange="() => SetMode(LayoutMode.Fit)" />
                 </div>
                 <p class="mt-2 text-xs text-base-content/60" id="mode-help">
                     @switch (_mode)
                     {
                         case LayoutMode.NUp:
-                            <text>Several pages on each sheet, in a grid.</text>
+                            <text>@L["Help.NUp"]</text>
                             break;
                         case LayoutMode.Booklet:
-                            <text>Print double-sided (flip on the short edge) and fold the stack in the middle: the pages then read in order. Missing pages are left blank to reach a multiple of 4.</text>
+                            <text>@L["Help.Booklet"]</text>
                             break;
                         default:
-                            <text>Every page resized to the paper, keeping its proportions and centred. Landscape pages get a landscape sheet.</text>
+                            <text>@L["Help.Fit"]</text>
                             break;
                     }
                 </p>
             </fieldset>
 
             <div class="mt-4 grid gap-x-4 sm:grid-cols-2">
-                <Select T="PaperFormat" Label="Paper" @bind-Value="_paper" @bind-Value:after="Changed">
+                <Select T="PaperFormat" Label="@L["Paper"]" @bind-Value="_paper" @bind-Value:after="Changed">
                     <SelectItem Value="PaperFormat.A4">A4</SelectItem>
-                    <SelectItem Value="PaperFormat.Letter">US Letter</SelectItem>
+                    <SelectItem Value="PaperFormat.Letter">@L["PaperFormat.Letter"]</SelectItem>
                 </Select>
                 @if (_mode == LayoutMode.NUp)
                 {
-                    <Select T="int" Label="Pages per sheet" @bind-Value="_perSheet" @bind-Value:after="Changed">
+                    <Select T="int" Label="@L["PerSheet"]" @bind-Value="_perSheet" @bind-Value:after="Changed">
                         @foreach (int choice in Imposition.PagesPerSheetChoices)
                         {
                             <SelectItem Value="choice">@choice</SelectItem>
                         }
                     </Select>
-                    <Select T="ReadingOrder" Label="Reading order" @bind-Value="_order" @bind-Value:after="Changed">
-                        <SelectItem Value="ReadingOrder.RowFirst">Along the rows</SelectItem>
-                        <SelectItem Value="ReadingOrder.ColumnFirst">Down the columns</SelectItem>
+                    <Select T="ReadingOrder" Label="@L["Order"]" @bind-Value="_order" @bind-Value:after="Changed">
+                        <SelectItem Value="ReadingOrder.RowFirst">@L["ReadingOrder.RowFirst"]</SelectItem>
+                        <SelectItem Value="ReadingOrder.ColumnFirst">@L["ReadingOrder.ColumnFirst"]</SelectItem>
                     </Select>
                 }
             </div>
@@ -111,10 +112,10 @@
             @if (_mode != LayoutMode.Fit)
             {
                 <div class="mt-3 space-y-3">
-                    <Switch Label="Border around each page" Color="Color.Primary" @bind-Value="_borders" @bind-Value:after="Changed" name="borders" />
+                    <Switch Label="@L["Borders"]" Color="Color.Primary" @bind-Value="_borders" @bind-Value:after="Changed" name="borders" />
                     <div>
                         <label for="gap" class="flex items-center justify-between text-sm">
-                            <span>Gap between pages</span>
+                            <span>@L["Gap"]</span>
                             <span class="tabular-nums text-base-content/70">@_gap pt</span>
                         </label>
                         <input id="gap" type="range" min="0" max="@((int)PageLayoutGenerator.MaxGap)" step="2" class="range range-sm range-primary mt-1 w-full"
@@ -129,12 +130,12 @@
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                        <span>Laying out…</span>
+                        <span>@L["Busy"]</span>
                     }
                     else
                     {
                         <UiIcon Name="layout" />
-                        <span>Lay out pages</span>
+                        <span>@L["Create"]</span>
                     }
                 </button>
                 @if (_source is not null)
@@ -142,36 +143,34 @@
                     <FontLoadingHint />
                 }
                 <p id="layout-help" class="text-xs text-base-content/60">
-                    @(_source is null ? "Add a PDF first." : $"{_pages.Count} {(_pages.Count == 1 ? "page" : "pages")} in, {OutputSides} out.")
+                    @(_source is null ? L["Help.NoSource"] : L["Help.Count", PageCount(_pages.Count), Units(OutputCount)])
                 </p>
             </div>
         </section>
 
         <div class="alert alert-soft alert-info flex items-start gap-3 text-left" id="layout-notice">
             <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
-            <p class="text-sm">
-                The pages are redrawn, not edited: text, vectors and images are kept, but links, form fields, annotations and bookmarks of the source are not.
-            </p>
+            <p class="text-sm">@L["Notice"]</p>
         </div>
 
-        <CodePanel Source="@Code" FileName="PageLayout.cs" AriaLabel="C# code for this layout" CopyLabel="Copy the layout code" CodeClass="max-h-96" />
+        <CodePanel Source="@Code" FileName="PageLayout.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" CodeClass="max-h-96" />
     </div>
 
     @* ---------- Result ---------- *@
     <section id="layout-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Result"]</h2>
                 @if (_result is not null && _resultVersion != _version)
                 {
-                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: lay out again</span>
+                    <span class="badge badge-sm badge-warning badge-soft">@L["Stale"]</span>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(_resultName, _result.Pdf, ToolCatalog.Pdf))" />
                 <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
                     <UiIcon Name="download" />
-                    Download PDF
+                    @L["Download"]
                 </button>
             </div>
         </div>
@@ -179,7 +178,7 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null && _source is not null)
             {
-                <ProblemAlert Title="Nothing could be laid out" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Error.Result"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_result is not null)
             {
@@ -190,14 +189,14 @@
             }
         </div>
 
-        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="Laid-out PDF preview" BusyLabel="Laying out…"
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Busy"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
             <EmptyContent>
                 <UiIcon Name="layout" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Add a PDF and press Lay out pages: the result appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
             </EmptyContent>
         </PdfPreview>
-        <GenerationStats Result="_result" TimeLabel="Laid out in" />
+        <GenerationStats Result="_result" TimeLabel="@L["Time"]" />
     </section>
 </div>
 
@@ -236,10 +235,13 @@
 
     private string Code => PageLayoutCode.For(Options);
 
-    private string OutputSides => $"{OutputCount} {(OutputCount == 1 ? Unit : Unit + "s")}";
+    private string PageCount(int count) => count == 1 ? L["Pages.One", Locale.Integer(count)] : L["Pages.Other", Locale.Integer(count)];
+
+    private string SheetCount(int count) => count == 1 ? L["Sheets.One", Locale.Integer(count)] : L["Sheets.Other", Locale.Integer(count)];
 
     // A booklet's pages are the two sides of its sheets, which print double-sided: count the sides.
-    private string Unit => _mode == LayoutMode.Booklet ? "side" : "sheet";
+    private string Units(int count) => _mode != LayoutMode.Booklet ? SheetCount(count)
+        : count == 1 ? L["Sides.One", Locale.Integer(count)] : L["Sides.Other", Locale.Integer(count)];
 
     private int OutputCount => _mode switch
     {
@@ -277,7 +279,7 @@
             _result = null;
             if (_pages.Count > PageLayoutGenerator.MaxPages)
             {
-                _error = $"This PDF has {_pages.Count} pages: the layout tool takes up to {PageLayoutGenerator.MaxPages}.";
+                _error = L["TooManyPages", Locale.Integer(_pages.Count), Locale.Integer(PageLayoutGenerator.MaxPages)];
                 _source = null;
             }
         }
@@ -303,7 +305,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "page layout sample");
-            _error = "The sample could not be generated. Reload the page and try again.";
+            _error = L["SampleFailed"];
         }
     }
 
@@ -352,8 +354,11 @@
             _result = result;
             _resultVersion = version;
             _resultName = $"{Formatting.FileNamePart(Path.GetFileNameWithoutExtension(source.Name), "document")}-{(options.Mode switch { LayoutMode.NUp => $"{options.PagesPerSheet}-up", LayoutMode.Booklet => "booklet", _ => "fit" })}.pdf";
-            _resultSummary = $"{_pages.Count} {(_pages.Count == 1 ? "page" : "pages")} laid out on {result.PageCount} {(result.PageCount == 1 ? Unit : Unit + "s")}"
-                + (options.Mode == LayoutMode.Booklet ? $" ({(_pages.Count + 3) / 4 * 4 - _pages.Count} blank), printed on {(_pages.Count + 3) / 4} {((_pages.Count + 3) / 4 == 1 ? "sheet" : "sheets")}." : ".");
+            int blank = (_pages.Count + 3) / 4 * 4 - _pages.Count;
+            _resultSummary = options.Mode == LayoutMode.Booklet
+                ? L["Summary.Booklet", PageCount(_pages.Count), Units(result.PageCount),
+                    blank == 1 ? L["Blank.One", Locale.Integer(blank)] : L["Blank.Other", Locale.Integer(blank)], SheetCount((_pages.Count + 3) / 4)]
+                : L["Summary", PageCount(_pages.Count), Units(result.PageCount)];
             AppLog.Generated(Logger, "page-layout", result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
         }
         catch (InvalidDataException exception)
@@ -367,7 +372,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "page-layout");
-            _error = "MoretusPDF could not lay out this file. Try another PDF.";
+            _error = L["Failed"];
             _result = null;
         }
         finally

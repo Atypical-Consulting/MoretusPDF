@@ -7,6 +7,7 @@
 @inject FontStatus Fonts
 @inject Workspace Workspace
 @inject Locale Locale
+@inject IStringLocalizer<MetadataPage> L
 
 <SiteHead Route="SiteRoutes.Metadata" />
 
@@ -18,13 +19,13 @@
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0"
-                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose a PDF whose metadata to edit" Name="pdf-file"
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
                       Icon="file" OnFilesAdded="files => { Load(files); }" />
 
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="LoadSample" disabled="@(!Fonts.IsReady)">
                 <UiIcon Name="sparkle" />
-                Try with a sample
+                @L["Sample"]
             </button>
             <FontLoadingHint />
         </div>
@@ -33,7 +34,7 @@
             @if (_error is not null)
             {
                 <div id="metadata-error">
-                    <ProblemAlert Title="This file cannot be edited" Message="@_error" OnDismiss="() => _error = null" />
+                    <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
                 </div>
             }
         </div>
@@ -43,48 +44,45 @@
             <section id="metadata-form" class="scroll-mt-20 space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="form-heading" tabindex="-1">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="form-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
-                    <span class="text-sm text-base-content/60 tabular-nums">@FormatSize(_original.LongLength)</span>
+                    <span class="text-sm text-base-content/60 tabular-nums">@Locale.Bytes(_original.LongLength)</span>
                 </div>
-                <p class="text-xs text-base-content/60">
-                    Change a field and save: the file is rewritten with its pages, links, bookmarks and layers untouched.
-                    Leave a field as it is to keep it; clear it to remove it.
-                </p>
+                <p class="text-xs text-base-content/60">@L["Intro"]</p>
 
                 <form @onsubmit="SaveAsync" class="space-y-3">
                     @foreach (string name in FieldNames)
                     {
                         string id = $"metadata-{name.ToLowerInvariant()}";
                         <div>
-                            <label for="@id" class="text-sm font-medium">@name</label>
+                            <label for="@id" class="text-sm font-medium">@FieldLabel(name)</label>
                             <input id="@id" class="input input-sm mt-1 w-full" value="@_values[name]" autocomplete="off" spellcheck="false"
                                    @oninput="e => Edit(name, e.Value?.ToString())" />
                         </div>
                     }
 
                     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                        <dt class="font-medium">Created</dt>
+                        <dt class="font-medium">@L["Created"]</dt>
                         <dd id="metadata-created" class="text-base-content/80">@DateText(_view.Created)</dd>
-                        <dt class="font-medium">Modified</dt>
+                        <dt class="font-medium">@L["Modified"]</dt>
                         <dd id="metadata-modified" class="text-base-content/80">@DateText(_view.Modified)</dd>
                     </dl>
-                    <p class="text-xs text-base-content/60">The dates are kept as they are: a rewrite does not stamp the time, so the output stays deterministic.</p>
+                    <p class="text-xs text-base-content/60">@L["Dates.Note"]</p>
 
                     @if (_view.PdfAClaim is not null)
                     {
                         <p class="flex items-start gap-2 text-xs text-base-content/70">
                             <UiIcon Name="warning" Class="mt-0.5 size-4 shrink-0 text-warning" />
-                            <span>This file claims @_view.PdfAClaim in its XMP metadata. A rewrite drops that packet, so the result no longer claims it.</span>
+                            <span>@L["PdfAClaim", _view.PdfAClaim]</span>
                         </p>
                     }
 
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         <button id="metadata-save" type="submit" class="btn btn-sm btn-primary gap-1.5" disabled="@_busy">
                             <UiIcon Name="check" />
-                            Save changes
+                            @L["Save"]
                         </button>
                         <button id="metadata-strip" type="button" class="btn btn-sm btn-outline gap-1.5" @onclick="StripAsync" disabled="@_busy">
                             <UiIcon Name="trash" />
-                            Strip all metadata
+                            @L["Strip"]
                         </button>
                     </div>
                 </form>
@@ -100,24 +98,24 @@
                             <ContinueWithMenu From="@ToolId" File="@(new WorkFile(ResultName, _result, ToolCatalog.Pdf))" />
                             <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync">
                                 <UiIcon Name="download" />
-                                Download @ResultName
+                                @L["Download", ResultName]
                             </button>
                         </div>
                     }
                 </div>
             </section>
 
-            <CodePanel Source="@Code" FileName="Metadata.cs" AriaLabel="C# code that edits a PDF's metadata" CopyLabel="Copy the metadata code" />
+            <CodePanel Source="@Code" FileName="Metadata.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" />
         }
     </div>
 
     <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
-        <h2 id="preview-heading" class="text-lg font-semibold">@(_result is not null ? "Result" : "Preview")</h2>
-        <PdfPreview Pdf="@(_result ?? _original)" Busy="_busy" Title="PDF preview" BusyLabel="Rewriting…"
+        <h2 id="preview-heading" class="text-lg font-semibold">@(_result is not null ? L["Result"] : L["Preview"])</h2>
+        <PdfPreview Pdf="@(_result ?? _original)" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Busy"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-14rem)]">
             <EmptyContent>
                 <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Drop a PDF: its metadata appears here for you to edit.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
             </EmptyContent>
         </PdfPreview>
     </section>
@@ -127,7 +125,6 @@
     private const string ToolId = "metadata";
     private const long MaxFileBytes = 25L * 1024 * 1024;
     private static readonly string[] FieldNames = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer"];
-    private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.InvariantCulture;
 
     private readonly Dictionary<string, string> _values = FieldNames.ToDictionary(name => name, _ => string.Empty);
     private byte[]? _original;
@@ -173,14 +170,18 @@
 
     public void Dispose() => Fonts.Changed -= OnFontsChanged;
 
-    private static string FormatSize(long bytes) => bytes switch
+    // The label of an Info field; the field names themselves stay the PDF keys (and the input ids).
+    private string FieldLabel(string name) => name switch
     {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{(bytes / 1024d).ToString("0.#", Culture)} KB",
-        _ => $"{(bytes / 1048576d).ToString("0.#", Culture)} MB",
+        "Title" => L["Field.Title"],
+        "Author" => L["Field.Author"],
+        "Subject" => L["Field.Subject"],
+        "Keywords" => L["Field.Keywords"],
+        "Creator" => L["Field.Creator"],
+        _ => L["Field.Producer"],
     };
 
-    private static string DateText(string? raw) => string.IsNullOrWhiteSpace(raw) ? "Not set" : MetadataEditor.FormatDate(raw);
+    private string DateText(string? raw) => string.IsNullOrWhiteSpace(raw) ? L["NotSet"] : MetadataEditor.FormatDate(raw);
 
     private void LoadSample() => Load([new WorkFile(InspectSamples.ReportName, InspectSamples.Report(), ToolCatalog.Pdf)]);
 
@@ -200,7 +201,7 @@
         {
             _original = null;
             _view = null;
-            _error = $"{file.Name} is larger than {FormatSize(MaxFileBytes)}.";
+            _error = L["TooLarge", file.Name, Locale.Bytes(MaxFileBytes)];
             return;
         }
 
@@ -251,8 +252,8 @@
             _result = strip ? MetadataEditor.Strip(_original!) : MetadataEditor.Apply(_original!, Edited);
             _stripped = strip;
             _summary = strip
-                ? "Done: the file has no Info dictionary and no XMP metadata any more."
-                : "Saved: the changed fields are written, the others are as they were.";
+                ? L["Summary.Stripped"]
+                : L["Summary.Saved"];
             if (strip)
             {
                 // The stripped file is the file now: a later save is measured against it, not against the source.
@@ -267,7 +268,7 @@
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _result = null;
-            _error = exception is PdfInspectException ? exception.Message : $"The file could not be rewritten: {exception.Message}";
+            _error = exception is PdfInspectException ? exception.Message : L["RewriteFailed", exception.Message];
         }
         finally
         {

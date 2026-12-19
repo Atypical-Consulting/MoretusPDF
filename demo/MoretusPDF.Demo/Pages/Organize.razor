@@ -10,6 +10,7 @@
 @inject Workspace Workspace
 @inject ILogger<Organize> Logger
 @inject Locale Locale
+@inject IStringLocalizer<Organize> L
 
 <SiteHead Route="SiteRoutes.Organize" />
 
@@ -22,20 +23,20 @@
     @* ---------- Files and pages ---------- *@
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".pdf,application/pdf" MaxFiles="MaxFiles" FileCount="_sources.Count" MaxFileBytes="MaxFileBytes"
-                      Title="Drop PDF files here" ButtonLabel="Choose PDFs" AriaLabel="Choose PDF files to organize" Name="pdf-files"
-                      Hint="Add more files at any time: their pages go at the end." OnFilesAdded="AddFilesAsync" @ref="_dropZone" />
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Label"]" Name="pdf-files"
+                      Hint="@L["Drop.Hint"]" OnFilesAdded="AddFilesAsync" @ref="_dropZone" />
         @if (_receivedLeftOut > 0)
         {
-            <ProblemAlert Warning="true" Title="@($"{_receivedLeftOut} {(_receivedLeftOut == 1 ? "file was" : "files were")} not added")"
-                          Message="@($"Up to {MaxFiles} files can be organized at once.")" OnDismiss="() => _receivedLeftOut = 0" />
+            <ProblemAlert Warning="true" Title="@(_receivedLeftOut == 1 ? L["Received.One", Locale.Integer(_receivedLeftOut)] : L["Received.Other", Locale.Integer(_receivedLeftOut)])"
+                          Message="@L["Received.Limit", Locale.Integer(MaxFiles)]" OnDismiss="() => _receivedLeftOut = 0" />
         }
         @if (_unreadable.Count > 0)
         {
             <div class="alert alert-soft alert-warning flex items-start gap-3 text-left" role="status">
                 <UiIcon Name="warning" Class="mt-0.5 size-5 shrink-0" />
                 <div class="min-w-0 flex-1">
-                    <p class="font-semibold">@(_unreadable.Count == 1 ? "1 file could not be read" : $"{_unreadable.Count} files could not be read")</p>
-                    <p class="text-sm">It is left out; the other files are ready to organize.</p>
+                    <p class="font-semibold">@(_unreadable.Count == 1 ? L["Unreadable.One"] : L["Unreadable.Other", Locale.Integer(_unreadable.Count)])</p>
+                    <p class="text-sm">@L["Unreadable.Text"]</p>
                     <ul class="mt-2 space-y-1 text-sm">
                         @foreach ((string name, string reason) in _unreadable)
                         {
@@ -43,7 +44,7 @@
                         }
                     </ul>
                 </div>
-                <button type="button" class="btn btn-ghost btn-sm btn-square" aria-label="Dismiss" @onclick="() => _unreadable.Clear()">
+                <button type="button" class="btn btn-ghost btn-sm btn-square" aria-label="@L["Dismiss"]" @onclick="() => _unreadable.Clear()">
                     <UiIcon Name="x" />
                 </button>
             </div>
@@ -52,19 +53,19 @@
         <section aria-labelledby="pages-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="pages-heading" class="text-lg font-semibold">
-                    Pages <span class="text-base-content/60 font-normal tabular-nums">(@(_pages?.Count ?? 0))</span>
+                    @L["Pages.Heading"] <span class="text-base-content/60 font-normal tabular-nums">(@Locale.Integer(_pages?.Count ?? 0))</span>
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <FontLoadingHint />
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="AddSamplesAsync" disabled="@(!Fonts.IsReady || _opening)">
                         <UiIcon Name="sparkle" />
-                        Try with sample files
+                        @L["Samples"]
                     </button>
                     @if (_sources.Count > 0)
                     {
                         <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="Clear">
                             <UiIcon Name="trash" />
-                            Clear
+                            @L["Clear"]
                         </button>
                     }
                 </div>
@@ -74,22 +75,22 @@
             {
                 <p class="mt-3 flex items-center gap-2 text-sm text-base-content/70" role="status">
                     <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                    Reading the files&hellip;
+                    @L["Reading"]
                 </p>
             }
 
             @if (_sources.Count == 0 || _pages is null)
             {
                 <div class="mt-3 flex flex-col items-center gap-2 rounded-box border border-base-300 bg-base-200/40 px-6 py-8 text-center">
-                    <p class="font-medium">No pages yet</p>
+                    <p class="font-medium">@L["Empty.Title"]</p>
                     <p class="max-w-sm text-sm text-base-content/60">
-                        Add PDFs above, or try the sample files: a handbook with links and bookmarks, a budget, and one damaged scan to see how it is reported.
+                        @L["Empty.Text"]
                     </p>
                 </div>
             }
             else
             {
-                <ul class="mt-3 flex flex-wrap gap-2" aria-label="Files">
+                <ul class="mt-3 flex flex-wrap gap-2" aria-label="@L["Files.Label"]">
                     @foreach ((OrganizeSource source, int index) in _sources.Select((source, index) => (source, index)).ToList())
                     {
                         int kept = KeptPages(index);
@@ -101,9 +102,9 @@
                         <li @key="source" class="flex items-center gap-1 rounded-field border border-base-300 bg-base-100 py-1 pl-3 pr-1 text-sm">
                             <span class="size-2.5 shrink-0 rounded-full @FileColor(index)" aria-hidden="true"></span>
                             <span class="max-w-48 truncate font-medium" title="@source.FileName">@source.FileName</span>
-                            <span class="tabular-nums text-base-content/60">@(kept == source.PageCount ? $"{kept} p." : $"{kept}/{source.PageCount} p.")</span>
+                            <span class="tabular-nums text-base-content/60">@(kept == source.PageCount ? L["File.Pages", Locale.Integer(kept)] : L["File.SomePages", Locale.Integer(kept), Locale.Integer(source.PageCount)])</span>
                             <button type="button" id="@($"file-{index}-remove")" class="btn btn-ghost btn-xs btn-square hover:text-error"
-                                    @onclick="() => RemoveFile(index)" aria-label="@($"Remove the pages of {source.FileName}")" title="Remove its pages">
+                                    @onclick="() => RemoveFile(index)" aria-label="@L["File.Remove", source.FileName]" title="@L["File.Remove.Short"]">
                                 <UiIcon Name="x" />
                             </button>
                         </li>
@@ -111,32 +112,31 @@
                 </ul>
 
                 <div class="sticky top-16 z-10 mt-4 flex flex-wrap items-center gap-1 rounded-box border border-base-300 bg-base-100/95 p-2 backdrop-blur"
-                     role="toolbar" aria-label="Selected pages" aria-controls="organize-pages">
-                    <span class="px-2 text-sm tabular-nums" aria-live="polite">@SelectedCount selected</span>
-                    <button type="button" id="select-all" class="btn btn-ghost btn-sm" @onclick="SelectAll" disabled="@(_pages.Count == 0)">Select all</button>
-                    <button type="button" class="btn btn-ghost btn-sm" @onclick="ClearSelection" disabled="@(SelectedCount == 0)">Select none</button>
+                     role="toolbar" aria-label="@L["Toolbar.Label"]" aria-controls="organize-pages">
+                    <span class="px-2 text-sm tabular-nums" aria-live="polite">@L["Selected", Locale.Integer(SelectedCount)]</span>
+                    <button type="button" id="select-all" class="btn btn-ghost btn-sm" @onclick="SelectAll" disabled="@(_pages.Count == 0)">@L["SelectAll"]</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @onclick="ClearSelection" disabled="@(SelectedCount == 0)">@L["SelectNone"]</button>
                     <span class="mx-1 h-5 w-px bg-base-300" aria-hidden="true"></span>
-                    <button type="button" class="btn btn-ghost btn-sm gap-1" @onclick="() => RotateSelected(-90)" disabled="@(SelectedCount == 0)" aria-label="Rotate the selected pages left">
-                        <UiIcon Name="rotate-left" /><span class="max-sm:sr-only">Left</span>
+                    <button type="button" class="btn btn-ghost btn-sm gap-1" @onclick="() => RotateSelected(-90)" disabled="@(SelectedCount == 0)" aria-label="@L["Rotate.Left.Label"]">
+                        <UiIcon Name="rotate-left" /><span class="max-sm:sr-only">@L["Rotate.Left"]</span>
                     </button>
-                    <button type="button" class="btn btn-ghost btn-sm gap-1" @onclick="() => RotateSelected(90)" disabled="@(SelectedCount == 0)" aria-label="Rotate the selected pages right">
-                        <UiIcon Name="rotate-right" /><span class="max-sm:sr-only">Right</span>
+                    <button type="button" class="btn btn-ghost btn-sm gap-1" @onclick="() => RotateSelected(90)" disabled="@(SelectedCount == 0)" aria-label="@L["Rotate.Right.Label"]">
+                        <UiIcon Name="rotate-right" /><span class="max-sm:sr-only">@L["Rotate.Right"]</span>
                     </button>
-                    <button type="button" class="@($"btn btn-ghost btn-sm gap-1 {(SelectedCount == 0 ? "" : "text-error")}")" @onclick="DeleteSelected" disabled="@(SelectedCount == 0)" aria-label="Delete the selected pages">
-                        <UiIcon Name="trash" /><span class="max-sm:sr-only">Delete</span>
+                    <button type="button" class="@($"btn btn-ghost btn-sm gap-1 {(SelectedCount == 0 ? "" : "text-error")}")" @onclick="DeleteSelected" disabled="@(SelectedCount == 0)" aria-label="@L["Delete.Label"]">
+                        <UiIcon Name="trash" /><span class="max-sm:sr-only">@L["Delete"]</span>
                     </button>
                 </div>
                 <p id="pages-help" class="mt-2 text-xs text-base-content/60">
-                    Drag pages to reorder them, across files too. Keyboard: arrows move between pages, Space selects, Alt+arrows move the
-                    selected pages, R and Shift+R rotate, Delete removes.
+                    @L["Pages.Help"]
                 </p>
 
                 <div id="organize-pages" class="mt-3">
                     @if (_pages.Count == 0)
                     {
                         <div class="flex flex-col items-center gap-2 rounded-box border border-base-300 bg-base-200/40 px-6 py-8 text-center">
-                            <p class="font-medium">Every page was removed</p>
-                            <button type="button" class="btn btn-sm" @onclick="Reset">Bring all the pages back</button>
+                            <p class="font-medium">@L["AllRemoved"]</p>
+                            <button type="button" class="btn btn-sm" @onclick="Reset">@L["Reset"]</button>
                         </div>
                     }
                     <PageThumbnails Pdf="_preview" Pages="_pages" OnReorder="PagesChanged" OnRotate="PagesChanged" OnDelete="PagesChanged"
@@ -149,56 +149,56 @@
     @* ---------- Export ---------- *@
     <section id="organize-result" class="scroll-mt-20 min-w-0 space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5 lg:sticky lg:top-20"
              aria-labelledby="export-heading" tabindex="-1">
-        <h2 id="export-heading" class="text-base font-semibold">Export</h2>
+        <h2 id="export-heading" class="text-base font-semibold">@L["Export"]</h2>
 
         <fieldset class="space-y-2">
-            <legend class="sr-only">What to export</legend>
+            <legend class="sr-only">@L["Output.Legend"]</legend>
             <label class="flex cursor-pointer items-center gap-3 text-sm">
                 <input type="radio" class="radio radio-sm radio-primary" name="output" checked="@(_output == OrganizeOutput.AllPages)"
                        @onchange="() => SetOutput(OrganizeOutput.AllPages)" />
-                <span>All pages <span class="tabular-nums text-base-content/60">(@(_pages?.Count ?? 0))</span>, as one PDF</span>
+                <span>@L["Output.All"] <span class="tabular-nums text-base-content/60">(@Locale.Integer(_pages?.Count ?? 0))</span>@L["Output.AsOne"]</span>
             </label>
             <label class="flex cursor-pointer items-center gap-3 text-sm">
                 <input type="radio" class="radio radio-sm radio-primary" name="output" checked="@(_output == OrganizeOutput.SelectedPages)"
                        @onchange="() => SetOutput(OrganizeOutput.SelectedPages)" />
-                <span>Selected pages <span class="tabular-nums text-base-content/60">(@SelectedCount)</span>, as one PDF</span>
+                <span>@L["Output.Selected"] <span class="tabular-nums text-base-content/60">(@Locale.Integer(SelectedCount))</span>@L["Output.AsOne"]</span>
             </label>
             <label class="flex cursor-pointer items-center gap-3 text-sm">
                 <input type="radio" class="radio radio-sm radio-primary" name="output" checked="@(_output == OrganizeOutput.Split)"
                        @onchange="() => SetOutput(OrganizeOutput.Split)" />
-                <span>Split into several PDFs, in a ZIP</span>
+                <span>@L["Output.Split"]</span>
             </label>
         </fieldset>
 
         @if (_output == OrganizeOutput.Split)
         {
             <fieldset class="space-y-2 border-l-2 border-base-300 pl-4">
-                <legend class="sr-only">Where to split</legend>
+                <legend class="sr-only">@L["Split.Legend"]</legend>
                 <div class="flex flex-wrap items-center gap-3 text-sm">
                     <label class="flex cursor-pointer items-center gap-3">
                         <input type="radio" class="radio radio-sm" name="split" checked="@(_split == SplitMode.EveryN)" @onchange="() => SetSplit(SplitMode.EveryN)" />
-                        <span>Every</span>
+                        <span>@L["Split.Every"]</span>
                     </label>
-                    <input id="split-every" type="number" inputmode="numeric" min="1" step="1" class="input input-sm w-20" aria-label="Pages per file"
+                    <input id="split-every" type="number" inputmode="numeric" min="1" step="1" class="input input-sm w-20" aria-label="@L["Split.Every.Label"]"
                            @bind="_every" @bind:event="oninput" @bind:after="SplitChanged" @onfocus="() => SetSplit(SplitMode.EveryN)" />
-                    <span>pages</span>
+                    <span>@L["Split.Every.Pages"]</span>
                 </div>
                 <div class="text-sm">
                     <label class="flex cursor-pointer items-center gap-3">
                         <input type="radio" class="radio radio-sm" name="split" checked="@(_split == SplitMode.Ranges)" @onchange="() => SetSplit(SplitMode.Ranges)" />
-                        <span>By ranges</span>
+                        <span>@L["Split.Ranges"]</span>
                     </label>
                     <input id="split-ranges" type="text" class="@($"input input-sm mt-2 w-full {(RangesError is null ? "" : "input-error")}")" placeholder="1-3, 4-6"
-                           aria-label="Page ranges, one file each" aria-describedby="split-ranges-help" autocomplete="off" spellcheck="false"
+                           aria-label="@L["Split.Ranges.Label"]" aria-describedby="split-ranges-help" autocomplete="off" spellcheck="false"
                            aria-invalid="@(RangesError is null ? "false" : "true")"
                            @bind="_ranges" @bind:event="oninput" @bind:after="SplitChanged" @onfocus="() => SetSplit(SplitMode.Ranges)" />
                     <p id="split-ranges-help" class="@($"mt-1 text-xs {(RangesError is null ? "text-base-content/60" : "text-error")}")">
-                        @(RangesError ?? "One file per range, numbered as the pages are shown.")
+                        @(RangesError ?? L["Split.Ranges.Help"])
                     </p>
                 </div>
                 <label class="flex cursor-pointer items-center gap-3 text-sm">
                     <input type="radio" class="radio radio-sm" name="split" checked="@(_split == SplitMode.OnePerPage)" @onchange="() => SetSplit(SplitMode.OnePerPage)" />
-                    <span>One file per page</span>
+                    <span>@L["Split.OnePerPage"]</span>
                 </label>
             </fieldset>
         }
@@ -208,12 +208,12 @@
                 @if (_busy)
                 {
                     <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                    <span>Exporting…</span>
+                    <span>@L["Export.Busy"]</span>
                 }
                 else
                 {
                     <UiIcon Name="files" />
-                    <span>Export</span>
+                    <span>@L["Export"]</span>
                 }
             </button>
             <p id="export-help" class="text-xs text-base-content/60">@ExportHelp</p>
@@ -222,7 +222,7 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="Nothing could be exported" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Export.Error"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_export is not null)
             {
@@ -232,31 +232,33 @@
                         <span>
                             @if (_export.MediaType == Organizer.ZipMediaType)
                             {
-                                @($"{_export.Parts.Count} PDFs in {_export.FileName}, in {_elapsed} ms.")
+                                @L["Export.Zip", Locale.Integer(_export.Parts.Count), _export.FileName, Locale.Integer(_elapsed)]
                             }
                             else
                             {
-                                @($"{_export.Parts[0].PageCount} {(_export.Parts[0].PageCount == 1 ? "page" : "pages")} in {_export.FileName}, in {_elapsed} ms.")
+                                @(_export.Parts[0].PageCount == 1
+                                    ? L["Export.Pdf.One", Locale.Integer(_export.Parts[0].PageCount), _export.FileName, Locale.Integer(_elapsed)]
+                                    : L["Export.Pdf.Other", Locale.Integer(_export.Parts[0].PageCount), _export.FileName, Locale.Integer(_elapsed)])
                             }
                         </span>
                         @if (_exportVersion != _version)
                         {
-                            <span class="badge badge-sm badge-warning badge-soft">Pages changed: export again</span>
+                            <span class="badge badge-sm badge-warning badge-soft">@L["Export.Stale"]</span>
                         }
                     </p>
                     @if (_export.Parts.Count > 1)
                     {
-                        <ol class="max-h-40 space-y-0.5 overflow-y-auto rounded-field bg-base-200/50 px-3 py-2 text-xs tabular-nums" aria-label="Files in the ZIP">
+                        <ol class="max-h-40 space-y-0.5 overflow-y-auto rounded-field bg-base-200/50 px-3 py-2 text-xs tabular-nums" aria-label="@L["Export.ZipFiles"]">
                             @foreach (OrganizePart part in _export.Parts)
                             {
-                                <li>@part.FileName <span class="text-base-content/60">· @part.PageCount @(part.PageCount == 1 ? "page" : "pages")</span></li>
+                                <li>@part.FileName <span class="text-base-content/60">· @(part.PageCount == 1 ? L["Part.One", Locale.Integer(part.PageCount)] : L["Part.Other", Locale.Integer(part.PageCount)])</span></li>
                             }
                         </ol>
                     }
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@_busy">
                             <UiIcon Name="download" />
-                            Download @_export.FileName
+                            @L["Export.Download", _export.FileName]
                         </button>
                         @if (_export.MediaType == Organizer.PdfMediaType)
                         {
@@ -270,12 +272,11 @@
 </div>
 
 <section class="mt-10" aria-labelledby="code-heading">
-    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <h2 id="code-heading" class="text-lg font-semibold">@L["Code.Heading"]</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/70">
-        This program follows the pages as you arrange them. PdfMerger copies each page whole, so links, form fields and the
-        bookmarks of the file with the most pages stay. Run it in a console project that references MoretusPDF, next to the files.
+        @L["Code.Text"]
     </p>
-    <CodePanel Class="mt-3" Source="@_code" FileName="Organize.cs" AriaLabel="C# code for the current pages" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+    <CodePanel Class="mt-3" Source="@_code" FileName="Organize.cs" AriaLabel="@L["Code.Label"]" CodeClass="max-h-96 overflow-y-auto" />
 </section>
 
 @code {
@@ -328,10 +329,10 @@
         _ => true,
     };
 
-    private string ExportHelp => _pages is not { Count: > 0 } ? "Add a PDF to export its pages."
-        : _output == OrganizeOutput.SelectedPages && SelectedCount == 0 ? "Select pages first: click, Ctrl or Shift click, or Space."
-        : _output == OrganizeOutput.Split && _split == SplitMode.Ranges && string.IsNullOrWhiteSpace(_ranges) ? "Type the page ranges, for example 1-3,4-6."
-        : "Pages are copied as they are: links, forms and bookmarks stay.";
+    private string ExportHelp => _pages is not { Count: > 0 } ? L["Help.Empty"]
+        : _output == OrganizeOutput.SelectedPages && SelectedCount == 0 ? L["Help.Select"]
+        : _output == OrganizeOutput.Split && _split == SplitMode.Ranges && string.IsNullOrWhiteSpace(_ranges) ? L["Help.Ranges"]
+        : L["Help.Ready"];
 
     /// <summary>The export, for "Continue with...": a PDF that is up to date, never a ZIP.</summary>
     private WorkFile? ResultFile => _export is { MediaType: Organizer.PdfMediaType } export && !_busy && _exportVersion == _version
@@ -442,7 +443,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "organize sample files");
-            _error = "The sample files could not be generated. Reload the page and try again.";
+            _error = L["Error.Samples"];
         }
         finally
         {
@@ -490,7 +491,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "organize preview");
-            _error = "These files could not be opened together. Remove the last file you added and try again.";
+            _error = L["Error.Open"];
             return leftOut;
         }
 
@@ -609,7 +610,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "organize");
-            _error = "MoretusPDF could not export these pages. Remove the last file you added and try again.";
+            _error = L["Error.Failed"];
             _export = null;
         }
         finally

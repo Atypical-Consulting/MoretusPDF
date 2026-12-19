@@ -9,6 +9,7 @@
 @inject FontStatus Fonts
 @inject ILogger<MailMergePage> Logger
 @inject IStringLocalizer<SharedText> S
+@inject IStringLocalizer<MailMergePage> L
 @inject Locale Locale
 
 <SiteHead Route="SiteRoutes.MailMerge" />
@@ -22,112 +23,109 @@
     @* ---------- Data, template and settings ---------- *@
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" Multiple="false" MaxFiles="1" MaxFileBytes="MaxFileBytes"
-                      Title="Drop a CSV file here" ButtonLabel="Choose a CSV file" AriaLabel="Choose a CSV file" Name="csv-file" Icon="table"
-                      TypeLabel="CSV" Hint="One file, up to 2 MB. Each row makes one page." OnFilesAdded="LoadCsvFileAsync" />
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Button"]" Name="csv-file" Icon="table"
+                      TypeLabel="CSV" Hint="@L["Drop.Hint", Locale.Bytes(MaxFileBytes)]" OnFilesAdded="LoadCsvFileAsync" />
 
         <section aria-labelledby="data-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="data-heading" class="text-lg font-semibold"><label for="csv-text">CSV data</label></h2>
+                <h2 id="data-heading" class="text-lg font-semibold"><label for="csv-text">@L["Data.Heading"]</label></h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample">
                         <UiIcon Name="sparkle" />
-                        Try with a sample
+                        @L["Sample"]
                     </button>
                     @if (_text.Length > 0)
                     {
                         <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="ClearData">
                             <UiIcon Name="trash" />
-                            Clear
+                            @L["Clear"]
                         </button>
                     }
                 </div>
             </div>
             <textarea id="csv-text" name="csv-text" rows="6" spellcheck="false" wrap="off"
-                      class="textarea mt-2 w-full font-mono text-xs leading-relaxed" placeholder="Paste CSV here, with a header row of column names"
+                      class="textarea mt-2 w-full font-mono text-xs leading-relaxed" placeholder="@L["Data.Placeholder"]"
                       aria-describedby="data-status" value="@_text" @oninput="OnTextInput"></textarea>
             <div id="data-status" aria-live="polite" class="mt-2 space-y-2">
                 @if (_parseError is not null)
                 {
-                    <ProblemAlert Title="This data cannot be used" Message="@_parseError" />
+                    <ProblemAlert Title="@L["Data.ErrorTitle"]" Message="@_parseError" />
                 }
                 else if (_table is not null)
                 {
                     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="merge-summary">
                         <UiIcon Name="check" Class="size-4 text-success" />
-                        <span>
-                            @_table.Rows.Count.ToString("N0") @(_table.Rows.Count == 1 ? "row" : "rows"), @_table.ColumnCount @(_table.ColumnCount == 1 ? "column" : "columns"):
-                            @string.Join(", ", _table.Headers.Select(header => "{" + header + "}")).
-                        </span>
+                        <span>@L["Data.Summary", RowCount(_table.Rows.Count), ColumnCount(_table.ColumnCount), string.Join(", ", _table.Headers.Select(header => "{" + header + "}"))]</span>
                     </p>
                 }
             </div>
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="template-heading">
-            <h2 id="template-heading" class="text-base font-semibold">Template</h2>
+            <h2 id="template-heading" class="text-base font-semibold">@L["Template.Heading"]</h2>
             <p class="mt-1 text-xs text-base-content/60">
-                Write <code>{column}</code> where a value goes; write <code>{{</code> or <code>}}</code> for a brace itself. A blank line starts a new paragraph. Keep the text to one page: a longer text continues on extra pages.
+                @((MarkupString)L["Template.Help"].Value)
             </p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <Select T="MailLayout" Label="Layout" @bind-Value="_options.Layout" @bind-Value:after="OptionsChanged" name="layout">
-                    <SelectItem Value="MailLayout.Letter">Letter</SelectItem>
-                    <SelectItem Value="MailLayout.Certificate">Certificate (landscape)</SelectItem>
+                <Select T="MailLayout" Label="@L["Layout.Label"]" @bind-Value="_options.Layout" @bind-Value:after="OptionsChanged" name="layout">
+                    <SelectItem Value="MailLayout.Letter">@L["MailLayout.Letter"]</SelectItem>
+                    <SelectItem Value="MailLayout.Certificate">@L["MailLayout.Certificate"]</SelectItem>
                 </Select>
-                <Select T="MailPageSize" Label="Page size" @bind-Value="_options.PageSize" @bind-Value:after="OptionsChanged" name="page-size">
+                <Select T="MailPageSize" Label="@L["PageSize.Label"]" @bind-Value="_options.PageSize" @bind-Value:after="OptionsChanged" name="page-size">
                     <SelectItem Value="MailPageSize.A4">A4</SelectItem>
-                    <SelectItem Value="MailPageSize.Letter">Letter</SelectItem>
+                    <SelectItem Value="MailPageSize.Letter">@L["MailPageSize.Letter"]</SelectItem>
                 </Select>
             </div>
             <div class="mt-3 space-y-3">
-                <FormText Label="Title" @bind-Value="_options.Title" @bind-Value:after="OptionsChanged" Placeholder="e.g. Certificate of completion" />
+                <FormText Label="@L["Title.Label"]" @bind-Value="_options.Title" @bind-Value:after="OptionsChanged" Placeholder="@L["Title.Placeholder"]" />
                 <div>
-                    <label for="mail-body" class="text-sm font-medium">Text</label>
+                    <label for="mail-body" class="text-sm font-medium">@L["Body.Label"]</label>
                     <textarea id="mail-body" name="mail-body" rows="8" spellcheck="false" class="textarea mt-1 w-full text-sm leading-relaxed"
                               @bind="_options.Body" @bind:event="oninput" @bind:after="OptionsChanged"></textarea>
                 </div>
-                <FormText Label="Signature line" @bind-Value="_options.Signature" @bind-Value:after="OptionsChanged"
-                          Placeholder="e.g. Dr. Jane Rivers, Programme director" />
-                <Select T="string" Label="Font" @bind-Value="_options.FontFamily" @bind-Value:after="OptionsChanged" name="font">
+                <FormText Label="@L["Signature.Label"]" @bind-Value="_options.Signature" @bind-Value:after="OptionsChanged"
+                          Placeholder="@L["Signature.Placeholder"]" />
+                <Select T="string" Label="@L["Font.Label"]" @bind-Value="_options.FontFamily" @bind-Value:after="OptionsChanged" name="font">
                     <SelectItem Value="DemoFonts.Roboto">Roboto</SelectItem>
                     <SelectItem Value="DemoFonts.SourceSans3">Source Sans 3</SelectItem>
                 </Select>
             </div>
 
             <div class="mt-4 border-t border-base-300 pt-4">
-                <h3 class="text-sm font-semibold">Logo <span class="font-normal text-base-content/60">(optional)</span></h3>
+                <h3 class="text-sm font-semibold">@L["Logo.Heading"] <span class="font-normal text-base-content/60">@L["Logo.Optional"]</span></h3>
                 <FileDropZone Class="mt-2" Accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" Multiple="false" MaxFiles="1" MaxFileBytes="MaxLogoBytes"
-                              Title="Drop a logo here" ButtonLabel="Choose a logo" AriaLabel="Choose a logo, SVG or PNG" Name="logo-file" Icon="image"
-                              TypeLabel="image" Hint="SVG, PNG or JPEG, up to 2 MB." OnFilesAdded="LoadLogoAsync" />
+                              Title="@L["Logo.Drop.Title"]" ButtonLabel="@L["Logo.Drop.Button"]" AriaLabel="@L["Logo.Drop.Aria"]" Name="logo-file" Icon="image"
+                              TypeLabel="@L["Logo.Drop.Type"]" Hint="@L["Logo.Drop.Hint", Locale.Bytes(MaxLogoBytes)]" OnFilesAdded="LoadLogoAsync" />
                 @if (_options.Logo is { } logo)
                 {
                     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="logo-status">
                         @if (logo.Problem is null)
                         {
                             <UiIcon Name="check" Class="size-4 text-success" />
-                            <span>@logo.FileName (@(logo.IsSvg ? "SVG, vector" : "image")) is drawn at the top.</span>
+                            <span>@L["Logo.Ready", logo.FileName, logo.IsSvg ? L["Logo.Svg"] : L["Logo.Image"]]</span>
                         }
                         else
                         {
                             <UiIcon Name="warning" Class="size-4 text-warning" />
-                            <span>@logo.FileName cannot be used: @logo.Problem</span>
+                            <span>@L["Logo.Problem", logo.FileName, logo.Problem]</span>
                         }
-                        <button type="button" class="btn btn-ghost btn-xs" @onclick="RemoveLogo">Remove</button>
+                        <button type="button" class="btn btn-ghost btn-xs" @onclick="RemoveLogo">@L["Logo.Remove"]</button>
                     </p>
                 }
             </div>
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="output-heading">
-            <h2 id="output-heading" class="text-base font-semibold">Output</h2>
+            <h2 id="output-heading" class="text-base font-semibold">@L["Output.Heading"]</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <Select T="bool" Label="Make" @bind-Value="_zip" @bind-Value:after="OutputChanged" name="output">
-                    <SelectItem Value="false">One PDF, one page per row</SelectItem>
-                    <SelectItem Value="true">A ZIP with one PDF per row</SelectItem>
+                <Select T="bool" Label="@L["Output.Make"]" @bind-Value="_zip" @bind-Value:after="OutputChanged" name="output">
+                    <SelectItem Value="false">@L["Output.Pdf"]</SelectItem>
+                    <SelectItem Value="true">@L["Output.Zip"]</SelectItem>
                 </Select>
                 @if (_zip)
                 {
-                    <Select T="string" Label="Name the files from" @bind-Value="_options.FileNameColumn" @bind-Value:after="OutputChanged" name="file-column"
-                            HelperText="Unsafe characters are replaced and repeated names get a number; a blank cell gives row-N.">
+                    <Select T="string" Label="@L["FileColumn.Label"]" @bind-Value="_options.FileNameColumn" @bind-Value:after="OutputChanged" name="file-column"
+                            HelperText="@L["FileColumn.Help"]">
                         <SelectItem Value="@string.Empty">(row-1, row-2…)</SelectItem>
                         @foreach (string header in _table?.Headers ?? [])
                         {
@@ -140,7 +138,7 @@
             <div aria-live="polite" class="mt-3 space-y-2">
                 @if (_problem is not null && _table is not null)
                 {
-                    <ProblemAlert Title="@(_missing.Count > 0 ? "The template uses columns the data does not have" : "The merge cannot start")" Message="@_problem" Warning="true" />
+                    <ProblemAlert Title="@(_missing.Count > 0 ? L["Problem.MissingTitle"] : L["Problem.Title"])" Message="@ProblemText" Warning="true" />
                 }
             </div>
 
@@ -149,12 +147,12 @@
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                        <span>Merging…</span>
+                        <span>@L["Create.Busy"]</span>
                     }
                     else
                     {
                         <UiIcon Name="files" />
-                        <span>@(_zip ? "Create ZIP" : "Create PDF")</span>
+                        <span>@(_zip ? L["Create.Zip"] : L["Create.Pdf"])</span>
                     }
                 </button>
                 @if (_busy && _busyZip)
@@ -163,14 +161,14 @@
                 }
                 <FontLoadingHint />
                 <p id="create-help" class="text-xs text-base-content/60">
-                    @(_table is null ? "Add CSV data first." : $"Up to {MailMerge.MaxRows} rows are merged at once.")
+                    @(_table is null ? L["Create.NeedData"] : L["Create.Limit", Locale.Integer(MailMerge.MaxRows)])
                 </p>
             </div>
             @if (_busy)
             {
                 <div class="mt-3" role="status" data-testid="merge-progress">
-                    <progress class="progress progress-primary w-full" value="@_progress" max="@_total" aria-label="Rows merged"></progress>
-                    <p class="mt-1 text-xs text-base-content/70">@_progress of @_total @(_total == 1 ? "row" : "rows")</p>
+                    <progress class="progress progress-primary w-full" value="@_progress" max="@_total" aria-label="@L["Progress.Aria"]"></progress>
+                    <p class="mt-1 text-xs text-base-content/70">@(_total == 1 ? L["Progress.One", Locale.Integer(_progress), Locale.Integer(_total)] : L["Progress.Other", Locale.Integer(_progress), Locale.Integer(_total)])</p>
                 </div>
             }
         </section>
@@ -180,17 +178,17 @@
     <section id="merge-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Preview</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Preview.Heading"]</h2>
                 <span class="badge badge-sm @StatusClass" data-testid="merge-status">@StatusLabel</span>
             </div>
             @if (_table is { Rows.Count: > 0 })
             {
-                <div class="join" role="group" aria-label="Row to preview">
-                    <button type="button" class="btn btn-sm join-item" @onclick="() => Step(-1)" disabled="@(_row == 0)" aria-label="Previous row">
+                <div class="join" role="group" aria-label="@L["Rows.Aria"]">
+                    <button type="button" class="btn btn-sm join-item" @onclick="() => Step(-1)" disabled="@(_row == 0)" aria-label="@L["Rows.Previous"]">
                         <UiIcon Name="arrow-right" Class="size-4 rotate-180" />
                     </button>
-                    <span class="btn btn-sm join-item pointer-events-none tabular-nums" data-testid="row-position" aria-live="polite">Row @(_row + 1) of @_table.Rows.Count.ToString("N0")</span>
-                    <button type="button" class="btn btn-sm join-item" @onclick="() => Step(1)" disabled="@(_row >= _table.Rows.Count - 1)" aria-label="Next row">
+                    <span class="btn btn-sm join-item pointer-events-none tabular-nums" data-testid="row-position" aria-live="polite">@L["Rows.Position", Locale.Integer(_row + 1), Locale.Integer(_table.Rows.Count)]</span>
+                    <button type="button" class="btn btn-sm join-item" @onclick="() => Step(1)" disabled="@(_row >= _table.Rows.Count - 1)" aria-label="@L["Rows.Next"]">
                         <UiIcon Name="arrow-right" Class="size-4" />
                     </button>
                 </div>
@@ -200,19 +198,19 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="The PDF could not be made" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_fontsFailed)
             {
-                <ProblemAlert Title="The fonts could not be loaded" Message="@Fonts.Error" Warning="true" />
+                <ProblemAlert Title="@L["Fonts.Title"]" Message="@Fonts.Error" Warning="true" />
             }
         </div>
 
-        <PdfPreview Pdf="_preview" Busy="_previewBusy" Title="Preview of the selected row" BusyLabel="Typesetting…"
+        <PdfPreview Pdf="_preview" Busy="_previewBusy" Title="@L["Preview.Title"]" BusyLabel="@L["Preview.Busy"]"
                     HeightClass="h-72 md:h-[60vh] md:min-h-[26rem] lg:h-[calc(100dvh-26rem)]">
             <EmptyContent>
                 <UiIcon Name="files" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Add CSV data and a template: the first row appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
             </EmptyContent>
         </PdfPreview>
 
@@ -221,7 +219,7 @@
                 <p class="flex items-center gap-2 text-sm">
                     @if (_resultBytes is null)
                     {
-                        <span class="text-base-content/60">The merged @(_zip ? "ZIP" : "PDF") appears here once created.</span>
+                        <span class="text-base-content/60">@L["Result.Empty", _zip ? "ZIP" : "PDF"]</span>
                     }
                     else
                     {
@@ -229,7 +227,7 @@
                         <span>@_resultSummary</span>
                         @if (_resultVersion != _version)
                         {
-                            <span class="badge badge-sm badge-warning badge-soft">Data or template changed: create again</span>
+                            <span class="badge badge-sm badge-warning badge-soft">@L["Result.Stale"]</span>
                         }
                     }
                 </p>
@@ -237,7 +235,7 @@
                     <ContinueWithMenu From="@ToolId" File="@(_resultBytes is null || _resultIsZip || _busy ? null : new WorkFile(_resultName, _resultBytes, ToolCatalog.Pdf))" />
                     <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_resultBytes is null || _busy)">
                         <UiIcon Name="download" />
-                        Download @(_resultBytes is null ? "result" : _resultName)
+                        @(_resultBytes is null ? L["Download.Result"] : L["Download.File", _resultName])
                     </button>
                 </div>
             </div>
@@ -246,11 +244,11 @@
 </div>
 
 <section class="mt-10" aria-labelledby="code-heading">
-    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <h2 id="code-heading" class="text-lg font-semibold">@L["Code.Heading"]</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/70">
-        A template with <code>{column}</code> fields, one page per row, and either one PDF or a ZIP of one PDF per row. It follows your data and settings and lists the first rows only.
+        @((MarkupString)L["Code.Lead"].Value)
     </p>
-    <CodePanel Class="mt-3" Source="@_code" FileName="MailMerge.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+    <CodePanel Class="mt-3" Source="@_code" FileName="MailMerge.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" CodeClass="max-h-96 overflow-y-auto" />
 </section>
 
 @code {
@@ -293,7 +291,45 @@
 
     private bool CanCreate => _table is not null && _problem is null && !_busy && Fonts.IsReady;
 
-    private string StatusLabel => _fontsFailed ? "Fonts missing" : _previewBusy ? "Typesetting" : _preview is null ? "Waiting" : "Up to date";
+    private string StatusLabel => _fontsFailed ? L["Status.FontsMissing"] : _previewBusy ? L["Status.Typesetting"] : _preview is null ? L["Status.Waiting"] : L["Status.UpToDate"];
+
+    private string RowCount(int count) => count == 1 ? L["Rows.One", Locale.Integer(count)] : L["Rows.Other", Locale.Integer(count)];
+
+    private string ColumnCount(int count) => count == 1 ? L["Columns.One", Locale.Integer(count)] : L["Columns.Other", Locale.Integer(count)];
+
+    // MailMerge.Problem says why the merge cannot start in English only: the same checks, in its order, give the
+    // interface language's sentence; a reason this page does not know keeps the English one.
+    private string? ProblemText
+    {
+        get
+        {
+            if (_problem is null || _table is null)
+            {
+                return _problem;
+            }
+
+            int max = MailMergeOptions.MaxTextLength;
+            if (_options.Title.Length > max || _options.Body.Length > max || _options.Signature.Length > max)
+            {
+                return L["Problem.TooLong", Locale.Integer(max)];
+            }
+
+            if (_missing.Count > 0)
+            {
+                string fields = string.Join(", ", _missing.Select(name => "{" + name + "}"));
+                return _missing.Count == 1 ? L["Problem.Missing.One", fields] : L["Problem.Missing.Other", fields];
+            }
+
+            if (_table.Rows.Count == 0)
+            {
+                return L["Problem.NoRows"];
+            }
+
+            return _table.Rows.Count > MailMerge.MaxRows
+                ? L["Problem.TooMany", Locale.Integer(_table.Rows.Count), Locale.Integer(MailMerge.MaxRows)]
+                : _problem;
+        }
+    }
 
     private string StatusClass => _fontsFailed ? "badge-error badge-soft" : _preview is not null && !_previewBusy ? "badge-success badge-soft" : "badge-warning badge-soft";
 
@@ -373,9 +409,10 @@
     {
         _text = MailMergeSample.Csv;
         _options.Layout = MailLayout.Certificate;
-        _options.Title = MailMergeSample.Title;
-        _options.Body = MailMergeSample.Body;
-        _options.Signature = MailMergeSample.Signature;
+        // The template's prose in the interface language (English: MailMergeSample's); its fields stay the sample CSV's columns.
+        _options.Title = L["Sample.Title"];
+        _options.Body = L["Sample.Body"];
+        _options.Signature = L["Sample.Signature"];
         _options.FileNameColumn = "name";
         _options.Logo = new ImageInput("logo.svg", System.Text.Encoding.UTF8.GetBytes(MailMergeSample.LogoSvg));
         _zip = false;
@@ -541,7 +578,7 @@
         {
             AppLog.GenerationFailed(Logger, exception, ToolId);
             _preview = null;
-            _error = "MoretusPDF could not typeset this row. Check the template.";
+            _error = L["Error.Row"];
         }
     }
 
@@ -597,27 +634,32 @@
                 }
 
                 byte[] bytes = MailMerge.Zip(files);
-                SetResult(bytes, "merged.zip", isZip: true, version, $"{files.Count:N0} PDFs in a ZIP, {Formatting.Bytes(bytes.Length)}.");
+                string count = Locale.Integer(files.Count);
+                string size = Locale.Bytes(bytes.Length);
+                SetResult(bytes, "merged.zip", isZip: true, version, files.Count == 1 ? L["Result.Zip.One", count, size] : L["Result.Zip.Other", count, size]);
                 AppLog.Generated(Logger, ToolId, files.Count, bytes.Length, watch.Elapsed.TotalMilliseconds);
             }
             else
             {
                 GenerationResult result = PdfGenerator.Generate(() => MailMerge.Create(table, options));
                 _progress = _total;
-                SetResult(result.Pdf, "merged.pdf", isZip: false, version, $"{result.PageCount:N0} {(result.PageCount == 1 ? "page" : "pages")}, {Formatting.Bytes(result.Size)}, in {Formatting.Milliseconds(result.Elapsed)}.");
+                string pages = Locale.Integer(result.PageCount);
+                string size = Locale.Bytes(result.Size);
+                string time = Locale.Milliseconds(result.Elapsed);
+                SetResult(result.Pdf, "merged.pdf", isZip: false, version, result.PageCount == 1 ? L["Result.Pdf.One", pages, size, time] : L["Result.Pdf.Other", pages, size, time]);
                 AppLog.Generated(Logger, ToolId, result.PageCount, result.Size, result.Elapsed.TotalMilliseconds);
             }
         }
         catch (OperationCanceledException)
         {
-            _error = "The merge was cancelled.";
+            _error = L["Error.Cancelled"];
         }
 #pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
         catch (Exception exception)
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, ToolId);
-            _error = "MoretusPDF could not make the documents. Check the template and the data, then try again.";
+            _error = L["Error.Create"];
         }
         finally
         {

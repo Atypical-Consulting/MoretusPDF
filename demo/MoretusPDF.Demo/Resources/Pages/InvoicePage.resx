@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions.Label" xml:space="preserve">
+    <value>Draft actions</value>
+  </data>
+  <data name="Actions.LoadSample" xml:space="preserve">
+    <value>Load sample</value>
+  </data>
+  <data name="Actions.Import" xml:space="preserve">
+    <value>Import JSON</value>
+  </data>
+  <data name="Actions.Export" xml:space="preserve">
+    <value>Export JSON</value>
+  </data>
+  <data name="Actions.Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Actions.Preview" xml:space="preserve">
+    <value>Preview and download</value>
+  </data>
+  <data name="Import.Failed" xml:space="preserve">
+    <value>This file could not be imported</value>
+  </data>
+  <data name="Import.TooLarge" xml:space="preserve">
+    <value>{0} is {1}: an exported invoice is far smaller. Choose a file made with Export JSON.</value>
+  </data>
+  <data name="Import.Unreadable" xml:space="preserve">
+    <value>{0} could not be read. Try again or choose another file.</value>
+  </data>
+  <data name="Storage.Title" xml:space="preserve">
+    <value>The draft is not saved</value>
+  </data>
+  <data name="Storage.Refused" xml:space="preserve">
+    <value>This browser refused to store the draft (storage full or disabled). Use Export JSON to keep a copy.</value>
+  </data>
+  <data name="Notice.Text" xml:space="preserve">
+    <value>This is a sample invoice. Replace the details with your own: every change is saved in this browser.</value>
+  </data>
+  <data name="Notice.Reset" xml:space="preserve">
+    <value>clears the form.</value>
+  </data>
+  <data name="Notice.Dismiss" xml:space="preserve">
+    <value>Dismiss this message</value>
+  </data>
+  <data name="Issuer.Legend" xml:space="preserve">
+    <value>Your details</value>
+  </data>
+  <data name="Issuer.NameHelp" xml:space="preserve">
+    <value>Heads the invoice: add it before sending.</value>
+  </data>
+  <data name="Issuer.AddressHelp" xml:space="preserve">
+    <value>One line per address line.</value>
+  </data>
+  <data name="Client.Legend" xml:space="preserve">
+    <value>Client</value>
+  </data>
+  <data name="Client.NameHelp" xml:space="preserve">
+    <value>Who the invoice is for.</value>
+  </data>
+  <data name="Field.Name" xml:space="preserve">
+    <value>Name or company</value>
+  </data>
+  <data name="Field.Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="Field.EmailError" xml:space="preserve">
+    <value>This does not look like an email address.</value>
+  </data>
+  <data name="Field.Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Field.Vat" xml:space="preserve">
+    <value>VAT number</value>
+  </data>
+  <data name="Invoice.Legend" xml:space="preserve">
+    <value>Invoice</value>
+  </data>
+  <data name="Invoice.Number" xml:space="preserve">
+    <value>Invoice number</value>
+  </data>
+  <data name="Invoice.NumberMissing" xml:space="preserve">
+    <value>Each invoice needs a unique number.</value>
+  </data>
+  <data name="Invoice.NumberHelp" xml:space="preserve">
+    <value>Also names the downloaded file.</value>
+  </data>
+  <data name="Invoice.Reference" xml:space="preserve">
+    <value>Payment reference</value>
+  </data>
+  <data name="Invoice.IssueDate" xml:space="preserve">
+    <value>Issue date</value>
+  </data>
+  <data name="Invoice.Terms" xml:space="preserve">
+    <value>Terms</value>
+  </data>
+  <data name="Terms.Receipt" xml:space="preserve">
+    <value>On receipt</value>
+  </data>
+  <data name="Terms.Days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Terms.Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Invoice.DueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="Invoice.DueBeforeIssue" xml:space="preserve">
+    <value>The due date is before the issue date.</value>
+  </data>
+  <data name="Invoice.Currency" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="Currency.EUR" xml:space="preserve">
+    <value>EUR · euro (€)</value>
+  </data>
+  <data name="Currency.USD" xml:space="preserve">
+    <value>USD · US dollar ($)</value>
+  </data>
+  <data name="Currency.GBP" xml:space="preserve">
+    <value>GBP · pound sterling (£)</value>
+  </data>
+  <data name="Currency.CHF" xml:space="preserve">
+    <value>CHF · Swiss franc</value>
+  </data>
+  <data name="Invoice.Language" xml:space="preserve">
+    <value>Document language</value>
+  </data>
+  <data name="Invoice.LanguageHelp" xml:space="preserve">
+    <value>Labels, numbers and dates in the PDF.</value>
+  </data>
+  <data name="Lines.Legend" xml:space="preserve">
+    <value>Lines</value>
+  </data>
+  <data name="Lines.Empty" xml:space="preserve">
+    <value>No lines yet</value>
+  </data>
+  <data name="Lines.EmptyHint" xml:space="preserve">
+    <value>Add what you are invoicing: one line per product or service.</value>
+  </data>
+  <data name="Lines.Add" xml:space="preserve">
+    <value>Add a line</value>
+  </data>
+  <data name="Line.Description" xml:space="preserve">
+    <value>Description, line {0}</value>
+  </data>
+  <data name="Line.Placeholder" xml:space="preserve">
+    <value>What you are invoicing</value>
+  </data>
+  <data name="Line.MoveUp" xml:space="preserve">
+    <value>Move line {0} up</value>
+  </data>
+  <data name="Line.Up" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Line.MoveDown" xml:space="preserve">
+    <value>Move line {0} down</value>
+  </data>
+  <data name="Line.Down" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Line.RemoveLine" xml:space="preserve">
+    <value>Remove line {0}</value>
+  </data>
+  <data name="Line.Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Line.Quantity" xml:space="preserve">
+    <value>Quantity</value>
+  </data>
+  <data name="Line.UnitPrice" xml:space="preserve">
+    <value>Unit price ({0})</value>
+  </data>
+  <data name="Line.Vat" xml:space="preserve">
+    <value>VAT</value>
+  </data>
+  <data name="Line.VatCustom" xml:space="preserve">
+    <value>Custom…</value>
+  </data>
+  <data name="Line.Rate" xml:space="preserve">
+    <value>Rate (%)</value>
+  </data>
+  <data name="Line.RateLabel" xml:space="preserve">
+    <value>Custom VAT rate for line {0}, in percent</value>
+  </data>
+  <data name="Line.Net" xml:space="preserve">
+    <value>Net</value>
+  </data>
+  <data name="Line.QuantityRange" xml:space="preserve">
+    <value>The quantity must be between -{0} and {0}.</value>
+  </data>
+  <data name="Line.PriceRange" xml:space="preserve">
+    <value>The unit price must be between -{0} and {0}.</value>
+  </data>
+  <data name="Line.QuantityKept" xml:space="preserve">
+    <value>{0} The last valid quantity is kept.</value>
+  </data>
+  <data name="Line.PriceKept" xml:space="preserve">
+    <value>{0} The last valid price is kept.</value>
+  </data>
+  <data name="Totals.Label" xml:space="preserve">
+    <value>Totals</value>
+  </data>
+  <data name="Totals.Net" xml:space="preserve">
+    <value>Net total</value>
+  </data>
+  <data name="Totals.Vat" xml:space="preserve">
+    <value>VAT {0}</value>
+  </data>
+  <data name="Totals.VatBase" xml:space="preserve">
+    <value>on {0}</value>
+  </data>
+  <data name="Totals.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Notes.Legend" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="Notes.Label" xml:space="preserve">
+    <value>Notes on the invoice</value>
+  </data>
+  <data name="Notes.Placeholder" xml:space="preserve">
+    <value>Thank you for your business.</value>
+  </data>
+  <data name="Notes.Help" xml:space="preserve">
+    <value>Payment instructions, legal mentions, a thank-you.</value>
+  </data>
+  <data name="Logo.Legend" xml:space="preserve">
+    <value>Logo and archival</value>
+  </data>
+  <data name="Logo.Alt" xml:space="preserve">
+    <value>Logo: {0}</value>
+  </data>
+  <data name="Logo.Upload" xml:space="preserve">
+    <value>Upload a logo</value>
+  </data>
+  <data name="Logo.Replace" xml:space="preserve">
+    <value>Replace the logo</value>
+  </data>
+  <data name="Logo.Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Logo.Svg" xml:space="preserve">
+    <value>SVG, drawn as vectors</value>
+  </data>
+  <data name="Logo.Image" xml:space="preserve">
+    <value>embedded as an image</value>
+  </data>
+  <data name="Logo.Hint" xml:space="preserve">
+    <value>SVG (drawn as vectors, sharp at any zoom), PNG or JPEG, up to {0}.</value>
+  </data>
+  <data name="Logo.WrongType" xml:space="preserve">
+    <value>{0} is not an SVG, PNG or JPEG file.</value>
+  </data>
+  <data name="Logo.TooLarge" xml:space="preserve">
+    <value>{0} is {1}: a logo can be up to {2}.</value>
+  </data>
+  <data name="Logo.Unreadable" xml:space="preserve">
+    <value>{0} could not be read. Try saving it again or choose another file.</value>
+  </data>
+  <data name="Logo.CannotDraw" xml:space="preserve">
+    <value>{0} cannot be drawn.</value>
+  </data>
+  <data name="Logo.SavedRemoved" xml:space="preserve">
+    <value>The saved logo was removed: {0}</value>
+  </data>
+  <data name="Archival.Label" xml:space="preserve">
+    <value>Archival PDF (PDF/A-2b)</value>
+  </data>
+  <data name="Archival.Help" xml:space="preserve">
+    <value>For long-term storage: fonts and colour profile are embedded, and characters the fonts lack (such as emoji) are refused.</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Preview.Live" xml:space="preserve">
+    <value>Live preview</value>
+  </data>
+  <data name="Preview.Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Preview.Download" xml:space="preserve">
+    <value>Download PDF</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Invoice preview</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Your invoice appears here as soon as it is generated.</value>
+  </data>
+  <data name="Status.Updating" xml:space="preserve">
+    <value>Updating…</value>
+  </data>
+  <data name="Status.Failed" xml:space="preserve">
+    <value>Not updated</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Status.Soon" xml:space="preserve">
+    <value>Updating soon</value>
+  </data>
+  <data name="Status.Stale" xml:space="preserve">
+    <value>Out of date</value>
+  </data>
+  <data name="Status.Current" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="Generation.Failed" xml:space="preserve">
+    <value>The PDF could not be generated</value>
+  </data>
+  <data name="Generation.Details" xml:space="preserve">
+    <value>Details: {0}</value>
+  </data>
+  <data name="Generation.LogoTitle" xml:space="preserve">
+    <value>The logo cannot be drawn</value>
+  </data>
+  <data name="Generation.LogoFix" xml:space="preserve">
+    <value>{0} Remove it or upload another file.</value>
+  </data>
+  <data name="Generation.ArchivalTitle" xml:space="preserve">
+    <value>This invoice cannot be archival (PDF/A-2b)</value>
+  </data>
+  <data name="Generation.Archival" xml:space="preserve">
+    <value>PDF/A-2b needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Archival off.</value>
+  </data>
+  <data name="Generation.Unexpected" xml:space="preserve">
+    <value>Something in this invoice stopped MoretusPDF. Your draft is safe: undo the last change, or export the JSON and report it on GitHub.</value>
+  </data>
+  <data name="Confirm.ResetTitle" xml:space="preserve">
+    <value>Clear the invoice?</value>
+  </data>
+  <data name="Confirm.SampleTitle" xml:space="preserve">
+    <value>Replace with the sample?</value>
+  </data>
+  <data name="Confirm.ResetText" xml:space="preserve">
+    <value>Every field, line and the logo are removed, and so is the draft saved in this browser. Export JSON first to keep a copy.</value>
+  </data>
+  <data name="Confirm.SampleText" xml:space="preserve">
+    <value>The form is replaced by a sample invoice. Export JSON first if you want to keep your current draft.</value>
+  </data>
+  <data name="Confirm.Reset" xml:space="preserve">
+    <value>Clear the invoice</value>
+  </data>
+  <data name="Confirm.Sample" xml:space="preserve">
+    <value>Load the sample</value>
+  </data>
+  <data name="Snack.Imported" xml:space="preserve">
+    <value>Imported {0}</value>
+  </data>
+  <data name="Snack.Cleared" xml:space="preserve">
+    <value>Invoice cleared</value>
+  </data>
+  <data name="Snack.Sample" xml:space="preserve">
+    <value>Sample invoice loaded</value>
+  </data>
+</root>

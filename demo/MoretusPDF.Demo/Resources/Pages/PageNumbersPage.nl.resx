@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Notice.Redraw.Before" xml:space="preserve">
+    <value>De pagina's worden opnieuw getekend om ze te stempelen: tekst, vectoren en afbeeldingen blijven behouden, maar</value>
+  </data>
+  <data name="Notice.Redraw.Strong" xml:space="preserve">
+    <value>links, formuliervelden en annotaties van de bron niet</value>
+  </data>
+  <data name="Notice.Redraw.After" xml:space="preserve">
+    <value>. Er wordt niets geüpload.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies de PDF om te nummeren</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld-PDF</value>
+  </data>
+  <data name="NoSource" xml:space="preserve">
+    <value>Nog geen PDF.</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Paginanummers</value>
+  </data>
+  <data name="Format" xml:space="preserve">
+    <value>Notatie</value>
+  </data>
+  <data name="Format.PageOfTotal.Label" xml:space="preserve">
+    <value>Pagina 1 van 5</value>
+  </data>
+  <data name="Format.PageOfTotal" xml:space="preserve">
+    <value>Pagina {n} van {total}</value>
+  </data>
+  <data name="Format.Custom" xml:space="preserve">
+    <value>Eigen tekst</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Positie</value>
+  </data>
+  <data name="PageNumberPosition.TopLeft" xml:space="preserve">
+    <value>Linksboven</value>
+  </data>
+  <data name="PageNumberPosition.TopCenter" xml:space="preserve">
+    <value>Middenboven</value>
+  </data>
+  <data name="PageNumberPosition.TopRight" xml:space="preserve">
+    <value>Rechtsboven</value>
+  </data>
+  <data name="PageNumberPosition.BottomLeft" xml:space="preserve">
+    <value>Linksonder</value>
+  </data>
+  <data name="PageNumberPosition.BottomCenter" xml:space="preserve">
+    <value>Middenonder</value>
+  </data>
+  <data name="PageNumberPosition.BottomRight" xml:space="preserve">
+    <value>Rechtsonder</value>
+  </data>
+  <data name="Custom.Help" xml:space="preserve">
+    <value>Gebruik {n} voor het paginanummer en {total} voor het laatste.</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Beginnen bij</value>
+  </data>
+  <data name="FontSize" xml:space="preserve">
+    <value>Lettergrootte (punten)</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Eerste pagina overslaan</value>
+  </data>
+  <data name="Skip.Help" xml:space="preserve">
+    <value>De eerste pagina blijft zonder nummer (een omslag, bijvoorbeeld); de tweede pagina toont dan het beginnummer.</value>
+  </data>
+  <data name="HeaderFooter" xml:space="preserve">
+    <value>Kop- en voettekst</value>
+  </data>
+  <data name="Header" xml:space="preserve">
+    <value>Koptekst</value>
+  </data>
+  <data name="Header.Placeholder" xml:space="preserve">
+    <value>bv. Vertrouwelijk</value>
+  </data>
+  <data name="Footer" xml:space="preserve">
+    <value>Voettekst</value>
+  </data>
+  <data name="Footer.Placeholder" xml:space="preserve">
+    <value>bv. Acme bv</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Bezig met nummeren…</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Paginanummers toevoegen</value>
+  </data>
+  <data name="Help.NoSource" xml:space="preserve">
+    <value>Voeg een PDF toe om te nummeren.</value>
+  </data>
+  <data name="Help.FixField" xml:space="preserve">
+    <value>Verbeter eerst het gemarkeerde veld.</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>Kop- en voettekst en nummers worden over elke pagina getekend.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>De C# erachter</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die de pagina's nummert</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De nummeringscode kopiëren</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Resultaat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Instellingen gewijzigd: opnieuw nummeren</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Downloaden</value>
+  </data>
+  <data name="Summary.One" xml:space="preserve">
+    <value>{0} pagina genummerd: {1}</value>
+  </data>
+  <data name="Summary.Other" xml:space="preserve">
+    <value>{0} pagina's genummerd: {1}</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de genummerde PDF</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Voeg een PDF toe en klik op Paginanummers toevoegen: het resultaat verschijnt hier.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Genummerd in</value>
+  </data>
+  <data name="Error.Start" xml:space="preserve">
+    <value>Geef een geheel getal van 0 tot {0}.</value>
+  </data>
+  <data name="Error.Size" xml:space="preserve">
+    <value>Geef een grootte van 6 tot 48 punten.</value>
+  </data>
+  <data name="Error.TextLength" xml:space="preserve">
+    <value>Gebruik maximaal 200 tekens.</value>
+  </data>
+  <data name="Error.Title.Default" xml:space="preserve">
+    <value>Er kon niets worden genummerd</value>
+  </data>
+  <data name="Error.Title.Stamp" xml:space="preserve">
+    <value>Dit bestand kan niet worden genummerd</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon deze PDF niet nummeren. Probeer een ander bestand.</value>
+  </data>
+  <data name="Error.Title.Read" xml:space="preserve">
+    <value>Dit bestand kan niet worden gelezen</value>
+  </data>
+  <data name="Error.Read" xml:space="preserve">
+    <value>{0}: {1} Het is misschien beschadigd of met een wachtwoord beveiligd.</value>
+  </data>
+  <data name="Error.SampleFailed" xml:space="preserve">
+    <value>De voorbeeld-PDF kon niet worden gemaakt. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+</root>

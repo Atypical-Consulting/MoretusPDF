@@ -8,6 +8,8 @@
 @inject ILogger<Home> Logger
 @inject Locale Locale
 @inject ToolTexts Tools
+@inject IStringLocalizer<Home> L
+@inject IStringLocalizer<SharedText> S
 
 <SiteHead Route="SiteRoutes.Home" />
 
@@ -19,11 +21,11 @@
 
         <p class="mt-6 flex items-start gap-3 rounded-box border border-success/30 bg-success/10 px-4 py-3 text-sm">
             <UiIcon Name="lock" Class="mt-0.5 size-5 shrink-0 text-success" />
-            <span><strong class="font-semibold">Everything here runs in your browser — nothing is uploaded.</strong>
-                Your invoice data and PDFs stay on this device.</span>
+            <span><strong class="font-semibold">@L["Hero.Private"]</strong>
+                @L["Hero.PrivateDetail"]</span>
         </p>
 
-        <ul class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" aria-label="What MoretusPDF offers">
+        <ul class="mt-6 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2" aria-label="@L["Facts.Label"]">
             @foreach ((string title, string detail) in Facts)
             {
                 <li class="flex items-start gap-2">
@@ -34,13 +36,13 @@
         </ul>
 
         <div class="mt-8 flex flex-wrap gap-3">
-            <a href="invoice" class="btn btn-primary gap-2">
+            <a href="@Locale.Href("invoice")" class="btn btn-primary gap-2">
                 <UiIcon Name="invoice" />
-                Create an invoice
+                @L["Hero.Invoice"]
             </a>
-            <a href="gallery" class="btn btn-outline gap-2">
+            <a href="@Locale.Href("gallery")" class="btn btn-outline gap-2">
                 <UiIcon Name="gallery" />
-                Browse the gallery
+                @L["Hero.Gallery"]
             </a>
         </div>
     </div>
@@ -48,17 +50,17 @@
     @* The hero's live moment: the code below is what the button runs. *@
     <div class="min-w-0">
         @* No height cap: the whole example shows. *@
-        <CodePanel Source="@HelloSample.Source" FileName="Hello.cs" AriaLabel="Example C# code" CopyLabel="Copy the example code">
+        <CodePanel Source="@HelloSample.Source" FileName="Hello.cs" AriaLabel="@L["Code.Label"]" CopyLabel="@L["Code.Copy"]">
             <button type="button" class="btn btn-primary btn-sm gap-1.5" @onclick="RunAsync" disabled="@(_busy || !Fonts.IsReady)">
                 @if (_busy)
                 {
                     <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-                    <span>Running…</span>
+                    <span>@L["Run.Busy"]</span>
                 }
                 else
                 {
                     <UiIcon Name="play" />
-                    <span>@(_result is null ? "Run this code" : "Run it again")</span>
+                    <span>@(_result is null ? L["Run.First"] : L["Run.Again"])</span>
                 }
             </button>
             <FontLoadingHint />
@@ -66,24 +68,24 @@
             {
                 <a href="@_url" target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1.5">
                     <UiIcon Name="external" />
-                    Open the PDF
+                    @L["Run.Open"]
                 </a>
                 <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="DownloadAsync">
                     <UiIcon Name="download" />
-                    Download
+                    @L["Run.Download"]
                 </button>
             }
             else if (!Fonts.IsLoading)
             {
                 @* min-h-8: as tall as the Open/Download buttons that replace it, so a run never moves the page on a phone. *@
-                <span class="flex min-h-8 items-center text-xs text-base-content/60">Runs MoretusPDF in this tab, no server involved.</span>
+                <span class="flex min-h-8 items-center text-xs text-base-content/60">@L["Run.Hint"]</span>
             }
         </CodePanel>
         @* Before the first run the stats grid is already here, empty: the result fills it without moving the page. *@
         <div aria-live="polite" class="mt-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="The example could not run" Message="@_error" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" />
             }
             else
             {
@@ -94,8 +96,8 @@
 </section>
 
 <section class="mt-16" aria-labelledby="tools-heading">
-    <h2 id="tools-heading" class="text-2xl font-bold tracking-tight">Tools</h2>
-    <p class="mt-2 max-w-2xl text-base-content/70">Useful on their own, and a tour of what the library does.</p>
+    <h2 id="tools-heading" class="text-2xl font-bold tracking-tight">@L["Tools.Heading"]</h2>
+    <p class="mt-2 max-w-2xl text-base-content/70">@L["Tools.Lead"]</p>
     @* One column per category, from ToolCatalog: a new tool shows up here, in the Tools menu and in the search. *@
     <div class="mt-6 grid gap-x-4 gap-y-8 md:grid-cols-2 lg:grid-cols-3" data-testid="tools-grid">
         @foreach (IGrouping<string, ToolInfo> group in ToolCatalog.ByCategory())
@@ -130,22 +132,22 @@
 
 <section class="mt-16 grid gap-8 rounded-box border border-base-300 bg-base-200/50 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center" aria-labelledby="install-heading">
     <div class="min-w-0">
-        <h2 id="install-heading" class="text-2xl font-bold tracking-tight">Use it in your project</h2>
-        <p class="mt-2 max-w-xl text-base-content/70">One package, no native dependencies. It runs wherever .NET runs: servers, desktop, containers and the browser.</p>
+        <h2 id="install-heading" class="text-2xl font-bold tracking-tight">@L["Install.Heading"]</h2>
+        <p class="mt-2 max-w-xl text-base-content/70">@L["Install.Lead"]</p>
         <div class="mt-5 flex max-w-xl items-center gap-2 rounded-field border border-base-300 bg-base-100 py-1.5 pl-4 pr-1.5">
             @* Fits a 390px phone: smaller type and an icon-only Copy button below sm. *@
             <code class="code-scroll min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[0.8125rem] [--code-scroll-bg:var(--color-base-100)] sm:text-sm"><span class="select-none text-base-content/40" aria-hidden="true">$ </span>@InstallCommand</code>
-            <CopyButton Text="@InstallCommand" AriaLabel="Copy the install command" LabelClass="max-sm:sr-only" Class="btn btn-sm btn-ghost gap-1.5" />
+            <CopyButton Text="@InstallCommand" AriaLabel="@L["Install.Copy"]" LabelClass="max-sm:sr-only" Class="btn btn-sm btn-ghost gap-1.5" />
         </div>
     </div>
     <div class="flex flex-wrap gap-3">
         <a href="@AppInfo.RepositoryUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline gap-2">
             <UiIcon Name="github" />
-            GitHub<span class="sr-only"> (opens in a new tab)</span>
+            GitHub<span class="sr-only">@(" " + S["NewTab"])</span>
         </a>
         <a href="@AppInfo.NuGetUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline gap-2">
             <UiIcon Name="package" />
-            NuGet<span class="sr-only"> (opens in a new tab)</span>
+            NuGet<span class="sr-only">@(" " + S["NewTab"])</span>
         </a>
     </div>
 </section>
@@ -153,14 +155,14 @@
 @code {
     private const string InstallCommand = "dotnet add package MoretusPDF";
 
-    private static readonly (string Title, string Detail)[] Facts =
+    private (string Title, string Detail)[] Facts =>
     [
-        ("Fluent API", "compatible with QuestPDF code"),
-        ("Fully managed", "no native libraries to ship"),
-        ("Deterministic", "same input, same bytes"),
-        ("PDF/A-2b", "archival output on request"),
-        ("Merging", "with bookmarks, damaged files skipped"),
-        ("MIT licence", "free for any use"),
+        (L["Fact.Fluent.Title"], L["Fact.Fluent.Detail"]),
+        (L["Fact.Managed.Title"], L["Fact.Managed.Detail"]),
+        (L["Fact.Deterministic.Title"], L["Fact.Deterministic.Detail"]),
+        (L["Fact.PdfA.Title"], L["Fact.PdfA.Detail"]),
+        (L["Fact.Merging.Title"], L["Fact.Merging.Detail"]),
+        (L["Fact.Licence.Title"], L["Fact.Licence.Detail"]),
     ];
 
     private GenerationResult? _result;
@@ -199,7 +201,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "hello example");
-            _error = "MoretusPDF could not generate the example. Reload the page and try again.";
+            _error = L["Error.Message"];
         }
         finally
         {

@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un fichier CSV ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un fichier CSV</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Un seul fichier, jusqu'à {0}. Chaque ligne donne une page.</value>
+  </data>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>Données CSV</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un exemple</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Data.Placeholder" xml:space="preserve">
+    <value>Collez le CSV ici, avec une ligne d'en-tête qui nomme les colonnes</value>
+  </data>
+  <data name="Data.ErrorTitle" xml:space="preserve">
+    <value>Ces données ne sont pas utilisables</value>
+  </data>
+  <data name="Data.Summary" xml:space="preserve">
+    <value>{0}, {1} : {2}.</value>
+  </data>
+  <data name="Rows.One" xml:space="preserve">
+    <value>{0} ligne</value>
+  </data>
+  <data name="Rows.Other" xml:space="preserve">
+    <value>{0} lignes</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} colonne</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} colonnes</value>
+  </data>
+  <data name="Template.Heading" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
+  <data name="Template.Help" xml:space="preserve">
+    <value>Écrivez &lt;code&gt;{colonne}&lt;/code&gt; là où va une valeur ; écrivez &lt;code&gt;{{&lt;/code&gt; ou &lt;code&gt;}}&lt;/code&gt; pour une accolade seule. Une ligne vide commence un nouveau paragraphe. Tenez le texte sur une page : un texte plus long continue sur d'autres pages.</value>
+  </data>
+  <data name="Layout.Label" xml:space="preserve">
+    <value>Mise en page</value>
+  </data>
+  <data name="MailLayout.Letter" xml:space="preserve">
+    <value>Lettre</value>
+  </data>
+  <data name="MailLayout.Certificate" xml:space="preserve">
+    <value>Certificat (paysage)</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Format de page</value>
+  </data>
+  <data name="Title.Label" xml:space="preserve">
+    <value>Titre</value>
+  </data>
+  <data name="Title.Placeholder" xml:space="preserve">
+    <value>p. ex. Certificat de réussite</value>
+  </data>
+  <data name="Body.Label" xml:space="preserve">
+    <value>Texte</value>
+  </data>
+  <data name="Signature.Label" xml:space="preserve">
+    <value>Ligne de signature</value>
+  </data>
+  <data name="Signature.Placeholder" xml:space="preserve">
+    <value>p. ex. Dr Jane Rivers, directrice du programme</value>
+  </data>
+  <data name="Font.Label" xml:space="preserve">
+    <value>Police</value>
+  </data>
+  <data name="Logo.Heading" xml:space="preserve">
+    <value>Logo</value>
+  </data>
+  <data name="Logo.Optional" xml:space="preserve">
+    <value>(facultatif)</value>
+  </data>
+  <data name="Logo.Drop.Title" xml:space="preserve">
+    <value>Déposez un logo ici</value>
+  </data>
+  <data name="Logo.Drop.Button" xml:space="preserve">
+    <value>Choisir un logo</value>
+  </data>
+  <data name="Logo.Drop.Aria" xml:space="preserve">
+    <value>Choisir un logo, SVG ou PNG</value>
+  </data>
+  <data name="Logo.Drop.Type" xml:space="preserve">
+    <value>image</value>
+  </data>
+  <data name="Logo.Drop.Hint" xml:space="preserve">
+    <value>SVG, PNG ou JPEG, jusqu'à {0}.</value>
+  </data>
+  <data name="Logo.Ready" xml:space="preserve">
+    <value>{0} ({1}) est placé en haut.</value>
+  </data>
+  <data name="Logo.Svg" xml:space="preserve">
+    <value>SVG, vectoriel</value>
+  </data>
+  <data name="Logo.Image" xml:space="preserve">
+    <value>image</value>
+  </data>
+  <data name="Logo.Problem" xml:space="preserve">
+    <value>{0} n'est pas utilisable : {1}</value>
+  </data>
+  <data name="Logo.Remove" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="Output.Heading" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Output.Make" xml:space="preserve">
+    <value>Créer</value>
+  </data>
+  <data name="Output.Pdf" xml:space="preserve">
+    <value>Un PDF, une page par ligne</value>
+  </data>
+  <data name="Output.Zip" xml:space="preserve">
+    <value>Un ZIP avec un PDF par ligne</value>
+  </data>
+  <data name="FileColumn.Label" xml:space="preserve">
+    <value>Nommer les fichiers d'après</value>
+  </data>
+  <data name="FileColumn.Help" xml:space="preserve">
+    <value>Les caractères à risque sont remplacés et les noms répétés reçoivent un numéro ; une cellule vide donne row-N.</value>
+  </data>
+  <data name="Problem.MissingTitle" xml:space="preserve">
+    <value>Le modèle utilise des colonnes absentes des données</value>
+  </data>
+  <data name="Problem.Title" xml:space="preserve">
+    <value>Le publipostage ne peut pas démarrer</value>
+  </data>
+  <data name="Problem.TooLong" xml:space="preserve">
+    <value>Le modèle est trop long : chaque texte compte au plus {0} caractères.</value>
+  </data>
+  <data name="Problem.Missing.One" xml:space="preserve">
+    <value>Le modèle utilise une colonne absente des données : {0}.</value>
+  </data>
+  <data name="Problem.Missing.Other" xml:space="preserve">
+    <value>Le modèle utilise des colonnes absentes des données : {0}.</value>
+  </data>
+  <data name="Problem.NoRows" xml:space="preserve">
+    <value>Les données n'ont aucune ligne.</value>
+  </data>
+  <data name="Problem.TooMany" xml:space="preserve">
+    <value>Les données comptent {0} lignes : {1} au plus sont fusionnées à la fois. Scindez le fichier.</value>
+  </data>
+  <data name="Create.Busy" xml:space="preserve">
+    <value>Fusion…</value>
+  </data>
+  <data name="Create.Pdf" xml:space="preserve">
+    <value>Créer le PDF</value>
+  </data>
+  <data name="Create.Zip" xml:space="preserve">
+    <value>Créer le ZIP</value>
+  </data>
+  <data name="Create.NeedData" xml:space="preserve">
+    <value>Ajoutez d'abord des données CSV.</value>
+  </data>
+  <data name="Create.Limit" xml:space="preserve">
+    <value>Jusqu'à {0} lignes sont fusionnées à la fois.</value>
+  </data>
+  <data name="Progress.Aria" xml:space="preserve">
+    <value>Lignes fusionnées</value>
+  </data>
+  <data name="Progress.One" xml:space="preserve">
+    <value>{0} sur {1} ligne</value>
+  </data>
+  <data name="Progress.Other" xml:space="preserve">
+    <value>{0} sur {1} lignes</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Rows.Aria" xml:space="preserve">
+    <value>Ligne à prévisualiser</value>
+  </data>
+  <data name="Rows.Previous" xml:space="preserve">
+    <value>Ligne précédente</value>
+  </data>
+  <data name="Rows.Next" xml:space="preserve">
+    <value>Ligne suivante</value>
+  </data>
+  <data name="Rows.Position" xml:space="preserve">
+    <value>Ligne {0} sur {1}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Le PDF n'a pas pu être créé</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>Les polices n'ont pas pu être chargées</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu de la ligne choisie</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Composition…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Ajoutez des données CSV et un modèle : la première ligne apparaît ici.</value>
+  </data>
+  <data name="Result.Empty" xml:space="preserve">
+    <value>Le {0} fusionné apparaît ici une fois créé.</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Données ou modèle modifiés : créez à nouveau</value>
+  </data>
+  <data name="Result.Zip.One" xml:space="preserve">
+    <value>{0} PDF dans un ZIP, {1}.</value>
+  </data>
+  <data name="Result.Zip.Other" xml:space="preserve">
+    <value>{0} PDF dans un ZIP, {1}.</value>
+  </data>
+  <data name="Result.Pdf.One" xml:space="preserve">
+    <value>{0} page, {1}, en {2}.</value>
+  </data>
+  <data name="Result.Pdf.Other" xml:space="preserve">
+    <value>{0} pages, {1}, en {2}.</value>
+  </data>
+  <data name="Download.Result" xml:space="preserve">
+    <value>Télécharger le résultat</value>
+  </data>
+  <data name="Download.File" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Polices manquantes</value>
+  </data>
+  <data name="Status.Typesetting" xml:space="preserve">
+    <value>Composition</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>En attente</value>
+  </data>
+  <data name="Status.UpToDate" xml:space="preserve">
+    <value>À jour</value>
+  </data>
+  <data name="Error.Row" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu composer cette ligne. Vérifiez le modèle.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>Le publipostage a été annulé.</value>
+  </data>
+  <data name="Error.Create" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu créer les documents. Vérifiez le modèle et les données, puis réessayez.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>La même chose en C#</value>
+  </data>
+  <data name="Code.Lead" xml:space="preserve">
+    <value>Un modèle avec des champs &lt;code&gt;{colonne}&lt;/code&gt;, une page par ligne, et soit un seul PDF, soit un ZIP d'un PDF par ligne. Le code suit vos données et vos réglages, et ne reprend que les premières lignes.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# des réglages actuels</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code C#</value>
+  </data>
+  <data name="Sample.Title" xml:space="preserve">
+    <value>Certificat de réussite</value>
+  </data>
+  <data name="Sample.Body" xml:space="preserve">
+    <value>Nous certifions que
+
+{name}
+
+a suivi le cours {course} le {date}, avec un score de {score} points.
+
+Des questions ? Écrivez à {email}. (Une accolade s'écrit telle quelle {{comme ceci}}.)</value>
+  </data>
+  <data name="Sample.Signature" xml:space="preserve">
+    <value>Dr Jane Rivers, directrice du programme</value>
+  </data>
+  <data name="MailPageSize.Letter" xml:space="preserve">
+    <value>US Letter</value>
+  </data>
+</root>
