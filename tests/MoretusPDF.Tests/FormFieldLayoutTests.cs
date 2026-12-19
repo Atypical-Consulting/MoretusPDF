@@ -30,11 +30,12 @@ public sealed class FormFieldLayoutTests
             column.Item().CheckBox("check");
             column.Item().RadioButton("radio", "x");
             column.Item().CheckBox("big").FontSize(20);
+            column.Item().SignatureField("sign");
         }));
 
         float line = LineHeight(12);
         List<FieldWidget> widgets = Assert.Single(layout.Pages).Widgets;
-        Assert.Equal(["single", "multi", "combo", "list", "check", "radio", "big"], widgets.Select(w => w.Definition.Name));
+        Assert.Equal(["single", "multi", "combo", "list", "check", "radio", "big", "sign"], widgets.Select(w => w.Definition.Name));
         AssertSize(widgets[0], ContentWidth, line + 4);
         AssertSize(widgets[1], ContentWidth, (3 * line) + 4);
         AssertSize(widgets[2], ContentWidth, line + 4);
@@ -42,7 +43,10 @@ public sealed class FormFieldLayoutTests
         AssertSize(widgets[4], 12, 12);
         AssertSize(widgets[5], 12, 12);
         AssertSize(widgets[6], 20, 20);
-        Assert.All(widgets.Take(6), w => Assert.Equal(12, w.FontSize));
+
+        // A signature field without a height is three lines of its font tall, to hold the signer, date and reason.
+        AssertSize(widgets[7], ContentWidth, (3 * line) + 4);
+        Assert.All(widgets.Take(6).Append(widgets[7]), w => Assert.Equal(12, w.FontSize));
         Assert.Equal(20, widgets[6].FontSize);
 
         // In page space (origin bottom-left): the first field starts at the top-left corner of the content area,

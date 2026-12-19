@@ -9,6 +9,7 @@ using MoretusPDF.Drawing.Exceptions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
+using MoretusPDF.Pdf;
 using UglyToad.PdfPig.Tokens;
 
 namespace MoretusPDF.Tests;
@@ -30,8 +31,7 @@ public sealed partial class PdfSignerTests
     {
         byte[] pdf = Generated();
         byte[] signed = PdfSigner.Sign(pdf, Options(RsaCertificate.Value));
-        string path = Save("signed-invisible.pdf", signed);
-        PdfValidation.PdfSig(path, 1);
+        Save("signed-invisible.pdf", signed);
 
         Assert.Equal(pdf, signed.AsSpan(0, pdf.Length).ToArray());
         string field = FormFillSupport.FieldDictionary(signed, "Signature1");
@@ -53,8 +53,7 @@ public sealed partial class PdfSignerTests
         byte[] pdf = SignatureForm();
         SignatureOptions options = Options(RsaCertificate.Value, field: "approval.signature");
         byte[] signed = PdfSigner.Sign(pdf, options);
-        string path = Save("signed-visible.pdf", signed);
-        PdfValidation.PdfSig(path, 1);
+        Save("signed-visible.pdf", signed);
 
         Assert.Equal(pdf, signed.AsSpan(0, pdf.Length).ToArray());
         string text = Assert.Single(FormFillSupport.AppearanceTexts(signed, "approval.signature"));
@@ -75,8 +74,7 @@ public sealed partial class PdfSignerTests
     {
         byte[] pdf = Assets.Read("Corpus/fw4.pdf");
         byte[] signed = PdfSigner.Sign(pdf, Options(RsaCertificate.Value));
-        string path = Save("signed-fw4.pdf", signed);
-        PdfValidation.PdfSig(path, 1);
+        Save("signed-fw4.pdf", signed);
 
         Assert.Equal(pdf, signed.AsSpan(0, pdf.Length).ToArray());
         Assert.Contains(PdfForm.GetFields(signed), f => f.Name == "Signature1" && f.Type == FormFieldType.Signature);
@@ -101,7 +99,7 @@ public sealed partial class PdfSignerTests
         Assert.Matches(@"^/ByteRange \[0 \d{10} \d{10} \d{10}\]$", signature.ByteRangeText);
         Assert.Equal(signature.Hex.ToUpperInvariant(), signature.Hex);
 
-        int reserved = RsaCertificate.Value.RawData.Length + 256 + 4096;
+        int reserved = RsaCertificate.Value.RawData.Length + 256 + DocumentSigner.ExtraReserve;
         Assert.Equal(2 * reserved, signature.Hex.Length);
 
         string dictionary = signature.Dictionary;
@@ -115,12 +113,19 @@ public sealed partial class PdfSignerTests
         SignedCms cms = Verify(signed, signature, RsaCertificate.Value);
         Assert.True(cms.Detached);
         SignerInfo signer = Assert.Single(cms.SignerInfos.Cast<SignerInfo>());
+        CryptographicAttributeObject[] attributes = [.. signer.SignedAttributes.Cast<CryptographicAttributeObject>()];
         Assert.Equal(
             ["1.2.840.113549.1.9.16.2.47", "1.2.840.113549.1.9.3", "1.2.840.113549.1.9.4"],
-            signer.SignedAttributes.Cast<CryptographicAttributeObject>().Select(a => a.Oid.Value!).Order(StringComparer.Ordinal));
-        Assert.DoesNotContain(signer.SignedAttributes.Cast<CryptographicAttributeObject>(), a => a.Oid.Value == "1.2.840.113549.1.9.5");
-        Pkcs9MessageDigest digest = Assert.IsType<Pkcs9MessageDigest>(signer.SignedAttributes.Cast<CryptographicAttributeObject>().Single(a => a.Oid.Value == "1.2.840.113549.1.9.4").Values[0]);
+            attributes.Select(a => a.Oid.Value!).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(attributes, a => a.Oid.Value == "1.2.840.113549.1.9.5");
+        Pkcs9MessageDigest digest = Assert.IsType<Pkcs9MessageDigest>(attributes.Single(a => a.Oid.Value == "1.2.840.113549.1.9.4").Values[0]);
         Assert.Equal(SHA256.HashData(Covered(signed, signature)), digest.MessageDigest);
+
+        // signing-certificate-v2: SigningCertificateV2 { certs: SEQUENCE OF ESSCertIDv2 { certHash (SHA-256 by default), … } }.
+        CryptographicAttributeObject essAttribute = attributes.Single(a => a.Oid.Value == "1.2.840.113549.1.9.16.2.47");
+        AsnReader ess = new AsnReader(essAttribute.Values[0].RawData, AsnEncodingRules.DER).ReadSequence();
+        AsnReader certId = ess.ReadSequence().ReadSequence();
+        Assert.Equal(SHA256.HashData(RsaCertificate.Value.RawData), certId.ReadOctetString());
     }
 
     [Fact]
@@ -144,8 +149,7 @@ public sealed partial class PdfSignerTests
         byte[] pdf = SignatureForm();
         byte[] first = PdfSigner.Sign(pdf, Options(RsaCertificate.Value, field: "approval.signature"));
         byte[] second = PdfSigner.Sign(first, Options(EcdsaCertificate.Value));
-        string path = Save("signed-twice.pdf", second);
-        PdfValidation.PdfSig(path, 2);
+        Save("signed-twice.pdf", second);
 
         Assert.Equal(first, second.AsSpan(0, first.Length).ToArray());
         IReadOnlyList<Signature> signatures = Signatures(second);
@@ -159,7 +163,13 @@ public sealed partial class PdfSignerTests
             PdfForm.GetFields(second).Select(f => (f.Name, f.Type)));
 
         byte[] third = PdfSigner.Sign(second, Options(RsaCertificate.Value));
+        Save("signed-thrice.pdf", third);
         Assert.Contains(PdfForm.GetFields(third), f => f.Name == "Signature2");
+        IReadOnlyList<Signature> all = Signatures(third);
+        Assert.Equal(3, all.Count);
+        _ = Verify(third, all[0], RsaCertificate.Value);
+        _ = Verify(third, all[1], EcdsaCertificate.Value);
+        _ = Verify(third, all[2], RsaCertificate.Value);
     }
 
     [Fact]
@@ -167,8 +177,13 @@ public sealed partial class PdfSignerTests
     {
         byte[] pdf = SignatureForm();
         SignatureOptions options = Options(RsaCertificate.Value, field: "approval.signature");
-        Assert.Equal(PdfSigner.Sign(pdf, options), PdfSigner.Sign(pdf, options));
-        Assert.Equal(PdfSigner.Sign(pdf, Options(RsaCertificate.Value)), PdfSigner.Sign(pdf, Options(RsaCertificate.Value)));
+        byte[] visible = PdfSigner.Sign(pdf, options);
+        Assert.Equal(visible, PdfSigner.Sign(pdf, options));
+        Save("signed-deterministic-visible.pdf", visible);
+
+        byte[] invisible = PdfSigner.Sign(pdf, Options(RsaCertificate.Value));
+        Assert.Equal(invisible, PdfSigner.Sign(pdf, Options(RsaCertificate.Value)));
+        Save("signed-deterministic-invisible.pdf", invisible);
     }
 
     [Fact]
@@ -274,12 +289,90 @@ public sealed partial class PdfSignerTests
             "[5 0 R]",
             "<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /FT /Tx /T (name) /Rect [10 250 150 270] >>");
         byte[] signed = PdfSigner.Sign(pdf, Options(RsaCertificate.Value));
-        string path = Save("signed-hand-inline-form.pdf", signed);
-        PdfValidation.PdfSig(path, 1);
+        Save("signed-hand-inline-form.pdf", signed);
 
         Dictionary<int, string> objects = Typography.Objects(signed);
         Assert.Matches(@"/Annots \[5 0 R \d+ 0 R\]", objects[3]);
         Assert.Matches(@"/AcroForm << /Fields \[5 0 R \d+ 0 R\] /SigFlags 3 >>", objects[1]);
+    }
+
+    [Fact]
+    public void A_visible_signature_on_a_widget_turned_by_MK_R_is_drawn_upright_in_the_turned_box_and_turned_back()
+    {
+        // The widget is 60 wide and 200 tall on the page, turned 90 degrees: its appearance is laid out in a 200 x 60 box.
+        byte[] pdf = HandPdf.Build(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [5 0 R] >>",
+            "<< /Fields [5 0 R] >>",
+            "<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /FT /Sig /T (turned) /Rect [20 20 80 220] /MK << /R 90 >> >>");
+        byte[] signed = PdfSigner.Sign(pdf, Options(RsaCertificate.Value, field: "turned"));
+        Save("signed-rotated-widget.pdf", signed);
+
+        DictionaryToken appearance = NormalAppearance(signed, "turned");
+        Assert.Equal(new double[] { 0, 0, 200, 60 }, Numbers(appearance.Data["BBox"]));
+        Assert.Equal(new double[] { 0, 1, -1, 0, 60, 0 }, Numbers(appearance.Data["Matrix"]));
+        string text = Assert.Single(FormFillSupport.AppearanceTexts(signed, "turned"));
+        Assert.Contains("Digitallysignedby" + Signer.Replace(" ", string.Empty, StringComparison.Ordinal), text, StringComparison.Ordinal);
+        Assert.Contains("Reason:Approval", text, StringComparison.Ordinal);
+        _ = Verify(signed, Assert.Single(Signatures(signed)), RsaCertificate.Value);
+    }
+
+    [Fact]
+    public void Signing_a_form_that_relied_on_NeedAppearances_and_XFA_removes_both_and_draws_the_fields_that_had_no_appearance()
+    {
+        // NeedAppearances true and an /XFA stream: a viewer would regenerate the appearances (or show the XFA form) and
+        // report the signed document as modified. The text field has a value but no appearance.
+        byte[] pdf = HandPdf.Build(
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [5 0 R 6 0 R] >>",
+            "<< /Fields [5 0 R 6 0 R] /DR << /Font << /Helv 7 0 R >> >> /DA (/Helv 0 Tf 0 g) /NeedAppearances true /XFA 8 0 R >>",
+            "<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /FT /Tx /T (name) /V (Jane Doe) /Rect [10 250 150 270] >>",
+            "<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /FT /Sig /T (sig) /Rect [10 150 210 230] >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            HandPdf.Stream("<xdp:xdp xmlns:xdp=\"http://ns.adobe.com/xdp/\"/>"));
+        byte[] signed = PdfSigner.Sign(pdf, Options(RsaCertificate.Value, field: "sig"));
+        Save("signed-need-appearances-xfa.pdf", signed);
+
+        string update = Encoding.Latin1.GetString(signed, pdf.Length, signed.Length - pdf.Length);
+        Assert.DoesNotContain("/NeedAppearances", update, StringComparison.Ordinal);
+        Assert.DoesNotContain("/XFA", update, StringComparison.Ordinal);
+        DictionaryToken acroForm = FormFillSupport.AcroFormOf(signed);
+        Assert.False(acroForm.Data.ContainsKey("NeedAppearances"));
+        Assert.False(acroForm.Data.ContainsKey("XFA"));
+        Assert.Equal(3, Assert.IsType<NumericToken>(acroForm.Data["SigFlags"]).Int);
+        Assert.Equal(["JaneDoe"], FormFillSupport.AppearanceTexts(signed, "name"));
+        Assert.Equal("Jane Doe", FormFillSupport.PigValue(signed, "name"));
+        Assert.Contains("Reason:Approval", Assert.Single(FormFillSupport.AppearanceTexts(signed, "sig")), StringComparison.Ordinal);
+        _ = Verify(signed, Assert.Single(Signatures(signed)), RsaCertificate.Value);
+
+        // An invisible signature removes them too.
+        byte[] invisible = PdfSigner.Sign(pdf, Options(RsaCertificate.Value));
+        Save("signed-need-appearances-xfa-invisible.pdf", invisible);
+        Assert.False(FormFillSupport.AcroFormOf(invisible).Data.ContainsKey("NeedAppearances"));
+        Assert.False(FormFillSupport.AcroFormOf(invisible).Data.ContainsKey("XFA"));
+        Assert.Equal(["JaneDoe"], FormFillSupport.AppearanceTexts(invisible, "name"));
+    }
+
+    [Fact]
+    public void Additional_certificates_are_embedded_in_the_signature_and_fit_the_reserve()
+    {
+        X509Certificate2 extra = EcdsaCertificate.Value;
+        SignatureOptions options = new()
+        {
+            Certificate = RsaCertificate.Value,
+            TimeProvider = new FixedClock(Typography.Now),
+            AdditionalCertificates = [extra],
+        };
+        byte[] signed = PdfSigner.Sign(Generated(), options);
+        Save("signed-additional-certificates.pdf", signed);
+
+        Signature signature = Assert.Single(Signatures(signed));
+        SignedCms cms = Verify(signed, signature, RsaCertificate.Value);
+        Assert.Equal(2, cms.Certificates.Count);
+        Assert.Contains(cms.Certificates.Cast<X509Certificate2>(), c => c.RawData.AsSpan().SequenceEqual(extra.RawData));
+        Assert.Equal(2 * (RsaCertificate.Value.RawData.Length + extra.RawData.Length + 256 + DocumentSigner.ExtraReserve), signature.Hex.Length);
     }
 
     /// <summary>One signature dictionary of a signed file, as raw text and parsed geometry.</summary>
@@ -315,10 +408,16 @@ public sealed partial class PdfSignerTests
         .WithMetadata(new DocumentMetadata { TimeProvider = new FixedClock(Typography.Now) })
         .GeneratePdf();
 
+    /// <summary>
+    /// Saves a signed file through <see cref="Assets.Save"/> (which validates it) and requires poppler's pdfsig to find
+    /// every signature in it valid (<see cref="PdfValidation.PdfSig"/>); returns the saved file's path.
+    /// </summary>
     internal static string Save(string name, byte[] pdf)
     {
         Assets.Save(name, pdf);
-        return Path.Combine(Assets.OutputDirectory, name);
+        string path = Path.Combine(Assets.OutputDirectory, name);
+        PdfValidation.PdfSig(path, Signatures(pdf).Count);
+        return path;
     }
 
     /// <summary>Every signature dictionary of the file, in file order.</summary>
@@ -335,6 +434,19 @@ public sealed partial class PdfSignerTests
     /// <summary>The bytes the signature covers: both ranges, concatenated.</summary>
     internal static byte[] Covered(byte[] pdf, Signature signature) =>
         [.. pdf.AsSpan(signature.Range[0], signature.Range[1]), .. pdf.AsSpan(signature.Range[2], signature.Range[3])];
+
+    /// <summary>The stream dictionary of the normal appearance of the only widget of field <paramref name="name"/>, as PdfPig strict reads it.</summary>
+    internal static DictionaryToken NormalAppearance(byte[] pdf, string name)
+    {
+        using UglyToad.PdfPig.PdfDocument document = UglyToad.PdfPig.PdfDocument.Open(pdf, new UglyToad.PdfPig.ParsingOptions { UseLenientParsing = false });
+        AcroFormReader form = new(document);
+        AcroFormWidget widget = Assert.Single(form.Fields.Single(field => field.Name == name).Widgets);
+        DictionaryToken appearance = Assert.IsType<DictionaryToken>(form.Resolve(widget.Dictionary.Data["AP"]));
+        return Assert.IsType<StreamToken>(form.Resolve(appearance.Data["N"])).StreamDictionary;
+    }
+
+    /// <summary>The numbers of a direct PDF array.</summary>
+    internal static double[] Numbers(IToken array) => [.. Assert.IsType<ArrayToken>(array).Data.Select(number => Assert.IsType<NumericToken>(number).Double)];
 
     /// <summary>Decodes the CMS of <paramref name="signature"/> and checks it over its ranges of <paramref name="pdf"/>.</summary>
     internal static SignedCms Verify(byte[] pdf, Signature signature, X509Certificate2 certificate)
@@ -380,10 +492,22 @@ public sealed class PdfSignerPdfATests
 
         using X509Certificate2 certificate = TestCertificates.Rsa(2048);
         byte[] signed = PdfSigner.Sign(pdf, PdfSignerTests.Options(certificate, field: "approval.signature", fontFamily: "Roboto"));
-        string path = PdfSignerTests.Save("signed-pdfa-2b.pdf", signed);
-        PdfValidation.PdfSig(path, 1);
+        PdfSignerTests.Save("signed-pdfa-2b.pdf", signed);
 
         Assert.Contains("DigitallysignedbyMoretusPDFtestsigner", Assert.Single(FormFillSupport.AppearanceTexts(signed, "approval.signature")), StringComparison.Ordinal);
+
+        // The XMP metadata is untouched: the update writes no metadata stream and does not replace the catalog, so the
+        // catalog's /Metadata still points at the original object.
+        string update = Encoding.Latin1.GetString(signed, pdf.Length, signed.Length - pdf.Length);
+        Assert.DoesNotContain("/Metadata", update, StringComparison.Ordinal);
+        Assert.Equal(MetadataReference(pdf), MetadataReference(signed));
         Assert.Empty(PdfValidation.CheckPdfA(signed, "2b"));
+    }
+
+    /// <summary>The object the newest catalog's <c>/Metadata</c> refers to.</summary>
+    private static UglyToad.PdfPig.Core.IndirectReference MetadataReference(byte[] pdf)
+    {
+        using UglyToad.PdfPig.PdfDocument document = UglyToad.PdfPig.PdfDocument.Open(pdf, new UglyToad.PdfPig.ParsingOptions { UseLenientParsing = false });
+        return Assert.IsType<IndirectReferenceToken>(new AcroFormReader(document).Catalog.Data["Metadata"]).Data;
     }
 }
