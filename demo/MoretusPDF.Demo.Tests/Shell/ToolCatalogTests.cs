@@ -40,12 +40,12 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
     [InlineData("rotate", new[] { "organize" })]
     [InlineData("split", new[] { "organize" })]
-    [InlineData("merge", new[] { "merge" })]
-    [InlineData("MERGE", new[] { "merge" })]
+    [InlineData("merge", new[] { "merge", "mail-merge" })]
+    [InlineData("MERGE", new[] { "merge", "mail-merge" })]
     [InlineData("combine", new[] { "merge" })]
     [InlineData("vat", new[] { "invoice" })]
     [InlineData("table", new[] { "csv-to-pdf", "markdown-to-pdf", "gallery" })]
