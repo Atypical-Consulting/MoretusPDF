@@ -235,6 +235,33 @@ byte[] filled = PdfForm.Fill(pdf, new Dictionary<string, string>
 
 `Fill` keeps the original file as an exact prefix and appends an incremental update with the new values and appearances; it removes `NeedAppearances` and `/XFA`. Without `FontFamily`, each field draws with its own `/DA` font, which must be a simple font that can encode the value; with it, any character the registered fonts have prints, and the font is embedded in the update. `Flatten = true` draws every visible field into its page and removes the form. Unknown names (all listed), read-only fields, push buttons, signatures and invalid values throw `ArgumentException`; encrypted files, certified files that allow no change, a signed signature field to flatten, and a value the field's font (or the `FontFamily`) cannot draw throw `NotSupportedException`. A field that relied on `NeedAppearances` gets an appearance of the value it holds. A password field shows one asterisk per character, and its value is not stored. Filling the same input twice gives the same bytes.
 
+### Digital signatures
+
+`PdfSigner.Sign` (`MoretusPDF.Operations`) signs any PDF, generated or existing, with a PAdES B-B signature (`/SubFilter /ETSI.CAdES.detached`, SHA-256). It appends an incremental update, so every earlier byte, and every earlier signature, stays valid. `SignatureField` reserves a visible box for the signature in a generated document:
+
+```csharp
+byte[] pdf = Document.Create(container => container.Page(page =>
+{
+    page.Content().Column(column =>
+    {
+        column.Item().Text("Approved by the board.");
+        column.Item().Width(200).Height(60).SignatureField("Approval");
+    });
+})).GeneratePdf();
+
+// certificate: an X509Certificate2 with its private key (RSA of 2048 bits or more, or ECDSA P-256)
+byte[] signed = PdfSigner.Sign(pdf, new SignatureOptions
+{
+    Certificate = certificate,
+    TimeProvider = TimeProvider.System,   // written to /M; the clock is never read otherwise
+    FieldName = "Approval",               // null: a new, invisible signature field on page 1
+    Reason = "Approved",
+    Location = "Brussels",
+});
+```
+
+The signed field shows "Digitally signed by" and the certificate's common name, the date of `/M`, and the reason and location when they are set, drawn with a registered font (`FontFamily`, else the default text font) that is embedded in the update, so a PDF/A-2b document stays PDF/A-2b. The CMS carries the `content-type`, `message-digest` and `signing-certificate-v2` signed attributes and no `signing-time`: the claimed time is the dictionary's `/M`, taken from the caller's `TimeProvider`. `AdditionalCertificates` adds intermediate certificates to the CMS. With RSA, the same input, certificate, options and time give the same bytes; with ECDSA, .NET draws a random nonce, so only the bytes inside `/Contents` differ from one run to the next. A missing certificate, private key or `TimeProvider`, or a `FieldName` that names no empty signature field, throws `ArgumentException`; an unsupported key, an encrypted file or a certified file that allows no change throws `NotSupportedException`. Signing needs `RSA`, `ECDsa` and `X509Certificate2`, which .NET does not support in the browser: `Sign` is marked `[UnsupportedOSPlatform("browser")]`.
+
 ## Supported API
 
 | Area | Members |
@@ -255,6 +282,7 @@ byte[] filled = PdfForm.Fill(pdf, new Dictionary<string, string>
 | Encryption | `DocumentSettings.Encryption`, `DocumentOperation.LoadFile`/`FromBinaryData` (with a password for encrypted sources), `Encrypt(new DocumentOperation.Encryption256Bit { UserPassword, OwnerPassword, Allow* })`, `Save(path)`/`Save()`; AES-256 (revision 6), deterministic unless `Randomness` is set |
 | Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`, `Encryption`, `BasePassword`; `MergeDocument.Password`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride`; `PdfForm.GetFields`, `PdfForm.Fill` with `FormFillOptions` (`FontFamily`, `Flatten`), `FormField`, `FormFieldType` (MoretusPDF only) |
 | Forms | `TextField(name)` (`Value`, `Multiline`, `MaxLength`, `AlignLeft`/`AlignCenter`/`AlignRight`), `CheckBox(name)` (`Checked`, `ExportValue`), `RadioButton(group, value)` (`Selected`), `ComboBox(name, options)` (`Value`, `Editable`), `ListBox(name, options)` (`Value`); all with `ReadOnly`, `Required`, `Tooltip`, `FontSize`, `FontColor` (MoretusPDF only) |
+| Signatures | `SignatureField(name)` (`ReadOnly`, `Required`, `Tooltip`); `PdfSigner.Sign(pdf, SignatureOptions)` with `Certificate`, `TimeProvider`, `FieldName`, `Reason`, `Location`, `ContactInfo`, `AdditionalCertificates`, `FontFamily`; PAdES B-B, RSA (2048 bits or more) or ECDSA P-256 with SHA-256 (MoretusPDF only) |
 | PDF/A and attachments | `DocumentSettings.PDFA_Conformance` (`PDFA_2B`, `PDFA_3B`, `PDFA_3U`); `DocumentSettings.Attachments` and `DocumentMetadata.XmpExtension` (MoretusPDF only); `DocumentOperation.LoadFile`/`FromBinaryData`, `AddAttachment`, `Save(path)`/`Save()`; `DocumentOperation.DocumentAttachment` (`FilePath` or `Content`, `Key`, `AttachmentName`, `MimeType`, `Description`, dates, `Relationship`, `Replace`) and `DocumentAttachmentRelationship` |
 | Compatibility | `Settings` (accepted and ignored, except `CheckIfAllTextGlyphsAreAvailable`/`ThrowOnMissingTextGlyphs`; `UseEnvironmentFonts`/`UseSystemFonts`, `EnableDebugging`/`EnableDetailedLayoutErrors`), `LicenseType`, `DocumentSettings.Default`; `DocumentLayoutException`, `DocumentComposeException` and `DocumentDrawingException` in `MoretusPDF.Drawing.Exceptions` |
 
@@ -267,6 +295,7 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 - **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo, a PDF/A-2b option and a Factur-X (EN 16931, BASIC profile) option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
 - **Fill PDF forms**: list the fields of a dropped PDF form or of a sample registration form, fill them (text, check boxes, radio buttons, lists) and download the result, filled or flattened. Typed characters outside Latin-1 render, because the demo's font is embedded in the update.
+- **Digital signatures**: check the PAdES signatures of a dropped PDF, or of a sample signed offline with a self-signed certificate: the SHA-256 digest over the signed ranges, and the signature value with Web Crypto. The certificate chain and revocation are not checked, and nothing is signed in the browser; the page shows the C# to sign on a server.
 - **Protect**: add an open password, an owner password and restrictions (printing, copying, comments, forms, editing, pages) to a PDF with AES-256. The file is encrypted in the browser, and the C# panel reads the passwords from environment variables instead of showing them.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 
@@ -334,6 +363,12 @@ Existing PDFs:
 Forms:
 - A character outside Windows-1252 typed into a field in a viewer depends on that viewer's font substitution: the generated form font is WinAnsi. Values set through `PdfForm.Fill` with `FormFillOptions.FontFamily` always render exactly.
 - `PdfForm.Fill` sets one value per list box (no multiple selection), and fills no push button or signature field. No JavaScript actions or calculations, no XFA (removed on fill), no comb or rich-text fields; encrypted files are refused (decrypt them first).
+
+Signatures:
+- PAdES B-B only: no timestamps (B-T), no long-term validation data (DSS, B-LT, B-LTA) and no certification signatures (`/DocMDP`) or field locks. No external signer (HSM or remote signing) yet.
+- RSA of 2048 bits or more (PKCS#1 v1.5) or ECDSA on NIST P-256, with SHA-256 only. ECDSA output differs inside `/Contents` on every run, because .NET draws a random nonce; the rest of the file is identical.
+- Not available in the browser (`PdfSigner.Sign` is `[UnsupportedOSPlatform("browser")]`). Encrypted files are refused.
+- `PdfMerger`, `DocumentOperation` and the demo's `PageOverlay` rewrite the file, so their output loses every signature.
 
 Output:
 - PDF/A-2b, PDF/A-3b and PDF/A-3u (`DocumentSettings.PDFA_Conformance`, deterministic, validated with veraPDF); attachments without PDF/A or with PDF/A-3, not with PDF/A-2b; no other PDF/A level, no PDF/UA, no encryption together with PDF/A, no encryption other than AES-256 (no RC4, AES-128 or certificate security), no images or SVG output; only PDF.

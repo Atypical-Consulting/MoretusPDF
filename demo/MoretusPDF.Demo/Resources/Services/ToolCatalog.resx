@@ -268,6 +268,22 @@
     <value>form,fill,fillable,acroform,fields,checkbox,radio,flatten</value>
     <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
   </data>
+  <data name="Sign.Title" xml:space="preserve">
+    <value>Digital signatures</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Sign.Description" xml:space="preserve">
+    <value>Check the digital signatures of a PDF: who signed, the certificate, the signed range and the signature value. Checked in this browser: nothing is uploaded.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Sign.Action" xml:space="preserve">
+    <value>Check signatures</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Sign.Keywords" xml:space="preserve">
+    <value>signature,digital signature,pades,certificate,verify,x509,cms</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Gallery</value>
     <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>

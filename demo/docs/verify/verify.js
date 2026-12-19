@@ -196,7 +196,7 @@ function normalize(text) {
     // the routes walk the English ones; the "languages" checks walk the others.
     allRoutes = locs.map(loc => loc.slice(siteUrl.length));
     routes = allRoutes.filter(route => !languages.some(language => route.startsWith(`${language}/`)));
-    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'forms', 'gallery'];
+    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'forms', 'sign', 'gallery'];
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
       && JSON.stringify(routes) === JSON.stringify(english)
       && JSON.stringify(allRoutes) === JSON.stringify([...english, ...languages.flatMap(language => english.map(route => `${language}/${route}`))])
@@ -820,6 +820,41 @@ function normalize(text) {
     await page.screenshot({ path: path.join(shots, 'forms-mobile.png'), fullPage: true });
   });
 
+  // Digital signatures: the bundled sample, a real PdfSigner signature with a throwaway self-signed certificate. The
+  // page checks it here (the digest in C#, the signature value with Web Crypto); it cannot sign in the browser.
+  await step('sign', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${base}/MoretusPDF/sign`);
+    await page.locator('#sign-sample:not([disabled])').waitFor({ timeout: 60000 });
+    check('sign warns that the chain and revocation are not checked', /chain and revocation are not checked/.test(await page.locator('#sign-trust').innerText()));
+    check('sign explains that the browser cannot sign', /X509Certificate2/.test(await page.locator('#sign-browser-note').innerText()));
+    const shown = await page.locator('pre code, code').allInnerTexts();
+    check('sign shows the C# that signs on a server', shown.some(text => text.includes('SignatureField("approval")') && text.includes('PdfSigner.Sign(pdf')), shown.join(' ').slice(0, 200));
+    await page.locator('#sign-sample').click();
+    const card = page.locator('#sign-card-0');
+    await card.waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => !['pending', null, undefined].includes(document.querySelector('#sign-card-0')?.getAttribute('data-webcrypto')), null, { timeout: 30000 });
+    check('sign: the sample\'s document digest is valid', (await card.getAttribute('data-digest')) === 'valid', await page.locator('#sign-digest-0').innerText());
+    check('sign: Web Crypto verifies the sample\'s signature value', (await card.getAttribute('data-webcrypto')) === 'valid', await page.locator('#sign-webcrypto-0').innerText());
+    const text = (await card.innerText()).replace(/\s+/g, ' ');
+    check('sign: the card shows the field, the signer, the whole-file range and the verdict', /Field approval/.test(text) && /MoretusPDF Studio demo, self-signed/.test(text)
+      && /The whole file/.test(text) && /Approved for payment/.test(text) && /Valid signature/.test(text), text.slice(0, 240));
+    check('sign labels the sample as self-signed', /self-signed/.test(await page.locator('#sign-sample-note').innerText()));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'signatures.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (sign)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'signatures-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    // The watermark page's "not a digital signature" note links here.
+    await page.goto(`${base}/MoretusPDF/watermark`);
+    const link = page.locator('#stamp-sign-link');
+    await link.waitFor({ timeout: 60000 });
+    check('the watermark notice links to the signatures page', /(?:^|\/)sign$/.test(await link.getAttribute('href') ?? ''), await link.getAttribute('href'));
+  });
+
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
   await step('images to pdf', async () => {
     const lazyBefore = lazy.length;
@@ -1139,7 +1174,7 @@ function normalize(text) {
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 9 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF', 'Fill PDF forms'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 10 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF', 'Fill PDF forms', 'Digital signatures'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
