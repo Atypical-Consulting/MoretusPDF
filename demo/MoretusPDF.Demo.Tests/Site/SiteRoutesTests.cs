@@ -195,6 +195,19 @@ public sealed partial class SiteRoutesTests
             Assert.NotEqual(SiteFiles.Property("SiteImageAlt"), alt.Value);
         });
     }
+
+    [Fact]
+    public void The_french_and_dutch_route_texts_stay_out_of_the_main_assembly()
+    {
+        // An English visitor downloads the main assembly: the translations go to the satellites, as resources.
+        XDocument targets = XDocument.Load(Path.Combine(SiteFiles.AppDirectory, "Site", "Site.targets"));
+        XElement[] metadata = [.. targets.Descendants("AssemblyMetadata")];
+        Assert.NotEmpty(metadata);
+        Assert.All(metadata, item => Assert.DoesNotContain("SiteRouteText", item.ToString(), StringComparison.Ordinal));
+        XElement resources = Assert.Single(targets.Descendants("EmbeddedResource"));
+        Assert.Equal("true", (string?)resources.Attribute("WithCulture"));
+        Assert.Contains("SiteRouteText", targets.Descendants("WriteSiteRouteResources").Single().ToString(), StringComparison.Ordinal);
+    }
 }
 
 /// <summary>One entry of the SiteRoute list in Site/Site.targets.</summary>

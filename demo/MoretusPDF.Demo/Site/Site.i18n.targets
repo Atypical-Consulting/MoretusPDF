@@ -3,8 +3,9 @@
        in Site.targets (SiteRoute) and in wwwroot/index.html.
 
        SiteRouteText: "<language>:<route>" (a SiteRoute's Include) with the same Title (at most 60 characters),
-       Description (120 to 160), Heading and Lead as the English route. The app reads them as SiteRoute.Title:fr:/merge...
-       (Site/SiteRoutes.cs) and the publish writes fr/merge.html, nl/merge.html... from them (Site/GenerateSitePages.cs).
+       Description (120 to 160), Heading and Lead as the English route. The build puts them in the French and Dutch
+       satellite assemblies, where the app reads them (Site.targets, Site/SiteRoutes.cs), and the publish writes
+       fr/merge.html, nl/merge.html... from them (Site/GenerateSitePages.cs).
        SiteShellText: "<language>:<key>", the Text replacing an element of wwwroot/index.html marked data-shell="<key>"
        (its text), data-shell-title="<key>" (its title) or data-shell-label="<key>" (its aria-label).
        SiteLanguage ImageAlt: the share card's og:image:alt in that language (English: SiteImageAlt in Site.targets).

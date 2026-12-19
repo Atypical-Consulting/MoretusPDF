@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Reflection;
+using System.Resources;
 using MoretusPDF.Demo.Services;
 
 namespace MoretusPDF.Demo.Site;
@@ -16,11 +18,14 @@ public sealed record SiteRoute(string Path, UiLanguage Language, string Title, s
     /// <summary>The same route in <paramref name="language"/>: its texts and its URL in that language.</summary>
     public SiteRoute For(UiLanguage language) => language == Language ? this : SiteRoutes.Read(Path, language);
 
-    /// <summary>The route's URL in every language, then x-default (the English one): the page's hreflang links.</summary>
+    /// <summary>
+    /// The route's URL in every language, then x-default (the English one): the page's hreflang links. Only the URLs:
+    /// another language's texts are in its own satellite assembly, which this visitor has not loaded.
+    /// </summary>
     public IReadOnlyList<SiteAlternate> Alternates =>
     [
-        .. UiLanguages.All.Select(language => new SiteAlternate(UiLanguages.Code(language), For(language).Url)),
-        new SiteAlternate("x-default", For(UiLanguage.En).Url),
+        .. UiLanguages.All.Select(language => new SiteAlternate(UiLanguages.Code(language), SiteRoutes.Url(Path, language))),
+        new SiteAlternate("x-default", SiteRoutes.Url(Path, UiLanguage.En)),
     ];
 
     /// <summary>The page's og:locale: en_GB, fr_BE or nl_BE (SiteLanguage in Site/Site.targets).</summary>
@@ -38,9 +43,10 @@ public sealed record SiteAlternate(string HrefLang, Uri Url);
 
 /// <summary>
 /// The site's indexable routes, from the SiteRoute list in Site/Site.targets and their French and Dutch texts in
-/// Site/Site.i18n.targets (the one place they are written, which the build passes in as assembly metadata). The publish
-/// writes each one's static entry point, in every language, from the same lists. The properties below are the English
-/// routes; <see cref="SiteRoute.For"/> gives one in another language.
+/// Site/Site.i18n.targets (the one place they are written: the build passes the English ones in as assembly metadata and
+/// writes the others into their language's satellite assembly). The publish writes each one's static entry point, in
+/// every language, from the same lists. The properties below are the English routes; <see cref="SiteRoute.For"/> gives
+/// one in another language.
 /// </summary>
 public static class SiteRoutes
 {
@@ -49,6 +55,10 @@ public static class SiteRoutes
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Where(attribute => attribute.Value is not null)
         .ToDictionary(attribute => attribute.Key, attribute => attribute.Value!, StringComparer.Ordinal);
+
+    // The French and Dutch texts: resources the build writes from Site/Site.i18n.targets into the fr and nl satellite
+    // assemblies only (AddSiteRouteResources in Site/Site.targets), so the main assembly carries none of them.
+    private static readonly ResourceManager TranslatedValues = new("MoretusPDF.Demo.Site.SiteRoutes", typeof(SiteRoutes).Assembly);
 
     /// <summary>The published site's absolute URL, ending with a slash.</summary>
     public static Uri SiteUrl { get; } = new(RouteValues["SiteUrl"]);
@@ -87,19 +97,24 @@ public static class SiteRoutes
     public static string OpenGraphLocale(UiLanguage language) => RouteValues["SiteLocale:" + UiLanguages.Code(language)];
 
     /// <summary>
-    /// A route's texts in a language (SiteRoute.Title:/merge for English, SiteRoute.Title:fr:/merge for French) and its
-    /// URL in that language: .../merge, .../fr/merge, .../fr/ for home.
+    /// A route's texts in a language and its URL in that language: .../merge, .../fr/merge, .../fr/ for home. English
+    /// comes from the assembly metadata (SiteRoute.Title:/merge), French and Dutch from that language's satellite
+    /// assembly (the same keys), which Blazor loads only for the visitor's language.
     /// </summary>
     internal static SiteRoute Read(string route, UiLanguage language)
     {
-        string key = (language == UiLanguage.En ? "" : UiLanguages.Code(language) + ":") + route;
-        return new(
-            route,
-            language,
-            RouteValues["SiteRoute.Title:" + key],
-            RouteValues["SiteRoute.Description:" + key],
-            RouteValues["SiteRoute.Heading:" + key],
-            RouteValues["SiteRoute.Lead:" + key],
-            new Uri(SiteUrl, UiLanguages.Href(language, route.TrimStart('/'))));
+        CultureInfo culture = CultureInfo.GetCultureInfo(UiLanguages.Code(language));
+        string Text(string name)
+        {
+            string key = "SiteRoute." + name + ":" + route;
+            return language == UiLanguage.En
+                ? RouteValues[key]
+                : TranslatedValues.GetString(key, culture) ?? throw new KeyNotFoundException($"{key} has no {culture.Name} text.");
+        }
+
+        return new(route, language, Text("Title"), Text("Description"), Text("Heading"), Text("Lead"), Url(route, language));
     }
+
+    /// <summary>A route's URL in a language: .../merge, .../fr/merge, .../fr/ for home.</summary>
+    internal static Uri Url(string route, UiLanguage language) => new(SiteUrl, UiLanguages.Href(language, route.TrimStart('/')));
 }
