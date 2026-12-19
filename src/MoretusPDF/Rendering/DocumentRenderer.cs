@@ -63,14 +63,22 @@ internal static class DocumentRenderer
     /// <summary>Consecutive pages whose content is unfinished yet empty (page breaks) before the layout is declared stuck.</summary>
     private const int MaxEmptyPages = 1_000;
 
+    /// <summary>Lays the document out (see <see cref="Layout"/>) and writes it.</summary>
+    public static byte[] Generate(IDocument document)
+    {
+        DocumentLayout layout = Layout(document);
+        return Write(layout.Pages, layout.Sections, layout.Resources, document.GetMetadata(), layout.Conformance);
+    }
+
     /// <summary>
     /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y". A
-    /// document that never prints the total page count is final after pass 1.
-    /// As in QuestPDF the document is composed once per generation, so a forward-only data source
-    /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
-    /// between passes, so no layout state leaks from one pass to the next.
+    /// document that never prints the total page count is final after pass 1. As in QuestPDF the
+    /// document is composed once per generation, so a forward-only data source or state kept by
+    /// <see cref="IDocument.Compose"/> sees one call; the element tree is reset between passes, so no
+    /// layout state leaks from one pass to the next. Links, sections and form fields come from the
+    /// final pass only, which is checked here.
     /// </summary>
-    public static byte[] Generate(IDocument document)
+    internal static DocumentLayout Layout(IDocument document)
     {
         PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
         DocumentContainer container = new();
@@ -96,14 +104,14 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
+            List<RenderedPage> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
 
             // Nothing printed the page count or a section number: this pass does not depend on them, so it is final.
             bool again = (context.TotalPagesRead && pages.Count != total) || (context.SectionsRead && !context.Sections.SameAs(previous));
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance);
+                return new DocumentLayout(pages, context.Sections, resources, conformance, FormRegistry.Build(pages));
             }
 
             total = pages.Count;
@@ -118,9 +126,9 @@ internal static class DocumentRenderer
         PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b only (PDFA_Conformance.PDFA_2B)."),
     };
 
-    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
+    private static List<RenderedPage> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
     {
-        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = [];
+        List<RenderedPage> pages = [];
         context = new(resources) { TotalPages = total, PreviousSections = previous };
         int emptyPages = 0;
         foreach (PageSet set in sets)
@@ -165,7 +173,7 @@ internal static class DocumentRenderer
                 canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
                 DrawLayer(context, set.Foreground, page);
 
-                pages.Add((set, canvas.ToBytes(), canvas.Links, canvas.UsesTransparency));
+                pages.Add(new RenderedPage(set, canvas.ToBytes(), canvas.Links, canvas.Widgets, canvas.UsesTransparency));
                 if (plan.IsFull)
                 {
                     break;
@@ -193,7 +201,7 @@ internal static class DocumentRenderer
     }
 
     /// <summary>A link to, or a page number of, a section that was never drawn fails the document, in the final pass only.</summary>
-    private static void CheckSections(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, RenderContext context)
+    private static void CheckSections(List<RenderedPage> pages, RenderContext context)
     {
         IEnumerable<string> referenced = pages.SelectMany(page => page.Links).Select(link => link.Section).OfType<string>().Concat(context.SectionNamesRead);
         string? missing = referenced.Order(StringComparer.Ordinal).FirstOrDefault(name => !context.Sections.TryGet(name, out _));
@@ -203,7 +211,7 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance)
+    private static byte[] Write(List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance)
     {
         if (conformance is not null)
         {
@@ -215,7 +223,7 @@ internal static class DocumentRenderer
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, bool transparent) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, _, bool transparent) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
             StringBuilder annotations = new();
