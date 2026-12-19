@@ -183,6 +183,18 @@ public sealed partial class SiteRoutesTests
             Assert.DoesNotContain("<PageTitle>", page, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void The_share_card_has_its_alternative_text_in_french_and_dutch()
+    {
+        string[] codes = [.. UiLanguages.All.Where(language => language != UiLanguage.En).Select(UiLanguages.Code)];
+        Assert.Equal(codes, SiteFiles.ImageAlts().Keys.Order(StringComparer.Ordinal));
+        Assert.All(SiteFiles.ImageAlts(), alt =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(alt.Value), alt.Key);
+            Assert.NotEqual(SiteFiles.Property("SiteImageAlt"), alt.Value);
+        });
+    }
 }
 
 /// <summary>One entry of the SiteRoute list in Site/Site.targets.</summary>
@@ -205,6 +217,10 @@ internal static class SiteFiles
     /// <summary>The loading shell's French and Dutch labels (SiteShellText): "fr:home" and its Text.</summary>
     public static IReadOnlyDictionary<string, string> ShellTexts() =>
         Translated.Descendants("SiteShellText").ToDictionary(item => (string)item.Attribute("Include")!, item => (string?)item.Attribute("Text") ?? "", StringComparer.Ordinal);
+
+    /// <summary>The share card's French and Dutch alternative text (SiteLanguage Update="fr" ImageAlt="..."), by language code.</summary>
+    public static IReadOnlyDictionary<string, string> ImageAlts() =>
+        Translated.Descendants("SiteLanguage").ToDictionary(item => (string)item.Attribute("Update")!, item => (string?)item.Attribute("ImageAlt") ?? "", StringComparer.Ordinal);
 
     /// <summary>The SiteLanguage items, in order: the language code and its og:locale.</summary>
     public static IReadOnlyList<(string Code, string Locale)> Languages() =>

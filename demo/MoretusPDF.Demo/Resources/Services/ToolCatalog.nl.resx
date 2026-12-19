@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Category.Create" xml:space="preserve">
+    <value>Maken</value>
+  </data>
+  <data name="Category.Organize" xml:space="preserve">
+    <value>Ordenen</value>
+  </data>
+  <data name="Category.Edit" xml:space="preserve">
+    <value>Bewerken</value>
+  </data>
+  <data name="Category.Learn" xml:space="preserve">
+    <value>Leren</value>
+  </data>
+  <data name="Invoice.Title" xml:space="preserve">
+    <value>Factuur</value>
+  </data>
+  <data name="Invoice.Description" xml:space="preserve">
+    <value>Vul een formulier in en zie de PDF bijwerken terwijl je typt. Btw per tarief, drie talen, je eigen logo. Het concept blijft in deze browser.</value>
+  </data>
+  <data name="Invoice.Action" xml:space="preserve">
+    <value>Factuur maken</value>
+  </data>
+  <data name="Invoice.Keywords" xml:space="preserve">
+    <value>rekening,kwitantie,offerte,btw,formulier,logo,facturatie</value>
+  </data>
+  <data name="ImagesToPdf.Title" xml:space="preserve">
+    <value>Afbeeldingen naar PDF</value>
+  </data>
+  <data name="ImagesToPdf.Description" xml:space="preserve">
+    <value>Zet PNG-, JPEG- en SVG-bestanden om in één PDF, één afbeelding per pagina. Kies paginaformaat, marge en schaling; SVG blijft vectorieel.</value>
+  </data>
+  <data name="ImagesToPdf.Action" xml:space="preserve">
+    <value>Afbeeldingen omzetten</value>
+  </data>
+  <data name="ImagesToPdf.Keywords" xml:space="preserve">
+    <value>foto,afbeelding,scan,png,jpeg,jpg,svg,omzetten,converteren,vector,logo</value>
+  </data>
+  <data name="CsvToPdf.Title" xml:space="preserve">
+    <value>CSV naar PDF</value>
+  </data>
+  <data name="CsvToPdf.Description" xml:space="preserve">
+    <value>Zet geplakte of neergezette CSV om in een nette PDF-tabel: scheidingsteken herkend, getallen rechts uitgelijnd, de kop op elke pagina.</value>
+  </data>
+  <data name="CsvToPdf.Action" xml:space="preserve">
+    <value>CSV omzetten</value>
+  </data>
+  <data name="CsvToPdf.Keywords" xml:space="preserve">
+    <value>tabel,spreadsheet,rekenblad,excel,gegevens,tsv,komma,puntkomma,rijen,kolommen,omzetten</value>
+  </data>
+  <data name="Labels.Title" xml:space="preserve">
+    <value>Etiketten en QR-codes</value>
+  </data>
+  <data name="Labels.Description" xml:space="preserve">
+    <value>Druk adres-, product- of schapetiketten af op A4-vellen, vanuit een CSV of een lijst, met een optionele QR-code op elk etiket. Er wordt niets geüpload.</value>
+  </data>
+  <data name="Labels.Action" xml:space="preserve">
+    <value>Etiketten maken</value>
+  </data>
+  <data name="Labels.Keywords" xml:space="preserve">
+    <value>etiket,etiketten,qr,qr-code,avery,herma,sticker,adres,schap,barcode,streepjescode,vel,csv</value>
+  </data>
+  <data name="MailMerge.Title" xml:space="preserve">
+    <value>Afdruk samenvoegen</value>
+  </data>
+  <data name="MailMerge.Description" xml:space="preserve">
+    <value>Maak gepersonaliseerde brieven of certificaten vanuit een CSV: schrijf de tekst met {kolom}-velden en krijg één PDF, of een ZIP met een PDF per persoon.</value>
+  </data>
+  <data name="MailMerge.Action" xml:space="preserve">
+    <value>Een CSV samenvoegen</value>
+  </data>
+  <data name="MailMerge.Keywords" xml:space="preserve">
+    <value>brieven,certificaten,uitnodigingen,personaliseren,sjabloon,reeks,csv,zip,namen,bulk,velden,mailmerge</value>
+  </data>
+  <data name="MarkdownToPdf.Title" xml:space="preserve">
+    <value>Markdown naar PDF</value>
+  </data>
+  <data name="MarkdownToPdf.Description" xml:space="preserve">
+    <value>Schrijf of plak Markdown en krijg een opgemaakte PDF terwijl je typt: koppen, lijsten, links, tabellen en code. Er wordt niets geüpload.</value>
+  </data>
+  <data name="MarkdownToPdf.Action" xml:space="preserve">
+    <value>Markdown schrijven</value>
+  </data>
+  <data name="MarkdownToPdf.Keywords" xml:space="preserve">
+    <value>md,tekst,document,schrijven,omzetten,readme,notities,tabel,kop,code</value>
+  </data>
+  <data name="Merge.Title" xml:space="preserve">
+    <value>PDF's samenvoegen</value>
+  </data>
+  <data name="Merge.Description" xml:space="preserve">
+    <value>Voeg PDF-bestanden samen tot één, in de volgorde die je kiest, met een bladwijzer per bestand. Een beschadigd bestand breekt het samenvoegen nooit af.</value>
+  </data>
+  <data name="Merge.Action" xml:space="preserve">
+    <value>Bestanden samenvoegen</value>
+  </data>
+  <data name="Merge.Keywords" xml:space="preserve">
+    <value>combineren,samenvoegen,koppelen,toevoegen,bundelen,bladwijzers,voorblad</value>
+  </data>
+  <data name="Organize.Title" xml:space="preserve">
+    <value>Pagina's ordenen</value>
+  </data>
+  <data name="Organize.Description" xml:space="preserve">
+    <value>Herschik, draai, verwijder en haal pagina's uit PDF's, of splits er een in meerdere. Pagina's worden volledig gekopieerd: links en bladwijzers blijven.</value>
+  </data>
+  <data name="Organize.Action" xml:space="preserve">
+    <value>Pagina's ordenen</value>
+  </data>
+  <data name="Organize.Keywords" xml:space="preserve">
+    <value>herschikken,draaien,roteren,verwijderen,uithalen,splitsen,pagina's,sorteren,zip,miniaturen</value>
+  </data>
+  <data name="Inspect.Title" xml:space="preserve">
+    <value>PDF inspecteren</value>
+  </data>
+  <data name="Inspect.Description" xml:space="preserve">
+    <value>Bekijk wat een PDF bevat: pagina's, metadata, lettertypen, afbeeldingen, bladwijzers. Haal de tekst eruit of herstel een beschadigd bestand.</value>
+  </data>
+  <data name="Inspect.Action" xml:space="preserve">
+    <value>Een bestand inspecteren</value>
+  </data>
+  <data name="Inspect.Keywords" xml:space="preserve">
+    <value>info,metadata,tekst,uithalen,herstellen,repareren,beschadigd,lettertypen,eigenschappen,pdf/a</value>
+  </data>
+  <data name="PageLayout.Title" xml:space="preserve">
+    <value>Paginaopmaak</value>
+  </data>
+  <data name="PageLayout.Description" xml:space="preserve">
+    <value>Opmaak klaar om te printen: meerdere pagina's per vel, een gevouwen boekje of elke pagina passend op A4 of Letter. Vectorpagina's blijven scherp.</value>
+  </data>
+  <data name="PageLayout.Action" xml:space="preserve">
+    <value>Pagina's opmaken</value>
+  </data>
+  <data name="PageLayout.Keywords" xml:space="preserve">
+    <value>n-up,boekje,impositie,printen,afdrukken,a4,letter,pagina's per vel,passend,schalen,papier</value>
+  </data>
+  <data name="Metadata.Title" xml:space="preserve">
+    <value>PDF-metadata</value>
+  </data>
+  <data name="Metadata.Description" xml:space="preserve">
+    <value>Lees de titel, auteur, trefwoorden en datums van een PDF, bewerk ze of wis ze allemaal. Pagina's, links en bladwijzers blijven onaangeroerd.</value>
+  </data>
+  <data name="Metadata.Action" xml:space="preserve">
+    <value>Metadata bewerken</value>
+  </data>
+  <data name="Metadata.Keywords" xml:space="preserve">
+    <value>auteur,titel,trefwoorden,eigenschappen,info,wissen,privacy,xmp,producent,opschonen</value>
+  </data>
+  <data name="PageNumbers.Title" xml:space="preserve">
+    <value>Paginanummers</value>
+  </data>
+  <data name="PageNumbers.Description" xml:space="preserve">
+    <value>Nummer de pagina's van een PDF, met een kop- en voettekst als je wilt: zes posities, je eigen notatie, je eigen beginnummer.</value>
+  </data>
+  <data name="PageNumbers.Action" xml:space="preserve">
+    <value>Pagina's nummeren</value>
+  </data>
+  <data name="PageNumbers.Keywords" xml:space="preserve">
+    <value>paginering,koptekst,voettekst,stempel,nummeren,pagineren</value>
+  </data>
+  <data name="Watermark.Title" xml:space="preserve">
+    <value>Watermerk en handtekening</value>
+  </data>
+  <data name="Watermark.Description" xml:space="preserve">
+    <value>Plaats een tekstwatermerk, een afbeelding of een handtekening, getekend of getypt, op de pagina's die je kiest. Een visuele handtekening, geen digitale.</value>
+  </data>
+  <data name="Watermark.Action" xml:space="preserve">
+    <value>Watermerk of handtekening plaatsen</value>
+  </data>
+  <data name="Watermark.Keywords" xml:space="preserve">
+    <value>ondertekenen,handtekening,stempel,concept,vertrouwelijk,logo,zegel,afbeelding,watermerk</value>
+  </data>
+  <data name="Gallery.Title" xml:space="preserve">
+    <value>Galerij</value>
+  </data>
+  <data name="Gallery.Description" xml:space="preserve">
+    <value>Zes documenten, elk met één functie: inhoudsopgave, kolommen, SVG-vectoren, PDF/A, typografie. Met de C# die ze heeft gemaakt.</value>
+  </data>
+  <data name="Gallery.Action" xml:space="preserve">
+    <value>De voorbeelden bekijken</value>
+  </data>
+  <data name="Gallery.Keywords" xml:space="preserve">
+    <value>voorbeelden,code,broncode,typografie,svg,pdf/a,inhoudsopgave</value>
+  </data>
+</root>

@@ -7,6 +7,7 @@
 @inject FontStatus Fonts
 @inject ILogger<Home> Logger
 @inject Locale Locale
+@inject ToolTexts Tools
 
 <SiteHead Route="SiteRoutes.Home" />
 
@@ -99,21 +100,23 @@
     <div class="mt-6 grid gap-x-4 gap-y-8 md:grid-cols-2 lg:grid-cols-3" data-testid="tools-grid">
         @foreach (IGrouping<string, ToolInfo> group in ToolCatalog.ByCategory())
         {
-            string headingId = $"tools-{group.Key.Replace(' ', '-')}";
+            @* The id comes from the category's id, the same in every language. *@
+            string headingId = $"tools-{group.Key}";
             <section aria-labelledby="@headingId" class="flex flex-col">
-                <h3 id="@headingId" class="text-xs font-semibold uppercase tracking-wide text-base-content/60">@group.Key</h3>
+                <h3 id="@headingId" class="text-xs font-semibold uppercase tracking-wide text-base-content/60">@Tools.Category(group.Key)</h3>
                 <ul class="mt-3 grid flex-1 auto-rows-fr gap-4">
                     @foreach (ToolInfo tool in group)
                     {
+                        ToolText text = Tools.Of(tool);
                         <li>
-                            <a href="@tool.Href" class="group flex h-full flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary/60 hover:bg-base-200/50">
+                            <a href="@Locale.Href(tool.Href)" class="group flex h-full flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary/60 hover:bg-base-200/50">
                                 <span class="flex size-10 items-center justify-center rounded-field bg-primary/10 text-primary">
                                     <UiIcon Name="@tool.Icon" Class="size-5" />
                                 </span>
-                                <span class="text-lg font-semibold">@tool.Title</span>
-                                <span class="text-sm leading-relaxed text-base-content/70">@tool.Description</span>
+                                <span class="text-lg font-semibold">@text.Title</span>
+                                <span class="text-sm leading-relaxed text-base-content/70">@text.Description</span>
                                 <span class="mt-auto inline-flex items-center gap-1 pt-1 text-sm font-medium text-primary">
-                                    @tool.Action
+                                    @text.Action
                                     <UiIcon Name="arrow-right" Class="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                                 </span>
                             </a>

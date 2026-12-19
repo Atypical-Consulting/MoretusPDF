@@ -2,34 +2,38 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject ILogger<CommandPalette> Logger
+@inject Locale Locale
+@inject ToolTexts Tools
+@inject IStringLocalizer<CommandPalette> L
 
 @* The Ctrl+K / Cmd+K tool search. A native modal <dialog> (role dialog): it traps the focus, closes on Escape or a
    click outside, and gives the focus back to where it was. The input is a combobox over a listbox of ToolCatalog
    results: arrows move, Enter opens the tool. The button that opens it is part of the component. *@
 <button type="button" class="btn btn-ghost btn-sm gap-2 px-2 md:px-3" @onclick="OpenAsync"
-        aria-label="Search the tools" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search the tools (@_shortcut)">
+        aria-label="@L["Search.Label"]" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="@(L["Search.Title", _shortcut])">
     <UiIcon Name="search" Class="size-5 shrink-0 md:size-4" />
-    <span class="hidden md:inline">Search</span>
+    <span class="hidden md:inline">@L["Search.Button"]</span>
     <kbd class="kbd kbd-xs hidden md:inline-flex" aria-hidden="true">@_shortcut</kbd>
 </button>
 
 <dialog id="@DialogId" class="modal modal-top sm:modal-middle" aria-labelledby="palette-title" @onclose="OnClosed">
     <div class="modal-box mx-auto mt-16 w-[calc(100%-2rem)] max-w-xl p-0 sm:mt-0">
-        <h2 id="palette-title" class="sr-only">Search the tools</h2>
+        <h2 id="palette-title" class="sr-only">@L["Search.Label"]</h2>
         <div class="flex items-center gap-3 border-b border-base-300 px-4">
             <UiIcon Name="search" Class="size-5 shrink-0 text-base-content/50" />
             <input id="palette-input" type="text" autofocus autocomplete="off" spellcheck="false"
                    class="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-base-content/50"
-                   placeholder="Search tools, e.g. merge, invoice, samples" aria-label="Search the tools"
+                   placeholder="@L["Search.Placeholder"]" aria-label="@L["Search.Label"]"
                    role="combobox" aria-expanded="true" aria-controls="palette-results" aria-autocomplete="list"
                    aria-activedescendant="@ActiveOptionId"
                    value="@_query" @oninput="OnInput" @onkeydown="OnKeyDownAsync" />
-            <kbd class="kbd kbd-sm hidden sm:inline-flex">Esc</kbd>
+            <kbd class="kbd kbd-sm hidden sm:inline-flex">@L["Key.Escape"]</kbd>
         </div>
-        <ul id="palette-results" role="listbox" aria-label="Tools" class="max-h-[min(24rem,60dvh)] overflow-y-auto p-2">
+        <ul id="palette-results" role="listbox" aria-label="@L["Results.Label"]" class="max-h-[min(24rem,60dvh)] overflow-y-auto p-2">
             @for (int i = 0; i < _results.Count; i++)
             {
                 ToolInfo tool = _results[i];
+                ToolText text = Tools.Of(tool);
                 int index = i;
                 bool active = index == _active;
                 <li id="@OptionId(tool)" role="option" aria-selected="@(active ? "true" : "false")" @key="tool.Id"
@@ -40,25 +44,25 @@
                     </span>
                     <span class="min-w-0 flex-1">
                         <span class="flex items-center gap-2">
-                            <span class="font-medium">@tool.Title</span>
-                            <span class="badge badge-ghost badge-sm">@tool.Category</span>
+                            <span class="font-medium">@text.Title</span>
+                            <span class="badge badge-ghost badge-sm">@Tools.Category(tool.Category)</span>
                         </span>
-                        <span class="mt-0.5 block truncate text-sm text-base-content/60">@tool.Description</span>
+                        <span class="mt-0.5 block truncate text-sm text-base-content/60">@text.Description</span>
                     </span>
                     @if (active)
                     {
-                        <kbd class="kbd kbd-sm mt-1 hidden sm:inline-flex" aria-hidden="true">Enter</kbd>
+                        <kbd class="kbd kbd-sm mt-1 hidden sm:inline-flex" aria-hidden="true">@L["Key.Enter"]</kbd>
                     }
                 </li>
             }
         </ul>
         <p role="status" class="@(_results.Count == 0 ? "px-6 pb-6 pt-2 text-center text-sm text-base-content/70" : "sr-only")">
-            @(_results.Count == 0 ? $"No tool matches “{_query.Trim()}”." : _results.Count == 1 ? "1 tool" : $"{_results.Count} tools")
+            @(_results.Count == 0 ? L["NoMatch", _query.Trim()] : _results.Count == 1 ? L["Count.One"] : L["Count.Other", Locale.Integer(_results.Count)])
         </p>
     </div>
     @* A click outside the box closes the dialog. *@
     <form method="dialog" class="modal-backdrop">
-        <button type="submit" tabindex="-1">Close</button>
+        <button type="submit" tabindex="-1">@L["Close"]</button>
     </form>
 </dialog>
 
@@ -136,7 +140,7 @@
     private void OnInput(ChangeEventArgs e)
     {
         _query = e.Value as string ?? string.Empty;
-        _results = ToolCatalog.Search(_query);
+        _results = Tools.Search(_query);
         _active = 0;
     }
 
@@ -178,7 +182,7 @@
     {
         // Closing first gives the focus back; the router then moves it to the tool's heading.
         await (await Module()).InvokeVoidAsync("close", DialogId);
-        Navigation.NavigateTo(tool.Href);
+        Navigation.NavigateTo(Locale.Href(tool.Href));
     }
 
     private void OnClosed()

@@ -1,0 +1,118 @@
+@implements IAsyncDisposable
+@inject Locale Locale
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@* On the English home page only (the bare "/"), for a visitor who has not picked a language yet and whose browser
+   prefers French or Dutch: a banner, in that language, offering the French or Dutch site. Either answer is stored
+   (js/shell.js), so it is asked once; a stored French or Dutch choice then takes "/" straight to "/fr/" or "/nl/"
+   (js/boot.js). No other page is redirected, and crawlers, which store nothing and are not asked, see "/" as it is.
+   Fixed to the bottom of the window: it appears after the app starts without moving the page. Its texts are in the
+   suggested language whatever the page's, so they are written here rather than in a resource file. *@
+@if (_suggested is { } suggestion && OnEnglishHome)
+{
+    <section role="region" aria-label="@suggestion.Region" lang="@suggestion.Code"
+             class="fixed inset-x-4 bottom-4 z-50 flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-xl sm:left-auto sm:max-w-md">
+        <p class="flex items-start gap-2 text-sm">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0 text-primary" />
+            @suggestion.Message
+        </p>
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" lang="en" @onclick="StayAsync">Stay in English</button>
+            <button type="button" class="btn btn-primary btn-sm" @onclick="SwitchAsync">@suggestion.Switch</button>
+        </div>
+    </section>
+}
+
+@code {
+    private sealed record Suggestion(UiLanguage Language, string Code, string Region, string Message, string Switch);
+
+    private static readonly Suggestion French = new(
+        UiLanguage.Fr, "fr", "Langue", "Ce site existe aussi en français.", "Passer en français");
+
+    private static readonly Suggestion Dutch = new(
+        UiLanguage.Nl, "nl", "Taal", "Deze site bestaat ook in het Nederlands.", "Overschakelen naar het Nederlands");
+
+    private IJSObjectReference? _module;
+    private Suggestion? _suggested;
+    private bool _checked;
+
+    private bool OnEnglishHome => Locale.Language == UiLanguage.En && Locale.Page.Length == 0;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Once, the first time the English home page is on screen (the visitor may arrive on another page).
+        if (_checked || !OnEnglishHome)
+        {
+            return;
+        }
+
+        _checked = true;
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/shell.js");
+            if (await _module.InvokeAsync<string?>("storedLanguage") is not null)
+            {
+                return;
+            }
+
+            string browser = await _module.InvokeAsync<string>("browserLanguage");
+            _suggested = browser.StartsWith("fr", StringComparison.OrdinalIgnoreCase) ? French
+                : browser.StartsWith("nl", StringComparison.OrdinalIgnoreCase) ? Dutch
+                : null;
+            if (_suggested is not null)
+            {
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // No suggestion: the switcher in the header is still there.
+        }
+    }
+
+    private async Task SwitchAsync()
+    {
+        if (_suggested is { } suggestion)
+        {
+            await StoreAsync(suggestion.Code);
+            Navigation.NavigateTo(Locale.Alternate(suggestion.Language), forceLoad: true);
+        }
+    }
+
+    private async Task StayAsync()
+    {
+        _suggested = null;
+        await StoreAsync("en");
+    }
+
+    private async Task StoreAsync(string code)
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("storeLanguage", code);
+        }
+    }
+
+    // Shown again on coming back to the home page, until the visitor answers.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is going away.
+        }
+    }
+}

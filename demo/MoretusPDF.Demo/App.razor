@@ -1,6 +1,7 @@
 @using Microsoft.AspNetCore.Components.WebAssembly.Services
 @inject LazyAssemblyLoader AssemblyLoader
 @inject ILogger<App> Logger
+@inject IStringLocalizer<App> L
 
 <Router AppAssembly="typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)" OnNavigateAsync="OnNavigateAsync">
     <Found Context="routeData">
@@ -12,7 +13,7 @@
         <LayoutView Layout="typeof(MainLayout)">
             <div role="status" class="route-loading flex min-h-[40vh] items-center justify-center gap-3 text-base-content/70">
                 <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-                @_loadingLabel&hellip;
+                @(_loadingMarkdown ? L["Loading.Markdown"] : L["Loading.PdfReader"])&hellip;
             </div>
         </LayoutView>
     </Navigating>
@@ -41,13 +42,12 @@
 
     private bool _pdfReaderLoaded;
     private bool _markdownLoaded;
-    private string _loadingLabel = "Loading the PDF reader";
+    private bool _loadingMarkdown;
 
     private async Task OnNavigateAsync(NavigationContext context)
     {
-        // fr/merge is the merge tool too: the language prefix is not part of the tool's route.
-        ToolInfo? tool = ToolCatalog.FindByPath(UiLanguages.PagePath(context.Path));
-        _loadingLabel = tool is { NeedsMarkdown: true, NeedsPdfReader: false } ? "Loading the Markdown parser" : "Loading the PDF reader";
+        ToolInfo? tool = ToolCatalog.FindByPath(context.Path);
+        _loadingMarkdown = tool is { NeedsMarkdown: true, NeedsPdfReader: false };
         if (tool is { NeedsPdfReader: true } && !_pdfReaderLoaded)
         {
             _pdfReaderLoaded = await LoadAsync(PdfReaderAssemblies, "PDF reader", tool);
@@ -69,7 +69,7 @@
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The page still opens; using it then fails with the tool's own message, and the next visit tries again.
-            Logger.LogError(exception, "The {What} for {Tool} could not be loaded.", what, tool.Title);
+            Logger.LogError(exception, "The {What} for {Tool} could not be loaded.", what, tool.Id);
             return false;
         }
     }

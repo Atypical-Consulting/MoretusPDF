@@ -111,4 +111,9 @@ public static class UiLanguages
             _ => (UiLanguage.En, path),
         };
     }
+
+    /// <summary>A duration in whole milliseconds, like <c>Formatting.Milliseconds</c> with the language's separators: "&lt; 1 ms", "84 ms", "1,240 ms" · "1 240 ms" · "1.240 ms".</summary>
+    public static string Milliseconds(UiLanguage language, TimeSpan elapsed) => elapsed.TotalMilliseconds < 1
+        ? "< 1 ms"
+        : elapsed.TotalMilliseconds.ToString("#,0", Numbers(language)) + " ms";
 }

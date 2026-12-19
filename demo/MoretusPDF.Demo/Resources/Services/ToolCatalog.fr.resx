@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Category.Create" xml:space="preserve">
+    <value>Créer</value>
+  </data>
+  <data name="Category.Organize" xml:space="preserve">
+    <value>Organiser</value>
+  </data>
+  <data name="Category.Edit" xml:space="preserve">
+    <value>Modifier</value>
+  </data>
+  <data name="Category.Learn" xml:space="preserve">
+    <value>Apprendre</value>
+  </data>
+  <data name="Invoice.Title" xml:space="preserve">
+    <value>Facture</value>
+  </data>
+  <data name="Invoice.Description" xml:space="preserve">
+    <value>Remplissez un formulaire et voyez le PDF se mettre à jour pendant la saisie. TVA par taux, trois langues, votre logo. Le brouillon reste dans ce navigateur.</value>
+  </data>
+  <data name="Invoice.Action" xml:space="preserve">
+    <value>Créer une facture</value>
+  </data>
+  <data name="Invoice.Keywords" xml:space="preserve">
+    <value>facturation,reçu,devis,tva,formulaire,logo,note</value>
+  </data>
+  <data name="ImagesToPdf.Title" xml:space="preserve">
+    <value>Images en PDF</value>
+  </data>
+  <data name="ImagesToPdf.Description" xml:space="preserve">
+    <value>Transformez des fichiers PNG, JPEG et SVG en un seul PDF, une image par page. Choisissez le format, la marge et l'ajustement ; le SVG reste vectoriel.</value>
+  </data>
+  <data name="ImagesToPdf.Action" xml:space="preserve">
+    <value>Convertir des images</value>
+  </data>
+  <data name="ImagesToPdf.Keywords" xml:space="preserve">
+    <value>photo,image,scan,numérisation,png,jpeg,jpg,svg,convertir,vectoriel,logo</value>
+  </data>
+  <data name="CsvToPdf.Title" xml:space="preserve">
+    <value>CSV en PDF</value>
+  </data>
+  <data name="CsvToPdf.Description" xml:space="preserve">
+    <value>Transformez un CSV collé ou déposé en tableau PDF soigné : séparateur détecté, nombres alignés à droite, en-tête répété sur chaque page.</value>
+  </data>
+  <data name="CsvToPdf.Action" xml:space="preserve">
+    <value>Convertir un CSV</value>
+  </data>
+  <data name="CsvToPdf.Keywords" xml:space="preserve">
+    <value>tableau,tableur,excel,données,tsv,virgule,point-virgule,lignes,colonnes,convertir</value>
+  </data>
+  <data name="Labels.Title" xml:space="preserve">
+    <value>Étiquettes et codes QR</value>
+  </data>
+  <data name="Labels.Description" xml:space="preserve">
+    <value>Imprimez des étiquettes d'adresse, de produit ou de rayon sur planches A4, depuis un CSV ou une liste, avec un code QR facultatif sur chacune. Rien n'est envoyé.</value>
+  </data>
+  <data name="Labels.Action" xml:space="preserve">
+    <value>Créer des étiquettes</value>
+  </data>
+  <data name="Labels.Keywords" xml:space="preserve">
+    <value>étiquette,étiquettes,etiquette,qr,code qr,avery,herma,autocollant,adresse,rayon,code-barres,planche,csv</value>
+  </data>
+  <data name="MailMerge.Title" xml:space="preserve">
+    <value>Publipostage</value>
+  </data>
+  <data name="MailMerge.Description" xml:space="preserve">
+    <value>Créez des lettres ou des certificats personnalisés depuis un CSV : rédigez le texte avec des champs {colonne} et obtenez un PDF, ou un ZIP d'un PDF par personne.</value>
+  </data>
+  <data name="MailMerge.Action" xml:space="preserve">
+    <value>Fusionner un CSV</value>
+  </data>
+  <data name="MailMerge.Keywords" xml:space="preserve">
+    <value>lettres,certificats,attestations,invitations,personnaliser,modèle,lot,csv,zip,noms,masse,champs,fusion</value>
+  </data>
+  <data name="MarkdownToPdf.Title" xml:space="preserve">
+    <value>Markdown en PDF</value>
+  </data>
+  <data name="MarkdownToPdf.Description" xml:space="preserve">
+    <value>Écrivez ou collez du Markdown et obtenez un PDF composé pendant la saisie : titres, listes, liens, tableaux et code. Rien n'est envoyé.</value>
+  </data>
+  <data name="MarkdownToPdf.Action" xml:space="preserve">
+    <value>Écrire du Markdown</value>
+  </data>
+  <data name="MarkdownToPdf.Keywords" xml:space="preserve">
+    <value>md,texte,document,écrire,convertir,readme,notes,tableau,titre,code</value>
+  </data>
+  <data name="Merge.Title" xml:space="preserve">
+    <value>Fusionner des PDF</value>
+  </data>
+  <data name="Merge.Description" xml:space="preserve">
+    <value>Réunissez des fichiers PDF en un seul, dans l'ordre de votre choix, avec un signet par fichier. Un fichier endommagé ne bloque jamais la fusion.</value>
+  </data>
+  <data name="Merge.Action" xml:space="preserve">
+    <value>Fusionner des fichiers</value>
+  </data>
+  <data name="Merge.Keywords" xml:space="preserve">
+    <value>fusion,combiner,joindre,assembler,réunir,concaténer,signets,page de garde</value>
+  </data>
+  <data name="Organize.Title" xml:space="preserve">
+    <value>Organiser les pages</value>
+  </data>
+  <data name="Organize.Description" xml:space="preserve">
+    <value>Réordonnez, pivotez, supprimez et extrayez les pages de vos PDF, ou scindez-en un en plusieurs. Les pages sont copiées entières : liens et signets restent.</value>
+  </data>
+  <data name="Organize.Action" xml:space="preserve">
+    <value>Organiser les pages</value>
+  </data>
+  <data name="Organize.Keywords" xml:space="preserve">
+    <value>réordonner,pivoter,tourner,supprimer,retirer,extraire,scinder,diviser,pages,trier,zip,miniatures</value>
+  </data>
+  <data name="Inspect.Title" xml:space="preserve">
+    <value>Inspecter un PDF</value>
+  </data>
+  <data name="Inspect.Description" xml:space="preserve">
+    <value>Voyez ce que contient un PDF : pages, métadonnées, polices, images, signets. Extrayez son texte ou réparez un fichier endommagé.</value>
+  </data>
+  <data name="Inspect.Action" xml:space="preserve">
+    <value>Inspecter un fichier</value>
+  </data>
+  <data name="Inspect.Keywords" xml:space="preserve">
+    <value>info,métadonnées,texte,extraire,réparer,corriger,endommagé,polices,propriétés,pdf/a</value>
+  </data>
+  <data name="PageLayout.Title" xml:space="preserve">
+    <value>Mise en page</value>
+  </data>
+  <data name="PageLayout.Description" xml:space="preserve">
+    <value>Des mises en page prêtes à imprimer : plusieurs pages par feuille, un livret plié ou chaque page ajustée au format A4 ou Letter. Les pages vectorielles restent nettes.</value>
+  </data>
+  <data name="PageLayout.Action" xml:space="preserve">
+    <value>Mettre en page</value>
+  </data>
+  <data name="PageLayout.Keywords" xml:space="preserve">
+    <value>n-up,livret,imposition,imprimer,impression,a4,letter,pages par feuille,ajuster,redimensionner,papier</value>
+  </data>
+  <data name="Metadata.Title" xml:space="preserve">
+    <value>Métadonnées</value>
+  </data>
+  <data name="Metadata.Description" xml:space="preserve">
+    <value>Consultez le titre, l'auteur, les mots-clés et les dates d'un PDF, modifiez-les ou effacez-les tous. Les pages, les liens et les signets restent intacts.</value>
+  </data>
+  <data name="Metadata.Action" xml:space="preserve">
+    <value>Modifier les métadonnées</value>
+  </data>
+  <data name="Metadata.Keywords" xml:space="preserve">
+    <value>auteur,titre,mots-clés,propriétés,info,effacer,confidentialité,vie privée,xmp,producteur,nettoyer</value>
+  </data>
+  <data name="PageNumbers.Title" xml:space="preserve">
+    <value>Numéros de page</value>
+  </data>
+  <data name="PageNumbers.Description" xml:space="preserve">
+    <value>Numérotez les pages d'un PDF, avec un en-tête et un pied de page si vous le souhaitez : six positions, votre format, votre numéro de départ.</value>
+  </data>
+  <data name="PageNumbers.Action" xml:space="preserve">
+    <value>Numéroter les pages</value>
+  </data>
+  <data name="PageNumbers.Keywords" xml:space="preserve">
+    <value>pagination,en-tête,pied de page,tampon,numéroter,paginer</value>
+  </data>
+  <data name="Watermark.Title" xml:space="preserve">
+    <value>Filigrane et signature</value>
+  </data>
+  <data name="Watermark.Description" xml:space="preserve">
+    <value>Apposez un filigrane texte, une image ou une signature, dessinée ou tapée, sur les pages de votre choix. Une signature visuelle, pas une signature numérique.</value>
+  </data>
+  <data name="Watermark.Action" xml:space="preserve">
+    <value>Ajouter un filigrane ou signer</value>
+  </data>
+  <data name="Watermark.Keywords" xml:space="preserve">
+    <value>signer,signature,tampon,brouillon,confidentiel,logo,cachet,image,filigrane</value>
+  </data>
+  <data name="Gallery.Title" xml:space="preserve">
+    <value>Galerie</value>
+  </data>
+  <data name="Gallery.Description" xml:space="preserve">
+    <value>Six documents, une fonctionnalité chacun : table des matières, colonnes, vecteurs SVG, PDF/A, typographie. Avec le C# qui les a créés.</value>
+  </data>
+  <data name="Gallery.Action" xml:space="preserve">
+    <value>Voir les exemples</value>
+  </data>
+  <data name="Gallery.Keywords" xml:space="preserve">
+    <value>exemples,échantillons,code,source,typographie,svg,pdf/a,table des matières</value>
+  </data>
+</root>

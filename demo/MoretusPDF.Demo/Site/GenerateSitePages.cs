@@ -47,7 +47,10 @@ public sealed class GenerateSitePages : Task
     [Required]
     public ITaskItem[] Routes { get; set; } = Array.Empty<ITaskItem>();
 
-    /// <summary>The SiteLanguage items, the default (index.html's own, no URL prefix) first, each with its Locale (og:locale).</summary>
+    /// <summary>
+    /// The SiteLanguage items, the default (index.html's own, no URL prefix) first, each with its Locale (og:locale) and,
+    /// but the default, its ImageAlt (the share card's og:image:alt; the default language's is <see cref="ImageAlt"/>).
+    /// </summary>
     [Required]
     public ITaskItem[] Languages { get; set; } = Array.Empty<ITaskItem>();
 
@@ -112,6 +115,11 @@ public sealed class GenerateSitePages : Task
         var translations = Translations.ToDictionary(item => item.ItemSpec, StringComparer.Ordinal);
         foreach (ITaskItem language in Languages.Skip(1))
         {
+            if (string.IsNullOrWhiteSpace(language.GetMetadata("ImageAlt")))
+            {
+                Log.LogError($"The SiteLanguage \"{language.ItemSpec}\" has no ImageAlt: the share card needs its text in every language.");
+            }
+
             foreach (ITaskItem route in Routes.Where(route => !translations.ContainsKey(language.ItemSpec + ":" + route.ItemSpec)))
             {
                 Log.LogError($"No SiteRouteText \"{language.ItemSpec}:{route.ItemSpec}\": every route needs its text in every language.");
@@ -189,6 +197,10 @@ public sealed class GenerateSitePages : Task
     private IEnumerable<(string HrefLang, string Url)> Alternates(string path) =>
         Languages.Select(language => (language.ItemSpec, Url(language.ItemSpec, path)))
             .Append(("x-default", Url(DefaultLanguage, path)));
+
+    // The share card's alternative text in a language.
+    private string ImageAltIn(string language) =>
+        language == DefaultLanguage ? ImageAlt : Languages.Single(other => other.ItemSpec == language).GetMetadata("ImageAlt");
 
     private static string HtmlStart(string language) => $"<html lang=\"{language}\">";
 
@@ -289,7 +301,7 @@ public sealed class GenerateSitePages : Task
             $"<meta property=\"og:image\" content=\"{Html(SiteUrl + Image)}\" />",
             $"<meta property=\"og:image:width\" content=\"{ImageWidth}\" />",
             $"<meta property=\"og:image:height\" content=\"{ImageHeight}\" />",
-            $"<meta property=\"og:image:alt\" content=\"{Html(ImageAlt)}\" />",
+            $"<meta property=\"og:image:alt\" content=\"{Html(ImageAltIn(language))}\" />",
             "<meta name=\"twitter:card\" content=\"summary_large_image\" />");
     }
 

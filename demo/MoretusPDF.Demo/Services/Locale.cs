@@ -47,4 +47,7 @@ public sealed class Locale(NavigationManager navigation)
 
     /// <inheritdoc cref="UiLanguages.Date"/>
     public string Date(DateOnly date) => UiLanguages.Date(Language, date);
+
+    /// <inheritdoc cref="UiLanguages.Milliseconds"/>
+    public string Milliseconds(TimeSpan elapsed) => UiLanguages.Milliseconds(Language, elapsed);
 }

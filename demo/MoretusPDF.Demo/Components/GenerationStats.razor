@@ -1,4 +1,6 @@
 @using MoretusPDF.Demo.Documents.Generation
+@inject Locale Locale
+@inject IStringLocalizer<GenerationStats> L
 
 @* What one generation produced: time, size, pages and the start of its SHA-256 (the determinism guarantee). *@
 @if (Result is { } result)
@@ -6,22 +8,22 @@
     <div class="@Class" data-testid="generation-stats">
         <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-box border border-base-300 bg-base-300 text-sm sm:grid-cols-4">
             <div class="bg-base-100 px-3 py-2">
-                <dt class="text-xs text-base-content/60">@TimeLabel</dt>
-                <dd class="font-semibold tabular-nums">@Formatting.Milliseconds(result.Elapsed)</dd>
+                <dt class="text-xs text-base-content/60">@Time</dt>
+                <dd class="font-semibold tabular-nums">@Locale.Milliseconds(result.Elapsed)</dd>
             </div>
             <div class="bg-base-100 px-3 py-2">
-                <dt class="text-xs text-base-content/60">Size</dt>
-                <dd class="font-semibold tabular-nums">@Formatting.Bytes(result.Size)</dd>
+                <dt class="text-xs text-base-content/60">@L["Size"]</dt>
+                <dd class="font-semibold tabular-nums">@Locale.Bytes(result.Size)</dd>
             </div>
             <div class="bg-base-100 px-3 py-2">
-                <dt class="text-xs text-base-content/60">Pages</dt>
-                <dd class="font-semibold tabular-nums">@Formatting.Count(result.PageCount)</dd>
+                <dt class="text-xs text-base-content/60">@L["Pages"]</dt>
+                <dd class="font-semibold tabular-nums">@Locale.Integer(result.PageCount)</dd>
             </div>
             <div class="bg-base-100 px-3 py-2">
                 <dt class="text-xs text-base-content/60">SHA-256</dt>
                 @* h-5 like its neighbours: the tooltip wrapper would add half a pixel, and the placeholder must match. *@
                 <dd class="h-5">
-                    <Tooltip Text="Same input, same bytes — MoretusPDF output is deterministic" Placement="Placement.Left">
+                    <Tooltip Text="@L["Tooltip"]" Placement="Placement.Left">
                         <code class="font-mono text-[0.8125rem] font-semibold" title="@result.Sha256Hex"
                               tabindex="0">@result.Sha256Hex[..Math.Min(12, result.Sha256Hex.Length)]</code>
                     </Tooltip>
@@ -30,7 +32,7 @@
         </dl>
         <p class="mt-1.5 flex items-center gap-1.5 text-xs text-base-content/60">
             <UiIcon Name="check" Class="size-3.5 shrink-0 text-success" />
-            Same input, same bytes: MoretusPDF output is deterministic.
+            @L["Caption"]
         </p>
     </div>
 }
@@ -39,18 +41,18 @@ else if (Placeholder)
     @* The same grid before the first run, so the result takes its place without moving the page. *@
     <div class="@Class" data-testid="generation-stats-placeholder">
         <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-box border border-dashed border-base-300 bg-base-300/60 text-sm sm:grid-cols-4">
-            @foreach (string label in (string[])[TimeLabel, "Size", "Pages", "SHA-256"])
+            @foreach (string label in (string[])[Time, L["Size"], L["Pages"], "SHA-256"])
             {
                 <div class="bg-base-100 px-3 py-2">
                     <dt class="text-xs text-base-content/60">@label</dt>
-                    <dd class="font-semibold text-base-content/60"><span aria-hidden="true">—</span><span class="sr-only">not measured yet</span></dd>
+                    <dd class="font-semibold text-base-content/60"><span aria-hidden="true">—</span><span class="sr-only">@L["NotMeasured"]</span></dd>
                 </div>
             }
         </dl>
         @* The same caption as the result (it holds for any run), so both take exactly the same height at every width. *@
         <p class="mt-1.5 flex items-center gap-1.5 text-xs text-base-content/60">
             <UiIcon Name="check" Class="size-3.5 shrink-0 text-success" />
-            Same input, same bytes: MoretusPDF output is deterministic.
+            @L["Caption"]
         </p>
     </div>
 }
@@ -59,10 +61,13 @@ else if (Placeholder)
     /// <summary>The generation to describe; nothing renders while null.</summary>
     [Parameter] public GenerationResult? Result { get; set; }
 
-    [Parameter] public string TimeLabel { get; set; } = "Generated in";
+    /// <summary>The time's label; by default "Generated in" in the page's language.</summary>
+    [Parameter] public string? TimeLabel { get; set; }
 
     [Parameter] public string? Class { get; set; }
 
     /// <summary>Before the first result, show the empty grid (dashes) instead of nothing.</summary>
     [Parameter] public bool Placeholder { get; set; }
+
+    private string Time => TimeLabel ?? L["Time"];
 }

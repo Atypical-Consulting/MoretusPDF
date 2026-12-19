@@ -56,7 +56,7 @@ public sealed class Workspace
         ArgumentNullException.ThrowIfNull(tool);
         if (!tool.AcceptsMediaType(file.MediaType))
         {
-            throw new ArgumentException($"{tool.Title} does not take {file.MediaType} files.", nameof(tool));
+            throw new ArgumentException($"The {tool.Id} tool does not take {file.MediaType} files.", nameof(tool));
         }
 
         if (Size + file.Size > Capacity)

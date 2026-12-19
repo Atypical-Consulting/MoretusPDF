@@ -15,4 +15,7 @@
   <data name="Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="NewTab" xml:space="preserve">
+    <value>(opens in a new tab)</value>
+  </data>
 </root>

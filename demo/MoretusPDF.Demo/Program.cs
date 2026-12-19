@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Resources;
 using DaisyBlazor;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -19,6 +20,15 @@ builder.Services.AddScoped<Workspace>();
 // The interface language: strings from Resources/*.resx (IStringLocalizer), numbers and dates from Locale.
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddScoped<Locale>();
+// The tools' names, descriptions and keywords (Services/ToolTexts.cs): in the interface language, and in English, which
+// the palette's search matches too. Read once the culture below is set.
+builder.Services.AddScoped(_ =>
+{
+    ResourceManager resources = new("MoretusPDF.Demo.Resources.Services.ToolCatalog", typeof(App).Assembly);
+    return new ToolTexts(
+        key => resources.GetString(key, CultureInfo.CurrentUICulture) ?? key,
+        key => resources.GetString(key, CultureInfo.InvariantCulture) ?? key);
+});
 
 // MoretusPDF has no built-in font: the app downloads its own. Nothing font-related runs before the first render:
 // MainLayout starts the download once it is on screen, and pages wait for FontStatus before generating.

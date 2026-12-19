@@ -2,6 +2,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject PdfInterop Interop
+@inject Locale Locale
+@inject IStringLocalizer<PageThumbnails> L
 
 @* A grid of page thumbnails for a PDF, drawn by pdf.js. pdf.js and ./js/thumbnails.js are fetched when the first
    document is opened (never at startup), and a page is only drawn when it nears the viewport.
@@ -11,14 +13,14 @@
    pages (or the focused one), R / Shift+R rotate, Delete removes. *@
 @if (_error is not null)
 {
-    <ProblemAlert Title="The pages could not be shown" Message="@_error" />
+    <ProblemAlert Title="@L["Error.Title"]" Message="@_error" />
 }
 else if (Pdf is null)
 {
 }
 else if (_list is null)
 {
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4" aria-busy="true" aria-label="Loading pages">
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4" aria-busy="true" aria-label="@L["Loading"]">
         @for (int i = 0; i < 4; i++)
         {
             <div class="skeleton aspect-[1/1.414] w-full"></div>
@@ -27,13 +29,15 @@ else if (_list is null)
 }
 else
 {
-    <p class="sr-only" role="status">@_list.Count pages, @_list.Selection.Count selected</p>
-    <ul @ref="_grid" id="@_id" role="listbox" aria-multiselectable="true" aria-label="Pages"
+    <p class="sr-only" role="status">@(L["Status", Locale.Integer(_list.Count), Locale.Integer(_list.Selection.Count)])</p>
+    <ul @ref="_grid" id="@_id" role="listbox" aria-multiselectable="true" aria-label="@L["Pages"]"
         class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
         @foreach ((PageState pg, int position) in _list.Pages.Select((pg, index) => (pg, index + 1)))
         {
             bool selected = _list.IsSelected(pg.SourcePage);
-            string label = $"Page {position} of {_list.Count}";
+            string number = Locale.Integer(position);
+            string count = Locale.Integer(_list.Count);
+            string label = L["Page", number, count];
             <li @key="pg.SourcePage" id="@ItemId(pg.SourcePage)" role="option" aria-selected="@(selected ? "true" : "false")" aria-label="@label"
                 tabindex="@(pg.SourcePage == FocusPage ? 0 : -1)" draggable="true"
                 class="@($"group relative flex cursor-pointer flex-col items-center gap-1 rounded-box border-2 p-2 outline-none focus-visible:ring-2 focus-visible:ring-primary {(selected ? "border-primary bg-primary/10" : "border-base-300 bg-base-200")} {(_dropTarget == pg.SourcePage ? "ring-2 ring-secondary" : "")}")"
@@ -47,15 +51,15 @@ else
                 </div>
                 <span class="text-xs tabular-nums text-base-content/70" aria-hidden="true">@position</span>
                 <div class="absolute right-1 top-1 flex gap-0.5 rounded-field bg-base-100/90 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100">
-                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} left")"
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@(L["RotateLeft", number, count])"
                             @onclick="() => RotateAsync([pg.SourcePage], -90)" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="rotate-left" />
                     </button>
-                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@($"Rotate {label.ToLowerInvariant()} right")"
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square" aria-label="@(L["RotateRight", number, count])"
                             @onclick="() => RotateAsync([pg.SourcePage], 90)" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="rotate-right" />
                     </button>
-                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square text-error" aria-label="@($"Delete {label.ToLowerInvariant()}")"
+                    <button type="button" tabindex="-1" class="btn btn-ghost btn-xs btn-square text-error" aria-label="@(L["Delete", number, count])"
                             @onclick="() => DeleteAsync([pg.SourcePage])" @onclick:stopPropagation @onkeydown="KeyIgnored" @onkeydown:stopPropagation>
                         <UiIcon Name="trash" />
                     </button>
@@ -143,7 +147,7 @@ else
                 }
                 catch (JSException)
                 {
-                    _error = "This file is not a PDF the browser can read, or it is damaged.";
+                    _error = L["Error.Unreadable"];
                 }
             }
             while (!ReferenceEquals(Pdf, _openedPdf));

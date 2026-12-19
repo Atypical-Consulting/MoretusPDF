@@ -1,25 +1,26 @@
 @implements IDisposable
 @inject PdfInterop Interop
+@inject IStringLocalizer<CopyButton> L
 
 @* Copies Text to the clipboard and says so for two seconds ("Copied"), in the button and to screen readers. *@
 <button type="button" class="@Class" @onclick="CopyAsync" aria-label="@(_state == CopyState.Idle ? AriaLabel : null)">
     @if (_state == CopyState.Copied)
     {
         <UiIcon Name="check" Class="size-4 shrink-0 text-success" />
-        <span>Copied</span>
+        <span>@L["Copied"]</span>
     }
     else if (_state == CopyState.Failed)
     {
         <UiIcon Name="alert" Class="size-4 shrink-0 text-error" />
-        <span>Copy failed</span>
+        <span>@L["Failed"]</span>
     }
     else
     {
         <UiIcon Name="copy" />
-        <span class="@(ShowLabel ? LabelClass : "sr-only")">@Label</span>
+        <span class="@(ShowLabel ? LabelClass : "sr-only")">@(Label ?? L["Copy"])</span>
     }
 </button>
-<span class="sr-only" role="status">@(_state switch { CopyState.Copied => "Copied to the clipboard", CopyState.Failed => "The browser refused to copy: select the text and copy it by hand", _ => string.Empty })</span>
+<span class="sr-only" role="status">@(_state switch { CopyState.Copied => L["Status.Copied"], CopyState.Failed => L["Status.Failed"], _ => string.Empty })</span>
 
 @code {
     private enum CopyState { Idle, Copied, Failed }
@@ -30,7 +31,8 @@
     /// <summary>The text to copy.</summary>
     [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
 
-    [Parameter] public string Label { get; set; } = "Copy";
+    /// <summary>The visible label; by default "Copy" in the page's language.</summary>
+    [Parameter] public string? Label { get; set; }
 
     /// <summary>Accessible name while idle, when the visible label is not specific enough (e.g. "Copy the install command").</summary>
     [Parameter] public string? AriaLabel { get; set; }

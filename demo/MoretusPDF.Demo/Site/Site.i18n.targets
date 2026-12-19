@@ -7,6 +7,7 @@
        (Site/SiteRoutes.cs) and the publish writes fr/merge.html, nl/merge.html... from them (Site/GenerateSitePages.cs).
        SiteShellText: "<language>:<key>", the Text replacing an element of wwwroot/index.html marked data-shell="<key>"
        (its text), data-shell-title="<key>" (its title) or data-shell-label="<key>" (its aria-label).
+       SiteLanguage ImageAlt: the share card's og:image:alt in that language (English: SiteImageAlt in Site.targets).
 
        French: "vous", and a no-break space (&#xA0;) before a colon. Dutch: "je". Product names, file formats and code
        stay in English; "PDF" is written in capitals in both languages (Dutch plural "PDF's"). -->
@@ -162,6 +163,13 @@
                    Description="Zes PDF-documenten, elk met één functie van MoretusPDF. Kies er een om hem hier in je browser te maken en lees daarna de C#-broncode die hem heeft gemaakt."
                    Heading="Galerij"
                    Lead="Zes documenten, elk met één functie. Kies er een om hem hier te maken en lees daarna de C# die hem heeft gemaakt." />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SiteLanguage Update="fr"
+                  ImageAlt="MoretusPDF&#xA0;: génération de PDF déterministe pour .NET, avec une API fluide de style QuestPDF. Une planche technique montre du code C# devenir des octets PDF." />
+    <SiteLanguage Update="nl"
+                  ImageAlt="MoretusPDF: deterministische PDF-generatie voor .NET, met een vloeiende API in QuestPDF-stijl. Een technische tekening toont C#-code die PDF-bytes wordt." />
   </ItemGroup>
 
   <ItemGroup>

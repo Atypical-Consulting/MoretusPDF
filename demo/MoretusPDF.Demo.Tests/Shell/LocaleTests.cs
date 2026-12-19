@@ -122,4 +122,23 @@ public sealed class LocaleTests
     [Fact]
     public void French_groups_with_a_narrow_no_break_space() =>
         Assert.Equal($"12{Nnbsp}345", UiLanguages.Integer(UiLanguage.Fr, 12_345));
+
+    [Theory]
+    [InlineData(UiLanguage.En, 0.4, "< 1 ms")]
+    [InlineData(UiLanguage.En, 84.2, "84 ms")]
+    [InlineData(UiLanguage.En, 1240, "1,240 ms")]
+    [InlineData(UiLanguage.Fr, 1240, "1 240 ms")]
+    [InlineData(UiLanguage.Nl, 1240, "1.240 ms")]
+    public void Durations_are_whole_milliseconds(UiLanguage language, double milliseconds, string expected) =>
+        Assert.Equal(expected, UiLanguages.Milliseconds(language, TimeSpan.FromMilliseconds(milliseconds)));
+
+    [Fact]
+    public void English_durations_match_the_invariant_formatting()
+    {
+        foreach (double milliseconds in (double[])[0, 0.5, 1, 84.6, 999.5, 12345.4])
+        {
+            TimeSpan elapsed = TimeSpan.FromMilliseconds(milliseconds);
+            Assert.Equal(MoretusPDF.Demo.Documents.Generation.Formatting.Milliseconds(elapsed), UiLanguages.Milliseconds(UiLanguage.En, elapsed));
+        }
+    }
 }
