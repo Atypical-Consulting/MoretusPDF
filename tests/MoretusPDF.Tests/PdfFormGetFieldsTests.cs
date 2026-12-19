@@ -1,3 +1,5 @@
+using MoretusPDF.Fluent;
+using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.AcroForms.Fields;
@@ -119,5 +121,32 @@ public sealed class PdfFormGetFieldsTests
         Assert.Throws<ArgumentNullException>(() => PdfForm.GetFields(null!));
         Assert.Throws<InvalidDataException>(() => PdfForm.GetFields("not a pdf"u8.ToArray()));
         Assert.Throws<NotSupportedException>(() => PdfForm.GetFields(Assets.Read("Corpus/encrypted-aes256-nouserpw.pdf")));
+    }
+
+    [Fact]
+    public void An_encrypted_generated_form_reads_with_its_password_and_fill_refuses_it()
+    {
+        DocumentOperation.Encryption256Bit encryption = new() { UserPassword = "u", OwnerPassword = "o" };
+        byte[] encrypted = Document.Create(container => container.Page(page =>
+        {
+            page.Size(300, 200);
+            page.Margin(20);
+            page.Content().Column(column =>
+            {
+                column.Item().TextField("name").Value("Jane Doe");
+                column.Item().CheckBox("consent").Checked();
+            });
+        }))
+        .WithMetadata(new DocumentMetadata { TimeProvider = new FixedClock(Typography.Now) })
+        .WithSettings(new DocumentSettings { Encryption = encryption })
+        .GeneratePdf();
+
+        byte[] decrypted = Assets.SaveEncrypted("form-encrypted.pdf", encrypted, "u");
+
+        Dictionary<string, string?> values = PdfForm.GetFields(decrypted).ToDictionary(field => field.Name, field => field.Value);
+        Assert.Equal("Jane Doe", values["name"]);
+        Assert.Equal("Yes", values["consent"]);
+        Assert.Throws<NotSupportedException>(() => PdfForm.GetFields(encrypted));
+        Assert.Throws<NotSupportedException>(() => PdfForm.Fill(encrypted, new Dictionary<string, string> { ["name"] = "x" }));
     }
 }

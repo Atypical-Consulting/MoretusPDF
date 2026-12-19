@@ -403,4 +403,35 @@ public sealed class OutputPdfATests
         Assert.DoesNotContain("ZapfDingbats", text, StringComparison.Ordinal);
         Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
     }
+
+    [Fact]
+    public void A_PDFA_3B_form_with_an_attachment_keeps_the_form_and_the_file()
+    {
+        DocumentSettings settings = new()
+        {
+            PDFA_Conformance = PDFA_Conformance.PDFA_3B,
+            Attachments = { new() { Key = "data.xml", Content = Encoding.UTF8.GetBytes("<data/>"), MimeType = "text/xml" } },
+        };
+        byte[] pdf = Document.Create(container => container.Page(page =>
+        {
+            page.Size(300, 200);
+            page.Margin(20);
+            page.DefaultTextStyle(style => style.FontFamily("Roboto"));
+            page.Content().Column(column =>
+            {
+                column.Item().Section("top").TextField("name").Value("Jane Doe");
+                column.Item().Hyperlink("https://example.com").Text("Link");
+            });
+        }))
+        .WithMetadata(new DocumentMetadata { TimeProvider = new FixedClock(Typography.Now) })
+        .WithSettings(settings)
+        .GeneratePdf();
+        Assets.Save("pdfa-3b-form-attachment.pdf", pdf);
+
+        string text = Encoding.Latin1.GetString(pdf);
+        Assert.Matches(@"/Type /Catalog [^\n]*/Names [^\n]*/AcroForm [^\n]*/AF ", text);
+        Assert.Contains("/EmbeddedFiles", text, StringComparison.Ordinal);
+        Assert.Equal("Jane Doe", Assert.Single(Operations.PdfForm.GetFields(pdf)).Value);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "3b"));
+    }
 }
