@@ -10,6 +10,9 @@ internal enum FieldKind
     RadioButton,
     ComboBox,
     ListBox,
+
+    /// <summary>A signature field (<c>/FT /Sig</c>), written empty: it has no value until it is signed.</summary>
+    Signature,
 }
 
 /// <summary>The quadding (<c>/Q</c>) of a text field: the values are the PDF codes.</summary>
@@ -77,6 +80,7 @@ internal sealed class FieldDefinition(FieldKind kind, string name)
         FieldKind.CheckBox => "check box",
         FieldKind.RadioButton => "radio button",
         FieldKind.ComboBox => "combo box",
+        FieldKind.Signature => "signature field",
         _ => "list box",
     };
 
@@ -102,8 +106,8 @@ internal sealed class FieldDefinition(FieldKind kind, string name)
 
 /// <summary>
 /// A form field leaf. It takes the width it is given and the height of its content: one line of its
-/// font plus 2 pt padding at the top and bottom (three lines for a multi-line text field, four for a
-/// list box); a check box or a radio button is a square of its font size. A field squeezed by a
+/// font plus 2 pt padding at the top and bottom (three lines for a multi-line text field or a
+/// signature field, four for a list box); a check box or a radio button is a square of its font size. A field squeezed by a
 /// height constraint takes that height, down to its font size (half of it for a button); below that
 /// it moves to the next page. Drawing records a widget on the canvas, in page coordinates.
 /// </summary>
@@ -143,6 +147,7 @@ internal sealed class FormFieldElement(FieldDefinition definition) : Element
         {
             FieldKind.ListBox => 4,
             FieldKind.Text when Definition.IsMultiline => 3,
+            FieldKind.Signature => 3,
             _ => 1,
         };
         float natural = (lines * font.LineHeight) + Padding;

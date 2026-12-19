@@ -18,7 +18,7 @@
   </data>
   <data name="Notice.Signature.Strong" xml:space="preserve">
     <value>not a digital signature</value>
-    <comment>In bold.</comment>
+    <comment>In bold, a link to the Digital signatures page (/sign), which checks real ones.</comment>
   </data>
   <data name="Notice.Signature.After" xml:space="preserve">
     <value>and proves nothing about who signed.</value>

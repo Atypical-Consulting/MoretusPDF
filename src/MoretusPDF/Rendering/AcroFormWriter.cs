@@ -203,6 +203,7 @@ internal sealed class AcroFormWriter
         {
             FieldKind.Text => "/FT /Tx",
             FieldKind.ComboBox or FieldKind.ListBox => "/FT /Ch",
+            FieldKind.Signature => "/FT /Sig",
             _ => "/FT /Btn",
         });
         entries.Append(" /T ").Append(TextString(node.PartialName));
@@ -221,6 +222,12 @@ internal sealed class AcroFormWriter
         if (flags != 0)
         {
             entries.Append(CultureInfo.InvariantCulture, $" /Ff {flags}");
+        }
+
+        // An empty signature field has no /V (signing adds it) and no /DA: its appearance draws no text.
+        if (definition.Kind is FieldKind.Signature)
+        {
+            return entries.ToString();
         }
 
         string? value = node.Value;
@@ -305,6 +312,7 @@ internal sealed class AcroFormWriter
             FieldKind.Text => [(string.Empty, FormAppearance.Text(resources, widget.Style, widget.FontSize, width, height, field.Value, field.Alignment, field.IsMultiline))],
             FieldKind.ComboBox => [(string.Empty, FormAppearance.Text(resources, widget.Style, widget.FontSize, width, height, field.Value, FieldAlignment.Left, multiline: false))],
             FieldKind.ListBox => [(string.Empty, ListAppearance(resources, field, widget))],
+            FieldKind.Signature => [(string.Empty, FormAppearance.Signature(width, height, color))],
             FieldKind.CheckBox => [(widget.Definition.ExportValue, FormAppearance.CheckBox(width, height, color, on: true)), (Off, FormAppearance.CheckBox(width, height, color, on: false))],
             _ => [(widget.Definition.ExportValue, FormAppearance.RadioButton(width, height, color, on: true)), (Off, FormAppearance.RadioButton(width, height, color, on: false))],
         };

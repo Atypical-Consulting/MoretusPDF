@@ -203,4 +203,32 @@ public sealed class IntegrationReadmeTests
         Assert.Equal("Off", values["consent"]);
         Assert.Equal("premium", values["plan"]);
     }
+
+    [Fact]
+    public void The_signature_snippet_behaves_as_documented()
+    {
+        // The README's document, through the test page helper; the README's TimeProvider.System is a fixed clock here.
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().Text("Approved by the board.");
+            column.Item().Width(200).Height(60).SignatureField("Approval");
+        }));
+
+        using System.Security.Cryptography.X509Certificates.X509Certificate2 certificate = TestCertificates.Rsa(2048);
+        byte[] signed = PdfSigner.Sign(pdf, new SignatureOptions
+        {
+            Certificate = certificate,
+            TimeProvider = new FixedClock(Typography.Now),
+            FieldName = "Approval",
+            Reason = "Approved",
+            Location = "Brussels",
+        });
+        Assets.Save("integration-readme-signed.pdf", signed);
+        PdfValidation.PdfSig(System.IO.Path.Combine(Assets.OutputDirectory, "integration-readme-signed.pdf"), 1);
+
+        Assert.True(signed.AsSpan().StartsWith(pdf));
+        FormField field = Assert.Single(PdfForm.GetFields(signed));
+        Assert.Equal(FormFieldType.Signature, field.Type);
+        Assert.Equal("Approval", field.Name);
+    }
 }

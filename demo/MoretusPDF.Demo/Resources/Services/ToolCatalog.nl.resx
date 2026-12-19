@@ -204,6 +204,18 @@
   <data name="Forms.Keywords" xml:space="preserve">
     <value>formulier,invullen,velden,acroform,selectievakje,keuzerondje,platmaken</value>
   </data>
+  <data name="Sign.Title" xml:space="preserve">
+    <value>Digitale handtekeningen</value>
+  </data>
+  <data name="Sign.Description" xml:space="preserve">
+    <value>Controleer de digitale handtekeningen van een PDF: ondertekenaar, certificaat, ondertekend bereik en handtekeningwaarde. In deze browser: er wordt niets geüpload.</value>
+  </data>
+  <data name="Sign.Action" xml:space="preserve">
+    <value>Handtekeningen controleren</value>
+  </data>
+  <data name="Sign.Keywords" xml:space="preserve">
+    <value>handtekening,digitale handtekening,elektronische handtekening,pades,certificaat,controleren,verifiëren,x509,cms</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerij</value>
   </data>

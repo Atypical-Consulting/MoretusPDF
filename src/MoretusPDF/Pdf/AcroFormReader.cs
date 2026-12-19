@@ -208,6 +208,25 @@ internal sealed class AcroFormReader
 
     /// <summary>The page objects, in page order (only read when the document has a form).</summary>
     public IEnumerable<IndirectReference> PageReferences => pages.Where(page => page.Value > 0).OrderBy(page => page.Value).Select(page => page.Key);
+
+    /// <summary>
+    /// True when the document is certified with no changes allowed: the catalog's <c>/Perms /DocMDP</c>
+    /// signature has a <c>/DocMDP</c> reference whose <c>/TransformParams /P</c> is 1.
+    /// </summary>
+    public bool ForbidsChanges()
+    {
+        if (Resolve(Catalog.Data.GetValueOrDefault("Perms")) is not DictionaryToken permissions
+            || Resolve(permissions.Data.GetValueOrDefault("DocMDP")) is not DictionaryToken signature
+            || Resolve(signature.Data.GetValueOrDefault("Reference")) is not ArrayToken references)
+        {
+            return false;
+        }
+
+        return references.Data.Select(Resolve).OfType<DictionaryToken>().Any(reference =>
+            Resolve(reference.Data.GetValueOrDefault("TransformMethod")) is NameToken { Data: "DocMDP" }
+            && Resolve(reference.Data.GetValueOrDefault("TransformParams")) is DictionaryToken parameters
+            && Resolve(parameters.Data.GetValueOrDefault("P")) is NumericToken { Long: 1 });
+    }
 }
 
 /// <summary>A widget annotation of a field: its object, its dictionary and its 1-based page number, if any page lists it.</summary>

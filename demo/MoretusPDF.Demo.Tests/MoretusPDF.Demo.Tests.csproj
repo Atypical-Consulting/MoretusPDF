@@ -5,6 +5,8 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="PdfPig" />
+    <!-- An independent CMS verifier for the /sign page's sample (the app itself reads CMS with AsnReader only). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <ProjectReference Include="../MoretusPDF.Demo.Documents/MoretusPDF.Demo.Documents.csproj" />
     <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
     <!-- The very font files the web app serves. -->

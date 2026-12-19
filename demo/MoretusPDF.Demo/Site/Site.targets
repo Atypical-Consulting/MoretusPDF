@@ -117,6 +117,11 @@
                Description="Fill the fields of a PDF form: text, check boxes, radio buttons and lists, then flatten it if you like. It runs in your browser: nothing is uploaded."
                Heading="Fill PDF forms"
                Lead="Drop a PDF form, fill its fields and download it, filled or flattened into plain page content. It all runs in your browser: nothing is uploaded." />
+    <SiteRoute Include="/sign"
+               Title="Verify PDF digital signatures · MoretusPDF Studio"
+               Description="Check the digital signatures of a PDF: signer, certificate, signed range, document digest and signature value, verified in your browser. Nothing is uploaded."
+               Heading="Digital signatures"
+               Lead="Drop a signed PDF to check its signatures: who signed, what each one covers and whether the file changed since. It all runs in your browser: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

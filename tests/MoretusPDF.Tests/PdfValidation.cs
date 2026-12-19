@@ -723,6 +723,41 @@ internal static partial class PdfValidation
     /// <summary>The qpdf executable on PATH, or null.</summary>
     public static string? QpdfPath { get; } = FindOnPath(OperatingSystem.IsWindows() ? "qpdf.exe" : "qpdf");
 
+    /// <summary>poppler's pdfsig: MORETUS_PDFSIG, else pdfsig on PATH; null when absent.</summary>
+    public static string? PdfSigPath => Environment.GetEnvironmentVariable("MORETUS_PDFSIG") is { Length: > 0 } configured
+        ? configured
+        : FindOnPath(OperatingSystem.IsWindows() ? "pdfsig.exe" : "pdfsig");
+
+    /// <summary>
+    /// Runs poppler's <c>pdfsig</c> on the saved file and requires it to find exactly
+    /// <paramref name="expected"/> signatures, each reported "Signature is Valid" (the certificate
+    /// chain is not checked: test certificates are self-signed). Without pdfsig this one check is
+    /// left out and the calling test goes on (it is not skipped, so its other assertions still run
+    /// where poppler is absent, as on Windows), or it fails when MORETUS_REQUIRE_PDFSIG=1, as CI sets it on Linux.
+    /// </summary>
+    public static void PdfSig(string path, int expected)
+    {
+        if (PdfSigPath is not string pdfsig)
+        {
+            Assert.False(Environment.GetEnvironmentVariable("MORETUS_REQUIRE_PDFSIG") == "1", "pdfsig is required (MORETUS_REQUIRE_PDFSIG=1) but is not on PATH");
+            return;
+        }
+
+        ProcessStartInfo start = new(pdfsig) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        start.ArgumentList.Add("-nocert");
+        start.ArgumentList.Add(path);
+        using Process process = Process.Start(start)!;
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        Assert.True(process.WaitForExit(TimeSpan.FromMinutes(1)), "pdfsig timed out");
+        string output = stdout.Result + stderr.Result;
+        // pdfsig also lists an empty signature field, as "The signature form field is not signed".
+        int signatures = Regex.Count(output, @"^Signature #\d+:", RegexOptions.Multiline)
+            - Regex.Count(output, "The signature form field is not signed", RegexOptions.None);
+        int valid = Regex.Count(output, "Signature is Valid", RegexOptions.None);
+        Assert.True(signatures == expected && valid == expected, $"pdfsig found {signatures} signature(s), {valid} valid, expected {expected}:\n{output}");
+    }
+
     /// <summary>
     /// The attachment keys <c>qpdf --list-attachments</c> reports for the file at <paramref name="path"/>, in its order.
     /// Without qpdf the test is skipped, or fails when MORETUS_REQUIRE_QPDF=1.

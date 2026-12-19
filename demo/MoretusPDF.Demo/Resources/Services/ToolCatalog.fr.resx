@@ -204,6 +204,18 @@
   <data name="Forms.Keywords" xml:space="preserve">
     <value>formulaire,remplir,champs,acroform,case à cocher,bouton radio,aplatir</value>
   </data>
+  <data name="Sign.Title" xml:space="preserve">
+    <value>Signatures numériques</value>
+  </data>
+  <data name="Sign.Description" xml:space="preserve">
+    <value>Vérifiez les signatures numériques d'un PDF : signataire, certificat, plage signée et valeur de la signature. Vérifié dans ce navigateur : rien n'est envoyé.</value>
+  </data>
+  <data name="Sign.Action" xml:space="preserve">
+    <value>Vérifier les signatures</value>
+  </data>
+  <data name="Sign.Keywords" xml:space="preserve">
+    <value>signature,signature numérique,signature électronique,pades,certificat,vérifier,x509,cms</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerie</value>
   </data>

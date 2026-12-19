@@ -11,6 +11,7 @@
     <PackageReference Include="PdfPig" />
     <PackageReference Include="PDFtoImage" />
     <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <ProjectReference Include="../../src/MoretusPDF/MoretusPDF.csproj" />
     <None Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" />

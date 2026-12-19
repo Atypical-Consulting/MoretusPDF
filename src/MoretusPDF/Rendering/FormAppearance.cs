@@ -167,6 +167,58 @@ internal static class FormAppearance
         return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content.ToString()));
     }
 
+    /// <summary>
+    /// The appearance of an empty signature field: a 0.5 pt border in <paramref name="color"/> just inside the box, and
+    /// nothing else (no font, no text). Signing replaces it with the appearance of the signature.
+    /// </summary>
+    public static FieldAppearance Signature(float width, float height, PdfColor color)
+    {
+        string content = string.Create(CultureInfo.InvariantCulture, $"q\n{color.Operands} RG\n0.5 w\n0.25 0.25 {Num(Math.Max(0, width - 0.5))} {Num(Math.Max(0, height - 0.5))} re\nS\nQ\n");
+        return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content));
+    }
+
+    /// <summary>
+    /// The appearance of a signed signature field: the 0.5 pt border of <see cref="Signature"/> in the text colour, then
+    /// <paramref name="lines"/>, one per line from the top, 2 pt inside every edge, at the largest size from 10 pt down to
+    /// 4 pt (in steps of 0.5 pt) at which every line fits, clipped to the box inset by 1 pt. The fonts are registered in
+    /// <paramref name="resources"/>, which the appearance's <c>/Resources</c> must be written from.
+    /// </summary>
+    public static FieldAppearance SignedSignature(DocumentResources resources, ResolvedStyle style, float width, float height, IReadOnlyList<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        ArgumentNullException.ThrowIfNull(lines);
+        ResolvedStyle sized = Sized(style, 4);
+        for (int step = 0; step <= 12; step++)
+        {
+            ResolvedStyle candidate = Sized(style, 10 - (step * 0.5f));
+            if (lines.Count * candidate.LineHeight <= height - (2 * Padding)
+                && lines.All(line => candidate.Shape(line).Sum(piece => piece.Width) <= width - (2 * Padding)))
+            {
+                sized = candidate;
+                break;
+            }
+        }
+
+        Canvas canvas = new(resources, height);
+        float top = Padding;
+        foreach (string line in lines)
+        {
+            DrawRun(canvas, sized, Padding, top + sized.Ascent, line.ReplaceLineEndings(" "));
+            top += sized.LineHeight;
+        }
+
+        byte[] drawing = canvas.ToBytes();
+        string open = string.Create(
+            CultureInfo.InvariantCulture,
+            $"q\n{sized.Color.Operands} RG\n0.5 w\n0.25 0.25 {Num(Math.Max(0, width - 0.5))} {Num(Math.Max(0, height - 0.5))} re\nS\nQ\nq\n1 1 {Num(Math.Max(0, width - 2))} {Num(Math.Max(0, height - 2))} re W n\n");
+        const string Close = "Q\n";
+        byte[] content = new byte[open.Length + drawing.Length + Close.Length];
+        Encoding.ASCII.GetBytes(open, content);
+        drawing.CopyTo(content, open.Length);
+        Encoding.ASCII.GetBytes(Close, content.AsSpan(open.Length + drawing.Length));
+        return new FieldAppearance(width, height, content);
+    }
+
     /// <summary>Appends a closed circle path made of four Bézier arcs.</summary>
     private static void Circle(StringBuilder content, float x, float y, float r)
     {
