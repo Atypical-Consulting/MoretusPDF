@@ -439,6 +439,69 @@ internal static partial class PdfValidation
     /// <summary>The qpdf executable on PATH, or null.</summary>
     public static string? QpdfPath { get; } = FindOnPath(OperatingSystem.IsWindows() ? "qpdf.exe" : "qpdf");
 
+    /// <summary>
+    /// The attachment keys <c>qpdf --list-attachments</c> reports for the file at <paramref name="path"/>, in its order.
+    /// Without qpdf the test is skipped, or fails when MORETUS_REQUIRE_QPDF=1.
+    /// </summary>
+    public static IReadOnlyList<string> QpdfAttachmentKeys(string path)
+    {
+        byte[] stdout = RunQpdfTool(path, "--list-attachments");
+
+        // One "key -> obj,gen" line per attachment.
+        return [.. Encoding.UTF8.GetString(stdout)
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line[..line.LastIndexOf(" -> ", StringComparison.Ordinal)])];
+    }
+
+    /// <summary>
+    /// The decoded bytes of one attachment, as <c>qpdf --show-attachment=key</c> writes them. Without qpdf the test is
+    /// skipped, or fails when MORETUS_REQUIRE_QPDF=1.
+    /// </summary>
+    public static byte[] QpdfAttachment(string path, string key) => RunQpdfTool(path, $"--show-attachment={key}");
+
+    /// <summary>Runs qpdf with one option on a .pdf file and returns its raw standard output; a non-zero exit code fails the test.</summary>
+    private static byte[] RunQpdfTool(string path, string option)
+    {
+        if (!path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("qpdf is only run on files ending in .pdf.", nameof(path));
+        }
+
+        if (QpdfPath is not string qpdf)
+        {
+            const string message = "qpdf is not on PATH";
+            if (Environment.GetEnvironmentVariable("MORETUS_REQUIRE_QPDF") == "1")
+            {
+                Assert.Fail($"{message} (MORETUS_REQUIRE_QPDF=1)");
+            }
+
+            Assert.Skip(message);
+            return [];
+        }
+
+        ProcessStartInfo start = new(qpdf) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        start.ArgumentList.Add(option);
+        start.ArgumentList.Add(path);
+        using Process process = Process.Start(start)!;
+        Task<byte[]> stdout = ReadAllBytesAsync(process.StandardOutput.BaseStream);
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
+        {
+            process.Kill();
+            Assert.Fail($"qpdf {option} timed out");
+        }
+
+        Assert.True(process.ExitCode == 0, $"qpdf {option} exit code {process.ExitCode}: {stderr.Result.Trim()}");
+        return stdout.Result;
+
+        static async Task<byte[]> ReadAllBytesAsync(Stream stream)
+        {
+            using MemoryStream buffer = new();
+            await stream.CopyToAsync(buffer).ConfigureAwait(false);
+            return buffer.ToArray();
+        }
+    }
+
     private static string? FindOnPath(string executable) =>
         (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)

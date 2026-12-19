@@ -423,42 +423,43 @@ internal sealed class PdfImporter : IDisposable
     }
 
     /// <summary>
-    /// Copies the named destinations that outline items and links may refer to (catalog /Dests and
-    /// the /Dests name tree) and returns the catalog entries for them, or an empty string. Other
-    /// name trees (JavaScript, embedded files) are deliberately left out.
+    /// Copies the named destinations that outline items and links may refer to: the catalog /Dests entry, and the
+    /// /Dests name tree, returned apart so that the caller writes it into the one catalog /Names dictionary
+    /// (<see cref="CatalogNames.Entry"/>). The base document's embedded files are not copied here.
     /// </summary>
-    public string ImportNamedDestinations()
+    public NamedDestinations ImportNamedDestinations()
     {
         if (dropped is not null)
         {
             return KeptNamedDestinations();
         }
 
-        StringBuilder entries = new();
+        StringBuilder catalogDests = new();
         if (Catalog.GetValueOrDefault("Dests") is IToken dests && TryResolve(dests) is DictionaryToken)
         {
-            entries.Append(" /Dests ");
-            Write(dests, entries);
+            catalogDests.Append(" /Dests ");
+            Write(dests, catalogDests);
         }
 
+        string? nameTree = null;
         if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && names.Data.GetValueOrDefault("Dests") is IToken tree && TryResolve(tree) is DictionaryToken)
         {
-            entries.Append(" /Names << /Dests ");
-            Write(tree, entries);
-            entries.Append(" >>");
+            StringBuilder written = new();
+            Write(tree, written);
+            nameTree = written.ToString();
         }
 
         Flush();
-        return entries.ToString();
+        return new NamedDestinations(catalogDests.ToString(), nameTree);
     }
 
     /// <summary>
     /// The named destinations rebuilt for a page selection, without those pointing at a page left
     /// out: the catalog /Dests dictionary, and the /Dests name tree as one leaf in its key order.
     /// </summary>
-    private string KeptNamedDestinations()
+    private NamedDestinations KeptNamedDestinations()
     {
-        StringBuilder entries = new();
+        StringBuilder catalogDests = new();
         if (TryResolve(Catalog.GetValueOrDefault("Dests")) is DictionaryToken dests)
         {
             StringBuilder kept = new();
@@ -468,9 +469,10 @@ internal sealed class PdfImporter : IDisposable
                 Write(value, kept);
             }
 
-            entries.Append(" /Dests <<").Append(kept).Append(" >>");
+            catalogDests.Append(" /Dests <<").Append(kept).Append(" >>");
         }
 
+        string? nameTree = null;
         if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names && TryResolve(names.Data.GetValueOrDefault("Dests")) is DictionaryToken)
         {
             List<(string Key, IToken Value)> pairs = [];
@@ -484,11 +486,11 @@ internal sealed class PdfImporter : IDisposable
                 kept.Append(' ');
             }
 
-            entries.Append(" /Names << /Dests << /Names [").Append(kept).Append("] >> >>");
+            nameTree = $"<< /Names [{kept}] >>";
         }
 
         Flush();
-        return entries.ToString();
+        return new NamedDestinations(catalogDests.ToString(), nameTree);
     }
 
     /// <summary>

@@ -146,7 +146,7 @@ public static class PdfMerger
         List<int> pages = [];
         List<SkippedDocument> skipped = [];
         List<OutlineItem> outline = [];
-        string destinations = string.Empty;
+        NamedDestinations destinations = NamedDestinations.None;
         OptionalContent layers = new();
         string? outside = null;
 
@@ -209,7 +209,8 @@ public static class PdfMerger
         }
 
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations}{layers.CatalogEntry()} >>");
+        string names = CatalogNames.Entry(destinations.NameTree, embeddedFiles: null);
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations.CatalogDests}{names}{layers.CatalogEntry()} >>");
         return new MergeResult(writer.Finish(catalog, info), skipped);
 
         T Import<T>(byte[] pdf, string role, bool keepNamedDestinations, Func<PdfImporter, T> action)
