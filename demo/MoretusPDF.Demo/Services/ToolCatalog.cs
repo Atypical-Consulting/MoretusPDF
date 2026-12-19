@@ -46,10 +46,24 @@ public sealed record ToolInfo(string Id, string Category, string Route, string I
 
 /// <summary>
 /// Every tool of the Studio, in one place: the Home tools grid, the navbar's Tools menu, the Ctrl+K palette, the
-/// "Continue with..." menu and the router's lazy loading all read this list. Adding a tool is one entry here, its
-/// texts in Resources/Services/ToolCatalog.resx (and its .fr and .nl files, see <see cref="ToolTexts"/>), its page, and
-/// its route in Site/Site.targets (tests check the lists agree).
+/// "Continue with..." menu and the router's lazy loading all read this list.
 /// </summary>
+/// <remarks>
+/// Adding a tool, in English, French and Dutch (the demo section of the repository's README.md says the same):
+/// <list type="number">
+/// <item>An entry here, and its texts under its <see cref="ToolInfo.Key"/> in Resources/Services/ToolCatalog.resx,
+/// ToolCatalog.fr.resx and ToolCatalog.nl.resx: Key.Title, Key.Description, Key.Action and Key.Keywords
+/// (<see cref="ToolTexts"/>).</item>
+/// <item>Its page in Pages/, answering <c>@page "/x"</c>, <c>@page "/fr/x"</c> and <c>@page "/nl/x"</c>, with
+/// <c>@inject IStringLocalizer&lt;Page&gt; L</c> and its texts in Resources/Pages/Page.resx, Page.fr.resx and
+/// Page.nl.resx (a value meant to stay English in a translation carries the comment <c>keep</c>).</item>
+/// <item>Its route in Site/Site.targets (SiteRoute: title, description, heading, lead), its French and Dutch texts in
+/// Site/Site.i18n.targets (SiteRouteText fr:/x and nl:/x), and a static property in Site/SiteRoutes.cs, which the page
+/// passes to SiteHead.</item>
+/// <item>Its icon, a case of Components/UiIcon.razor.</item>
+/// <item>The demo tests: ToolCatalogTests, SiteRoutesTests and ResourceCompletenessTests fail on anything missing.</item>
+/// </list>
+/// </remarks>
 public static class ToolCatalog
 {
     /// <summary>The media type of a PDF file.</summary>

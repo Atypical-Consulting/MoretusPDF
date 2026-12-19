@@ -6,10 +6,11 @@
 // - At install, the build's boot set: every route's page in every language (from sitemap.xml: merge, fr/merge,
 //   nl/merge...), the files index.html loads, and the assemblies of the boot manifest. In .NET 10 and later that
 //   manifest is the JSON block inside dotnet.<hash>.js, named by the page's import map. The assemblies and
-//   dotnet.native.wasm are cached as the .br files js/boot.js decodes. Lazy assemblies (PdfPig, CodePages), the French
-//   and Dutch satellite assemblies (_framework/fr/..., _framework/nl/...), fonts and other modules are not: they are
-//   cached the first time the app fetches them, and js/pwa.js hands over what the first visit loaded before this
-//   worker existed.
+//   dotnet.native.wasm are cached as the .br files js/boot.js decodes, and so are the French and Dutch satellite
+//   assemblies (the manifest's satelliteResources: _framework/fr/..., _framework/nl/...): the app cannot start in a
+//   language whose satellite fails to load, so every language starts offline, visited or not. Lazy assemblies
+//   (PdfPig, CodePages, Markdig), fonts and other modules are not: they are cached the first time the app fetches
+//   them, and js/pwa.js hands over what the first visit loaded before this worker existed.
 // - Pages: network first, so a deploy is live on the next load; offline, the route's cached page, or the home page of
 //   the path's language for any other path in scope (fr/index.html under fr/, nl/index.html under nl/, index.html
 //   elsewhere; the app routes it). 404.html is never cached.
@@ -117,6 +118,12 @@ async function bootSet() {
     for (const group of ['coreAssembly', 'assembly', 'wasmNative']) {
         for (const { name } of resources[group] ?? []) {
             urls.add(new URL(`_framework/${name}.br`, scope).href);
+        }
+    }
+    // Each culture's satellite assemblies, in its own folder: { "fr": [{ name }], "nl": [...] }.
+    for (const [culture, assets] of Object.entries(resources.satelliteResources ?? {})) {
+        for (const { name } of assets) {
+            urls.add(new URL(`_framework/${culture}/${name}.br`, scope).href);
         }
     }
     for (const group of ['jsModuleNative', 'jsModuleRuntime']) {
