@@ -11,6 +11,17 @@ namespace MoretusPDF.Pdf;
 internal readonly record struct EmbeddedFileEntry(string Key, int FileSpec);
 
 /// <summary>
+/// The attachments copied from an existing document: its <c>/EmbeddedFiles</c> entries (decoded keys, copied file
+/// specifications), the copied file specifications of its catalog <c>/AF</c> array in their order, and every key its
+/// name tree holds, the ones left out included.
+/// </summary>
+internal sealed record ImportedEmbeddedFiles(IReadOnlyList<EmbeddedFileEntry> Entries, IReadOnlyList<int> AssociatedFiles, IReadOnlySet<string> Keys)
+{
+    /// <summary>No attachment at all.</summary>
+    public static ImportedEmbeddedFiles None { get; } = new([], [], new HashSet<string>(StringComparer.Ordinal));
+}
+
+/// <summary>
 /// Writes attachments as embedded file streams with their file specifications (ISO 32000-2, 7.11.3 and 7.11.4), and
 /// builds the catalog's <c>/EmbeddedFiles</c> name tree and <c>/AF</c> array (PDF/A-3 associated files) from them.
 /// </summary>
@@ -56,22 +67,35 @@ internal static class EmbeddedFiles
     }
 
     /// <summary>
-    /// The <c>/EmbeddedFiles</c> name tree, one leaf sorted by encoded key (the byte order of the section names in
-    /// the <c>/Dests</c> tree), or null without entries.
+    /// The <c>/EmbeddedFiles</c> name tree, one leaf sorted by encoded key, or null without entries. When every key
+    /// is printable ASCII the keys are literal strings; otherwise every key is written as UTF-16BE, so that the byte
+    /// order of the keys (pdf.js) and the order of their text (qpdf) agree: a mix of ASCII and UTF-16BE keys can sort
+    /// differently under the two.
     /// </summary>
     public static string? NameTree(IEnumerable<EmbeddedFileEntry> entries)
     {
-        IEnumerable<string> pairs = entries
-            .OrderBy(entry => SectionRegistry.Encode(entry.Key), EncodedOrder)
-            .Select(entry => string.Create(CultureInfo.InvariantCulture, $"{TextString(entry.Key)} {entry.FileSpec} 0 R"));
-        string names = string.Join(' ', pairs);
-        return names.Length == 0 ? null : $"<< /Names [{names}] >>";
+        List<EmbeddedFileEntry> list = [.. entries];
+        if (list.Count == 0)
+        {
+            return null;
+        }
+
+        bool ascii = list.All(entry => entry.Key.All(c => c is >= ' ' and < (char)0x7F));
+        IEnumerable<string> pairs = ascii
+            ? list
+                .OrderBy(entry => SectionRegistry.Encode(entry.Key), EncodedOrder)
+                .Select(entry => string.Create(CultureInfo.InvariantCulture, $"{TextString(entry.Key)} {entry.FileSpec} 0 R"))
+            : list
+                .Select(entry => (Encoded: (byte[])[0xFE, 0xFF, .. Encoding.BigEndianUnicode.GetBytes(entry.Key)], entry.FileSpec))
+                .OrderBy(entry => entry.Encoded, EncodedOrder)
+                .Select(entry => string.Create(CultureInfo.InvariantCulture, $"<{Convert.ToHexString(entry.Encoded)}> {entry.FileSpec} 0 R"));
+        return $"<< /Names [{string.Join(' ', pairs)}] >>";
     }
 
-    /// <summary>The catalog's <c> /AF [ … ]</c> entry, file specifications in the given order; empty without entries.</summary>
-    public static string AssociatedFiles(IEnumerable<EmbeddedFileEntry> entries)
+    /// <summary>The catalog's <c> /AF [ … ]</c> entry, file specifications in the given order; empty without any.</summary>
+    public static string AssociatedFiles(IEnumerable<int> fileSpecs)
     {
-        string references = string.Join(' ', entries.Select(entry => string.Create(CultureInfo.InvariantCulture, $"{entry.FileSpec} 0 R")));
+        string references = string.Join(' ', fileSpecs.Select(fileSpec => string.Create(CultureInfo.InvariantCulture, $"{fileSpec} 0 R")));
         return references.Length == 0 ? string.Empty : $" /AF [{references}]";
     }
 

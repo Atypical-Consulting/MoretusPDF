@@ -249,7 +249,7 @@ internal static class DocumentRenderer
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
         IReadOnlyList<EmbeddedFileEntry> embedded = EmbeddedFiles.Write(writer, attachments, metadata);
         string names = CatalogNames.Entry(Destinations(sections, pageIds), EmbeddedFiles.NameTree(embedded));
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{EmbeddedFiles.AssociatedFiles(embedded)}{PdfAEntries(writer, metadata, conformance)} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{EmbeddedFiles.AssociatedFiles(embedded.Select(entry => entry.FileSpec))}{PdfAEntries(writer, metadata, conformance)} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)));
     }
 

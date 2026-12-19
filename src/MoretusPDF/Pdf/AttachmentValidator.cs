@@ -55,9 +55,10 @@ internal static class AttachmentValidator
     /// <summary>
     /// Applies the defaults (<c>Key</c> from the file name of <c>FilePath</c>, else <c>AttachmentName</c>;
     /// <c>AttachmentName</c> from <c>Key</c>), checks every attachment, then reads each <c>FilePath</c> once. Nothing
-    /// is read when any attachment is invalid. <paramref name="source"/> names the setting or call in messages.
+    /// is read when any attachment is invalid. <paramref name="source"/> names the setting or call in messages. With
+    /// <paramref name="uniqueKeys"/> false, two attachments may share a key: the caller decides which one wins.
     /// </summary>
-    public static IReadOnlyList<ResolvedAttachment> Resolve(IEnumerable<DocumentAttachment> attachments, string source)
+    public static IReadOnlyList<ResolvedAttachment> Resolve(IEnumerable<DocumentAttachment> attachments, string source, bool uniqueKeys = true)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         List<(DocumentAttachment Attachment, string Key, string Name)> checkedAttachments = [];
@@ -98,7 +99,7 @@ internal static class AttachmentValidator
                 throw new ArgumentException($"{at} has the MIME type '{attachment.MimeType}': it must have the form type/subtype, without parameters.");
             }
 
-            if (!keys.Add(key))
+            if (!keys.Add(key) && uniqueKeys)
             {
                 throw new InvalidOperationException($"{source} has two attachments with the Key '{key}': keys must be unique.");
             }

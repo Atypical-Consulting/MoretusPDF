@@ -1,17 +1,20 @@
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
+using MoretusPDF.Pdf;
 
 namespace MoretusPDF.Fluent;
 
 /// <summary>
 /// Post-processing of an existing PDF, with QuestPDF 2026.x's names: load a file or bytes, then save. The PDF is
 /// re-written through <see cref="PdfMerger"/>, so the output is deterministic and keeps what a merge keeps (pages,
-/// outline, named destinations, layers, information dictionary) but not the XMP metadata packet: it is not PDF/A.
+/// outline, named destinations, layers, attachments, information dictionary) but not the XMP metadata packet: it is not
+/// PDF/A.
 /// </summary>
 public sealed class DocumentOperation
 {
     private readonly byte[] pdf;
     private readonly string? password;
+    private readonly List<DocumentAttachment> attachments = [];
 
     private DocumentOperation(byte[] pdf, string? password)
     {
@@ -43,6 +46,7 @@ public sealed class DocumentOperation
     /// <summary>Writes the result to <paramref name="filePath"/> (QuestPDF name).</summary>
     /// <exception cref="InvalidDataException">The source PDF cannot be read.</exception>
     /// <exception cref="NotSupportedException">A password was given: password-protected sources are not supported yet.</exception>
+    /// <exception cref="ArgumentException">An added attachment is invalid, or reuses a key without <see cref="DocumentAttachment.Replace"/>.</exception>
     public void Save(string filePath)
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
@@ -52,6 +56,7 @@ public sealed class DocumentOperation
     /// <summary>Returns the result as bytes (MoretusPDF only).</summary>
     /// <exception cref="InvalidDataException">The source PDF cannot be read.</exception>
     /// <exception cref="NotSupportedException">A password was given: password-protected sources are not supported yet.</exception>
+    /// <exception cref="ArgumentException">An added attachment is invalid, or reuses a key without <see cref="DocumentAttachment.Replace"/>.</exception>
     public byte[] Save()
     {
         if (password is not null)
@@ -59,12 +64,28 @@ public sealed class DocumentOperation
             throw new NotSupportedException("DocumentOperation cannot open a password-protected PDF yet: load it without a password.");
         }
 
-        return PdfMerger.Merge(pdf, [], new MergeOptions()).Pdf;
+        return PdfMerger.Merge(pdf, [], new MergeOptions(), AttachmentValidator.Resolve(attachments, "DocumentOperation.AddAttachment", uniqueKeys: false)).Pdf;
+    }
+
+    /// <summary>
+    /// Embeds a file in the result (QuestPDF name). The source PDF's own attachments are kept. An attachment whose
+    /// <see cref="DocumentAttachment.Key"/> the source, or an earlier call, already uses replaces that one when
+    /// <see cref="DocumentAttachment.Replace"/> is set; otherwise <see cref="Save()"/> throws
+    /// <see cref="ArgumentException"/>. The attachment is checked, and its <see cref="DocumentAttachment.FilePath"/>
+    /// read, when the result is saved. Dates it leaves unset are left out: the result has no document dates to fall
+    /// back on. The result is not PDF/A; to write PDF/A-3 with attachments, use <see cref="DocumentSettings.Attachments"/>.
+    /// </summary>
+    /// <returns>This operation.</returns>
+    public DocumentOperation AddAttachment(DocumentAttachment attachment)
+    {
+        ArgumentNullException.ThrowIfNull(attachment);
+        attachments.Add(attachment);
+        return this;
     }
 
     /// <summary>
     /// A file to embed in a PDF (QuestPDF 2026.x name). Exactly one of <see cref="FilePath"/> and
-    /// <see cref="Content"/> must be set. Used by <see cref="DocumentSettings.Attachments"/>.
+    /// <see cref="Content"/> must be set. Used by <see cref="DocumentSettings.Attachments"/> and <see cref="AddAttachment"/>.
     /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1034:Nested types should not be visible", Justification = "QuestPDF 2026.x name (DocumentOperation.DocumentAttachment), kept so that ported code compiles.")]
     public sealed class DocumentAttachment

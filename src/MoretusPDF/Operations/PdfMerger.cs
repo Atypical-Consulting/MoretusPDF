@@ -1,3 +1,4 @@
+using MoretusPDF.Infrastructure;
 using MoretusPDF.Pdf;
 using UglyToad.PdfPig.Exceptions;
 using static MoretusPDF.Pdf.PdfFormat;
@@ -118,7 +119,8 @@ public static class PdfMerger
 {
     /// <summary>
     /// Appends groups of external PDFs after <paramref name="basePdf"/>. The result keeps the base
-    /// document's information dictionary, bookmarks and named destinations, and adds one bookmark
+    /// document's information dictionary, bookmarks, named destinations and attachments (embedded
+    /// files and the catalog /AF array; those of appended documents are not kept), and adds one bookmark
     /// per group that has a <see cref="MergeGroup.Name"/>, pointing at the group's first page (its
     /// separator, or else its first readable document). An external PDF that cannot be read never
     /// fails the merge: it is skipped and reported. Output is deterministic for the same inputs.
@@ -135,11 +137,23 @@ public static class PdfMerger
     /// </summary>
     /// <exception cref="InvalidDataException">The base document or a separator cannot be read.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="MergeOptions.BasePages"/> names a page the base document does not have.</exception>
-    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options)
+    public static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options) => Merge(basePdf, groups, options, []);
+
+    /// <summary>
+    /// The merge of <see cref="Merge(byte[], IEnumerable{MergeGroup}, MergeOptions)"/>, adding <paramref name="attachments"/>
+    /// after the base document's own. An attachment whose key the base document (or an earlier attachment) already
+    /// uses replaces that entry, in the name tree and in /AF, when its <c>Replace</c> is set. Dates an attachment
+    /// leaves unset stay out of its /Params: a merge has no document dates of its own.
+    /// </summary>
+    /// <exception cref="ArgumentException">An attachment reuses a key without <c>Replace</c>.</exception>
+    internal static MergeResult Merge(byte[] basePdf, IEnumerable<MergeGroup> groups, MergeOptions options, IReadOnlyList<ResolvedAttachment> attachments)
     {
         ArgumentNullException.ThrowIfNull(basePdf);
         ArgumentNullException.ThrowIfNull(groups);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(attachments);
+        List<ResolvedAttachment> added = Added(attachments);
+        HashSet<string> addedKeys = new(added.Select(attachment => attachment.Key), StringComparer.Ordinal);
         PdfWriter writer = new();
         int catalog = writer.Reserve();
         int pagesId = writer.Reserve();
@@ -147,6 +161,7 @@ public static class PdfMerger
         List<SkippedDocument> skipped = [];
         List<OutlineItem> outline = [];
         NamedDestinations destinations = NamedDestinations.None;
+        ImportedEmbeddedFiles embedded = ImportedEmbeddedFiles.None;
         OptionalContent layers = new();
         string? outside = null;
 
@@ -163,12 +178,19 @@ public static class PdfMerger
             outline.AddRange(importer.ImportOutline());
             destinations = importer.ImportNamedDestinations();
             layers.Append(importer.ImportOptionalContent());
+            embedded = importer.ImportEmbeddedFiles(addedKeys);
             return options.Info is DocumentInfoOverride overrides ? importer.ImportInfo(overrides) : importer.ImportInfo();
         });
 
         if (outside is not null)
         {
             throw new ArgumentOutOfRangeException(nameof(options), $"The base page selection does not fit the base document: {outside}");
+        }
+
+        // Thrown here, not inside Import, which reports any exception as an unreadable document.
+        if (added.Find(attachment => !attachment.Replace && embedded.Keys.Contains(attachment.Key)) is ResolvedAttachment clash)
+        {
+            throw new ArgumentException($"The source PDF already has an attachment with the Key '{clash.Key}': set Replace = true to replace it.", nameof(attachments));
         }
 
         int groupIndex = 0;
@@ -208,9 +230,11 @@ public static class PdfMerger
             groupIndex++;
         }
 
+        IReadOnlyList<EmbeddedFileEntry> written = EmbeddedFiles.Write(writer, added, new DocumentMetadata());
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(id => $"{id} 0 R"))}] /Count {pages.Count} >>");
-        string names = CatalogNames.Entry(destinations.NameTree, embeddedFiles: null);
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations.CatalogDests}{names}{layers.CatalogEntry()} >>");
+        string names = CatalogNames.Entry(destinations.NameTree, EmbeddedFiles.NameTree([.. embedded.Entries, .. written]));
+        string associated = EmbeddedFiles.AssociatedFiles([.. embedded.AssociatedFiles, .. written.Select(entry => entry.FileSpec)]);
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Outlines(writer, outline)}{destinations.CatalogDests}{names}{associated}{layers.CatalogEntry()} >>");
         return new MergeResult(writer.Finish(catalog, info), skipped);
 
         T Import<T>(byte[] pdf, string role, bool keepNamedDestinations, Func<PdfImporter, T> action)
@@ -225,6 +249,33 @@ public static class PdfMerger
                 throw new InvalidDataException($"The {role} cannot be read: {Reason(exception)}", exception);
             }
         }
+    }
+
+    /// <summary>
+    /// The attachments to add, in order: one whose key an earlier one already uses takes its place when its
+    /// <c>Replace</c> is set (it then comes last), and is refused otherwise.
+    /// </summary>
+    /// <exception cref="ArgumentException">Two attachments share a key and the later one does not set <c>Replace</c>.</exception>
+    private static List<ResolvedAttachment> Added(IReadOnlyList<ResolvedAttachment> attachments)
+    {
+        List<ResolvedAttachment> added = [];
+        foreach (ResolvedAttachment attachment in attachments)
+        {
+            int earlier = added.FindIndex(other => string.Equals(other.Key, attachment.Key, StringComparison.Ordinal));
+            if (earlier >= 0)
+            {
+                if (!attachment.Replace)
+                {
+                    throw new ArgumentException($"Two attachments have the Key '{attachment.Key}': set Replace = true on the later one to replace the earlier one.", nameof(attachments));
+                }
+
+                added.RemoveAt(earlier);
+            }
+
+            added.Add(attachment);
+        }
+
+        return added;
     }
 
     /// <summary>Writes the outline root chaining the given top-level items, and returns the catalog entry (or nothing).</summary>

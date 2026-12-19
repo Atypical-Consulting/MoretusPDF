@@ -425,7 +425,7 @@ internal sealed class PdfImporter : IDisposable
     /// <summary>
     /// Copies the named destinations that outline items and links may refer to: the catalog /Dests entry, and the
     /// /Dests name tree, returned apart so that the caller writes it into the one catalog /Names dictionary
-    /// (<see cref="CatalogNames.Entry"/>). The base document's embedded files are not copied here.
+    /// (<see cref="CatalogNames.Entry"/>). The base document's embedded files are copied by <see cref="ImportEmbeddedFiles"/>.
     /// </summary>
     public NamedDestinations ImportNamedDestinations()
     {
@@ -491,6 +491,119 @@ internal sealed class PdfImporter : IDisposable
 
         Flush();
         return new NamedDestinations(catalogDests.ToString(), nameTree);
+    }
+
+    /// <summary>
+    /// Copies the document's attachments, with their embedded file streams: the file specifications of the catalog's
+    /// /EmbeddedFiles name tree (kids included, cycles and depth bounded as for /Dests), keyed by their decoded text
+    /// (the first entry of a key wins), and those of the catalog's /AF array, in its order. A key in
+    /// <paramref name="replaced"/> is listed in <see cref="ImportedEmbeddedFiles.Keys"/> but not copied, and its file
+    /// specification leaves /AF. Attachments are document-level, so a page selection keeps them all. Nothing is
+    /// written when the document has neither a tree nor /AF.
+    /// </summary>
+    public ImportedEmbeddedFiles ImportEmbeddedFiles(IReadOnlySet<string> replaced)
+    {
+        ArgumentNullException.ThrowIfNull(replaced);
+        List<(string Key, IToken Value)> pairs = [];
+        if (TryResolve(Catalog.GetValueOrDefault("Names")) is DictionaryToken names)
+        {
+            CollectDestinations(names.Data.GetValueOrDefault("EmbeddedFiles"), [], 0, pairs);
+        }
+
+        HashSet<string> keys = new(StringComparer.Ordinal);
+        HashSet<IndirectReference> kept = [];
+        HashSet<IndirectReference> left = [];
+        List<(string Key, IToken Value)> copied = [];
+        foreach ((string name, IToken value) in pairs)
+        {
+            string key = DecodedText(Encoding.Latin1.GetBytes(name));
+            if (TryResolve(value) is not DictionaryToken || !keys.Add(key))
+            {
+                continue;
+            }
+
+            bool replacing = replaced.Contains(key);
+            if (value is IndirectReferenceToken reference)
+            {
+                _ = (replacing ? left : kept).Add(reference.Data);
+            }
+
+            if (!replacing)
+            {
+                copied.Add((key, value));
+            }
+        }
+
+        List<EmbeddedFileEntry> entries = [.. copied.Select(pair => new EmbeddedFileEntry(pair.Key, Copied(pair.Value)))];
+        List<int> associated = [];
+        if (TryResolve(Catalog.GetValueOrDefault("AF")) is ArrayToken files)
+        {
+            foreach (IToken item in files.Data)
+            {
+                bool leaves = item is IndirectReferenceToken reference && left.Contains(reference.Data) && !kept.Contains(reference.Data);
+                if (leaves || TryResolve(item) is not DictionaryToken)
+                {
+                    continue;
+                }
+
+                int id = Copied(item);
+                if (!associated.Contains(id))
+                {
+                    associated.Add(id);
+                }
+            }
+        }
+
+        Flush();
+        return entries.Count == 0 && associated.Count == 0 && keys.Count == 0 ? ImportedEmbeddedFiles.None : new ImportedEmbeddedFiles(entries, associated, keys);
+    }
+
+    /// <summary>
+    /// The object id of the copy of <paramref name="value"/>: an indirect object keeps its own copy, a direct one is
+    /// written as a new object.
+    /// </summary>
+    private int Copied(IToken value)
+    {
+        if (value is IndirectReferenceToken reference && dropped?.Contains(reference.Data) != true)
+        {
+            _ = Written(value);
+            return map[reference.Data];
+        }
+
+        return writer.Add(Written(value));
+    }
+
+    /// <summary>
+    /// The text of a PDF text string's bytes: UTF-16BE or UTF-8 after their byte order mark, else PDFDocEncoding
+    /// (Latin-1 but for 0x18–0x1F and 0x80–0xA0; its undefined codes stay as their Latin-1 characters).
+    /// </summary>
+    internal static string DecodedText(byte[] bytes)
+    {
+        if (bytes is [0xFE, 0xFF, ..])
+        {
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
+        if (bytes is [0xEF, 0xBB, 0xBF, ..])
+        {
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        }
+
+        const string Low = "\u02D8\u02C7\u02C6\u02D9\u02DD\u02DB\u02DA\u02DC";
+        const string High = "\u2022\u2020\u2021\u2026\u2014\u2013\u0192\u2044\u2039\u203A\u2212\u2030\u201E\u201C\u201D\u2018\u2019\u201A\u2122\uFB01\uFB02\u0141\u0152\u0160\u0178\u017D\u0131\u0142\u0153\u0161\u017E\u009F\u20AC";
+        return string.Create(bytes.Length, bytes, static (text, source) =>
+        {
+            for (int i = 0; i < source.Length; i++)
+            {
+                byte code = source[i];
+                text[i] = code switch
+                {
+                    >= 0x18 and <= 0x1F => Low[code - 0x18],
+                    >= 0x80 and <= 0xA0 => High[code - 0x80],
+                    _ => (char)code,
+                };
+            }
+        });
     }
 
     /// <summary>
@@ -989,7 +1102,7 @@ internal sealed class PdfImporter : IDisposable
         return target as ArrayToken ?? (IToken)NullToken.Instance;
     }
 
-    /// <summary>Adds the entries of a /Dests name tree node and its kids to <paramref name="pairs"/>, in key order (cycles and depth bounded).</summary>
+    /// <summary>Adds the entries of a name tree node (/Dests, /EmbeddedFiles) and its kids to <paramref name="pairs"/>, in key order (cycles and depth bounded).</summary>
     private void CollectDestinations(IToken? token, HashSet<IndirectReference> visited, int depth, List<(string Key, IToken Value)> pairs)
     {
         if ((token is IndirectReferenceToken reference && !visited.Add(reference.Data)) || depth > MaxPageTreeDepth || TryResolve(token) is not DictionaryToken node)

@@ -421,11 +421,11 @@ public sealed class AttachmentTests
             attachments.ToDictionary(attachment => attachment.Key!, attachment => attachment.Content!),
             PdfPigFiles(pdf).ToDictionary(file => file.Name, file => file.Bytes.ToArray()));
 
-        // Name tree sorted by encoded key (ASCII before UTF-16BE); /AF in the given order.
+        // One key is not ASCII, so every key is UTF-16BE, sorted by those bytes; /AF in the given order.
         List<int> af = AssociatedFiles(pdf);
         Assert.Equal(3, af.Count);
-        string russian = "<FEFF" + Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes("Счёт.xml")) + ">";
-        Assert.Contains($"/EmbeddedFiles << /Names [(a.csv) {af[2]} 0 R (notes \\(draft\\).txt) {af[1]} 0 R {russian} {af[0]} 0 R] >>", raw, StringComparison.Ordinal);
+        string russian = Utf16Key("Счёт.xml");
+        Assert.Contains($"/EmbeddedFiles << /Names [{Utf16Key("a.csv")} {af[2]} 0 R {Utf16Key("notes (draft).txt")} {af[1]} 0 R {russian} {af[0]} 0 R] >>", raw, StringComparison.Ordinal);
 
         Assert.StartsWith($"<< /Type /Filespec /F (____.xml) /UF {russian} /AFRelationship /Alternative /EF ", ObjectBody(pdf, af[0]), StringComparison.Ordinal);
         Assert.StartsWith("<< /Type /Filespec /F (notes \\(draft\\).txt) /UF (notes \\(draft\\).txt) /Desc <FEFF", ObjectBody(pdf, af[1]), StringComparison.Ordinal);
@@ -433,6 +433,30 @@ public sealed class AttachmentTests
         Assert.StartsWith("<< /Type /Filespec /F (Donn_es.csv) /UF <FEFF", ObjectBody(pdf, af[2]), StringComparison.Ordinal);
         Assert.Contains("/AFRelationship /Supplement /EF ", ObjectBody(pdf, af[2]), StringComparison.Ordinal);
         Assert.Contains("/Subtype /application#2Fxml ", raw, StringComparison.Ordinal);
+    }
+
+    private static string Utf16Key(string key) => "<FEFF" + Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(key)) + ">";
+
+    [Fact]
+    public void Mixed_ascii_and_unicode_keys_are_all_utf16_so_byte_and_text_order_agree()
+    {
+        // As literal strings, (near.txt) sorts before <FEFF…café.txt> by bytes but after it by text (qpdf's order).
+        DocumentAttachment[] attachments =
+        [
+            new() { Key = "near.txt", Content = Encoding.ASCII.GetBytes("near") },
+            new() { Key = "café.txt", Content = Encoding.ASCII.GetBytes("cafe") },
+            new() { Key = "zeta.txt", Content = Encoding.ASCII.GetBytes("zeta") },
+        ];
+        byte[] pdf = WithAttachments(new DocumentMetadata(), attachments);
+        string path = Saved("attachment-mixed-keys.pdf", pdf);
+
+        Assert.Equal(["café.txt", "near.txt", "zeta.txt"], PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
+        Assert.Equal(Encoding.ASCII.GetBytes("cafe"), PdfValidation.QpdfAttachment(path, "café.txt"));
+        List<int> af = AssociatedFiles(pdf);
+        Assert.Contains(
+            $"/EmbeddedFiles << /Names [{Utf16Key("café.txt")} {af[1]} 0 R {Utf16Key("near.txt")} {af[0]} 0 R {Utf16Key("zeta.txt")} {af[2]} 0 R] >>",
+            Encoding.Latin1.GetString(pdf),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -536,5 +560,288 @@ public sealed class AttachmentTests
         Assert.DoesNotContain("/EmbeddedFile", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("/AF ", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("/Names", raw, StringComparison.Ordinal);
+    }
+
+    private static readonly byte[] NotesText = Encoding.UTF8.GetBytes("source notes");
+
+    private static DocumentAttachment Notes() => new()
+    {
+        Key = "notes.txt",
+        Content = NotesText,
+        MimeType = "text/plain",
+        Relationship = DocumentAttachmentRelationship.Supplement,
+        Description = "From the source",
+    };
+
+    /// <summary>A two-page PDF generated with <paramref name="attachments"/>, plain or PDF/A.</summary>
+    private static byte[] SourceWith(PDFA_Conformance conformance, params DocumentAttachment[] attachments)
+    {
+        DocumentSettings settings = new() { PDFA_Conformance = conformance };
+        foreach (DocumentAttachment attachment in attachments)
+        {
+            settings.Attachments.Add(attachment);
+        }
+
+        return Document.Create(container =>
+            {
+                container.Page(page => page.Content().Text("Source page 1").FontFamily("Roboto"));
+                container.Page(page => page.Content().Text("Source page 2").FontFamily("Roboto"));
+            })
+            .WithMetadata(new DocumentMetadata { Title = "Source", CreationDate = DocumentCreated })
+            .WithSettings(settings)
+            .GeneratePdf();
+    }
+
+    private static int EmbeddedFileStreams(byte[] pdf) =>
+        System.Text.RegularExpressions.Regex.Count(Encoding.Latin1.GetString(pdf), @"/Type /EmbeddedFile\b");
+
+    [Fact]
+    public void Operation_adds_an_attachment_to_existing_bytes()
+    {
+        byte[] source = SimplePdf();
+        DocumentOperation operation = DocumentOperation.FromBinaryData(source);
+        Assert.Same(operation, operation.AddAttachment(DataXml()));
+        byte[] pdf = operation.Save();
+        string path = Saved("attachment-operation-add.pdf", pdf);
+
+        Assert.Equal(["data.xml"], PdfValidation.QpdfAttachmentKeys(path));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml"));
+        UglyToad.PdfPig.Content.EmbeddedFile file = Assert.Single(PdfPigFiles(pdf));
+        Assert.Equal("data.xml", file.Name);
+        Assert.Equal(InvoiceXml, file.Bytes.ToArray());
+
+        int fileSpec = Assert.Single(AssociatedFiles(pdf));
+        Assert.StartsWith("<< /Type /Filespec /F (data.xml) /UF (data.xml) /Desc (Source data) /AFRelationship /Data /EF << /F ", ObjectBody(pdf, fileSpec), StringComparison.Ordinal);
+        Assert.Contains("/Names << /EmbeddedFiles << /Names [(data.xml) " + fileSpec.ToString(System.Globalization.CultureInfo.InvariantCulture) + " 0 R] >> >>", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+
+        // The merge has no document dates to fall back on, and the output is not PDF/A.
+        Assert.Equal(["/Size " + InvoiceXml.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)], Params(pdf));
+        Assert.DoesNotContain("/Metadata", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+        Assert.Equal(pdf, DocumentOperation.FromBinaryData(source).AddAttachment(DataXml()).Save());
+    }
+
+    [Fact]
+    public void Operation_attachment_dates_come_from_the_attachment_only()
+    {
+        DocumentAttachment dated = new() { Key = "dated.txt", Content = Xml, CreationDate = DocumentCreated, ModificationDate = DocumentModified };
+        DocumentAttachment undated = new() { Key = "undated.txt", Content = Xml };
+
+        byte[] pdf = DocumentOperation.FromBinaryData(SourceWith(PDFA_Conformance.None)).AddAttachment(dated).AddAttachment(undated).Save();
+        Assets.Save("attachment-operation-dates.pdf", pdf);
+
+        Assert.Equal(
+            [
+                $"/Size {Xml.Length} /CreationDate {MoretusPDF.Pdf.PdfFormat.Date(DocumentCreated)} /ModDate {MoretusPDF.Pdf.PdfFormat.Date(DocumentModified)}",
+                $"/Size {Xml.Length}",
+            ],
+            Params(pdf));
+    }
+
+    [Fact]
+    public void Operation_load_file_adds_an_attachment_and_saves_to_a_path()
+    {
+        Directory.CreateDirectory(Assets.OutputDirectory);
+        string source = System.IO.Path.Combine(Assets.OutputDirectory, "attachment-operation-add-source.pdf");
+        string target = System.IO.Path.Combine(Assets.OutputDirectory, "attachment-operation-add-file.pdf");
+        File.WriteAllBytes(source, SimplePdf());
+
+        DocumentOperation.LoadFile(source).AddAttachment(DataXml()).Save(target);
+
+        byte[] pdf = File.ReadAllBytes(target);
+        PdfValidation.Validate(pdf, target);
+        Assert.Equal(["data.xml"], PdfValidation.QpdfAttachmentKeys(target));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(target, "data.xml"));
+        Assert.Equal(InvoiceXml, Assert.Single(PdfPigFiles(pdf)).Bytes.ToArray());
+        Assert.Single(AssociatedFiles(pdf));
+    }
+
+    [Theory]
+    [InlineData(PDFA_Conformance.None)]
+    [InlineData(PDFA_Conformance.PDFA_3B)]
+    public void Operation_keeps_the_source_attachments(PDFA_Conformance conformance)
+    {
+        byte[] source = SourceWith(conformance, Notes());
+
+        byte[] pdf = DocumentOperation.FromBinaryData(source).AddAttachment(DataXml()).Save();
+        string path = Saved($"attachment-operation-keeps-{conformance}.pdf", pdf);
+
+        Assert.Equal(["data.xml", "notes.txt"], PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
+        Assert.Equal(NotesText, PdfValidation.QpdfAttachment(path, "notes.txt"));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml"));
+        Assert.Equal(["data.xml", "notes.txt"], PdfPigFiles(pdf).Select(file => file.Name).Order(StringComparer.Ordinal));
+
+        List<int> af = AssociatedFiles(pdf);
+        Assert.Equal(2, af.Count);
+        Assert.Contains("/AFRelationship /Supplement", ObjectBody(pdf, af[0]), StringComparison.Ordinal);
+        Assert.Contains("/AFRelationship /Data", ObjectBody(pdf, af[1]), StringComparison.Ordinal);
+        Assert.Equal(pdf, DocumentOperation.FromBinaryData(source).AddAttachment(DataXml()).Save());
+    }
+
+    [Fact]
+    public void Operation_replaces_a_source_attachment_with_the_same_key_when_asked()
+    {
+        byte[] source = SourceWith(PDFA_Conformance.None, new DocumentAttachment { Key = "data.xml", Content = Xml, MimeType = "text/xml" }, Notes());
+        DocumentAttachment replacement = DataXml();
+        replacement.Replace = true;
+
+        byte[] pdf = DocumentOperation.FromBinaryData(source).AddAttachment(replacement).Save();
+        string path = Saved("attachment-operation-replace.pdf", pdf);
+
+        Assert.Equal(["data.xml", "notes.txt"], PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "data.xml"));
+        Assert.Equal(InvoiceXml, Assert.Single(PdfPigFiles(pdf), file => file.Name == "data.xml").Bytes.ToArray());
+        Assert.Equal(2, EmbeddedFileStreams(pdf));
+
+        List<int> af = AssociatedFiles(pdf);
+        Assert.Equal(2, af.Count);
+        Assert.Contains("/AFRelationship /Supplement", ObjectBody(pdf, af[0]), StringComparison.Ordinal);
+        Assert.StartsWith("<< /Type /Filespec /F (data.xml) /UF (data.xml) /Desc (Source data) /AFRelationship /Data ", ObjectBody(pdf, af[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_refuses_a_source_key_without_replace()
+    {
+        byte[] source = SourceWith(PDFA_Conformance.None, new DocumentAttachment { Key = "data.xml", Content = Xml, MimeType = "text/xml" });
+        DocumentOperation operation = DocumentOperation.FromBinaryData(source).AddAttachment(DataXml());
+
+        ArgumentException error = Assert.Throws<ArgumentException>(() => operation.Save());
+        Assert.Contains("'data.xml'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Replace", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Operation_later_attachment_with_the_same_key_replaces_only_when_asked()
+    {
+        byte[] first = Encoding.ASCII.GetBytes("first");
+        byte[] second = Encoding.ASCII.GetBytes("second");
+        DocumentOperation clash = DocumentOperation.FromBinaryData(SimplePdf())
+            .AddAttachment(new DocumentAttachment { Key = "a.txt", Content = first })
+            .AddAttachment(new DocumentAttachment { Key = "a.txt", Content = second });
+        Assert.Contains("'a.txt'", Assert.Throws<ArgumentException>(() => clash.Save()).Message, StringComparison.Ordinal);
+
+        byte[] pdf = DocumentOperation.FromBinaryData(SimplePdf())
+            .AddAttachment(new DocumentAttachment { Key = "a.txt", Content = first })
+            .AddAttachment(new DocumentAttachment { Key = "b.txt", Content = first })
+            .AddAttachment(new DocumentAttachment { Key = "a.txt", Content = second, Replace = true })
+            .Save();
+        string path = Saved("attachment-operation-replace-added.pdf", pdf);
+
+        Assert.Equal(["a.txt", "b.txt"], PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
+        Assert.Equal(second, PdfValidation.QpdfAttachment(path, "a.txt"));
+        Assert.Equal(2, EmbeddedFileStreams(pdf));
+        Assert.Equal(2, AssociatedFiles(pdf).Count);
+    }
+
+    [Fact]
+    public void Operation_checks_attachments()
+    {
+        Assert.Throws<ArgumentNullException>(() => DocumentOperation.FromBinaryData(SimplePdf()).AddAttachment(null!));
+
+        DocumentOperation incomplete = DocumentOperation.FromBinaryData(SimplePdf()).AddAttachment(DataXml()).AddAttachment(new DocumentAttachment { Key = "empty" });
+        ArgumentException error = Assert.Throws<ArgumentException>(() => incomplete.Save());
+        Assert.Contains("DocumentOperation.AddAttachment[1]", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A hand-built PDF whose /EmbeddedFiles tree has kids, a cycle back to the root, a duplicate key, a direct file
+    /// specification, PDFDocEncoding and UTF-16 keys, and a chain of kids deeper than the walker goes; its /AF also
+    /// lists a file specification that is not in the tree.
+    /// </summary>
+    private static byte[] HandTree()
+    {
+        List<string> objects =
+        [
+            "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 4 0 R >> /AF [7 0 R 10 0 R] >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>",
+            "<< /Kids [5 0 R 6 0 R 11 0 R] >>",
+            "<< /Limits [(a.txt) (café.txt)] /Names [(a.txt) 7 0 R (café.txt) 9 0 R] /Kids [4 0 R] >>",
+            $"<< /Names [<FEFF00E9007400E9002E007400780074> 9 0 R ({(char)0x80} bullet.txt) << /Type /Filespec /F (bullet.txt) /UF (bullet.txt) /EF << /F 8 0 R >> >> (a.txt) 10 0 R] >>",
+            "<< /Type /Filespec /F (a.txt) /UF (a.txt) /AFRelationship /Data /EF << /F 8 0 R >> >>",
+            HandPdf.Stream("alpha", " /Type /EmbeddedFile /Subtype /text#2Fplain"),
+            "<< /Type /Filespec /F (ete.txt) /UF (ete.txt) /EF << /F 8 0 R >> >>",
+            "<< /Type /Filespec /F (af-only.txt) /UF (af-only.txt) /AFRelationship /Source /EF << /F 8 0 R >> >>",
+        ];
+
+        // Objects 11 to 310: a chain of kids at depths 1 to 300; depth 10 holds near.txt, depth 300 deep.txt.
+        for (int id = 11; id <= 310; id++)
+        {
+            string names = id switch
+            {
+                20 => " /Names [(near.txt) 9 0 R]",
+                310 => " /Names [(deep.txt) 9 0 R]",
+                _ => string.Empty,
+            };
+            string kids = id < 310 ? $" /Kids [{id + 1} 0 R]" : string.Empty;
+            objects.Add($"<<{names}{kids} >>");
+        }
+
+        return HandPdf.Build([.. objects]);
+    }
+
+    [Fact]
+    public void Operation_reads_a_name_tree_with_kids_a_cycle_and_a_deep_chain()
+    {
+        byte[] source = HandTree();
+        DocumentAttachment added = new() { Key = "new.txt", Content = Encoding.ASCII.GetBytes("new"), MimeType = "text/plain" };
+
+        byte[] pdf = DocumentOperation.FromBinaryData(source).AddAttachment(added).Save();
+        string path = Saved("attachment-operation-hand-tree.pdf", pdf);
+
+        Assert.Equal(
+            ["a.txt", "café.txt", "near.txt", "new.txt", "été.txt", "• bullet.txt"],
+            PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
+        Assert.Equal(Encoding.ASCII.GetBytes("alpha"), PdfValidation.QpdfAttachment(path, "a.txt"));
+        Assert.Equal(Encoding.ASCII.GetBytes("alpha"), PdfValidation.QpdfAttachment(path, "• bullet.txt"));
+        Assert.Equal(Encoding.ASCII.GetBytes("new"), PdfValidation.QpdfAttachment(path, "new.txt"));
+        Assert.Equal(6, PdfPigFiles(pdf).Count);
+        Assert.Equal(2, EmbeddedFileStreams(pdf));
+
+        List<int> af = AssociatedFiles(pdf);
+        Assert.Equal(3, af.Count);
+        Assert.Contains("/AFRelationship /Data", ObjectBody(pdf, af[0]), StringComparison.Ordinal);
+        Assert.Contains("/AFRelationship /Source", ObjectBody(pdf, af[1]), StringComparison.Ordinal);
+        Assert.StartsWith("<< /Type /Filespec /F (new.txt) ", ObjectBody(pdf, af[2]), StringComparison.Ordinal);
+        Assert.Equal(pdf, DocumentOperation.FromBinaryData(source).AddAttachment(added).Save());
+
+        // Replacing a.txt drops its file specification from /AF too; af-only.txt stays.
+        DocumentAttachment replacement = new() { Key = "a.txt", Content = Encoding.ASCII.GetBytes("beta"), Replace = true };
+        byte[] replaced = DocumentOperation.FromBinaryData(source).AddAttachment(replacement).Save();
+        string replacedPath = Saved("attachment-operation-hand-tree-replace.pdf", replaced);
+        Assert.Equal(Encoding.ASCII.GetBytes("beta"), PdfValidation.QpdfAttachment(replacedPath, "a.txt"));
+        Assert.Equal(5, PdfValidation.QpdfAttachmentKeys(replacedPath).Count);
+        List<int> replacedAf = AssociatedFiles(replaced);
+        Assert.Equal(2, replacedAf.Count);
+        Assert.Contains("/AFRelationship /Source", ObjectBody(replaced, replacedAf[0]), StringComparison.Ordinal);
+        Assert.StartsWith("<< /Type /Filespec /F (a.txt) ", ObjectBody(replaced, replacedAf[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Merge_keeps_the_base_document_attachments_only()
+    {
+        byte[] source = SourceWith(PDFA_Conformance.None, Notes());
+        byte[] appended = SourceWith(PDFA_Conformance.None, DataXml());
+
+        byte[] pdf = MoretusPDF.Operations.PdfMerger.Merge(source, [new MoretusPDF.Operations.MergeGroup(null, [appended])]).Pdf;
+        string path = Saved("attachment-merge-keeps-base.pdf", pdf);
+
+        Assert.Equal(["notes.txt"], PdfValidation.QpdfAttachmentKeys(path));
+        Assert.Equal(NotesText, PdfValidation.QpdfAttachment(path, "notes.txt"));
+        Assert.Equal("notes.txt", Assert.Single(PdfPigFiles(pdf)).Name);
+        Assert.Contains("/AFRelationship /Supplement", ObjectBody(pdf, Assert.Single(AssociatedFiles(pdf))), StringComparison.Ordinal);
+        Assert.Equal(1, EmbeddedFileStreams(pdf));
+    }
+
+    [Fact]
+    public void Merge_with_a_page_selection_keeps_the_attachments()
+    {
+        byte[] source = SourceWith(PDFA_Conformance.None, Notes());
+
+        byte[] pdf = MoretusPDF.Operations.PdfMerger.Merge(source, [], new MoretusPDF.Operations.MergeOptions { BasePages = MoretusPDF.Operations.PageSelection.Of(2) }).Pdf;
+        string path = Saved("attachment-merge-selection.pdf", pdf);
+
+        Assert.Equal(["notes.txt"], PdfValidation.QpdfAttachmentKeys(path));
+        Assert.Equal(NotesText, PdfValidation.QpdfAttachment(path, "notes.txt"));
+        Assert.Single(AssociatedFiles(pdf));
     }
 }
