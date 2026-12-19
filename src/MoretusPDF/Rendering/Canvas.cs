@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using MoretusPDF.Drawing;
+using MoretusPDF.Drawing.Exceptions;
+using MoretusPDF.Elements;
 using MoretusPDF.Images;
 using static MoretusPDF.Pdf.PdfFormat;
 
@@ -91,6 +93,9 @@ internal sealed class Canvas
     /// <summary>Link areas of this page, in drawing order.</summary>
     public List<LinkAnnotation> Links { get; } = [];
 
+    /// <summary>Form field widgets of this page, in drawing order.</summary>
+    public List<FieldWidget> Widgets { get; } = [];
+
     public void Translate(float x, float y)
     {
         if (x != 0 || y != 0)
@@ -124,6 +129,31 @@ internal sealed class Canvas
 
     /// <summary>Makes a rectangle (current coordinates) a link to the named section.</summary>
     public void AddSectionLink(float x, float y, float width, float height, string section) => AddArea(x, y, width, height, null, section);
+
+    /// <summary>
+    /// Places a form field widget over a rectangle (current coordinates). A widget /Rect is
+    /// axis-aligned and its appearance is not transformed, so the current transformation must be a
+    /// translation plus a uniform positive scale; the scale also scales the font size.
+    /// </summary>
+    /// <exception cref="DocumentDrawingException">The field is drawn rotated, flipped, skewed or scaled unevenly.</exception>
+    public void AddWidget(float x, float y, float width, float height, FieldDefinition definition, ResolvedStyle style)
+    {
+        const double Tolerance = 1e-9;
+        double scale = transform.A;
+        if (scale <= 0 || Math.Abs(transform.B) > Tolerance || Math.Abs(transform.C) > Tolerance || Math.Abs(transform.D - scale) > Tolerance * scale)
+        {
+            throw new DocumentDrawingException($"Form field '{definition.Name}' is drawn rotated, flipped, skewed or scaled unevenly: a widget is an upright rectangle, so only a translation and a uniform scale may apply to a field.");
+        }
+
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        (double left, double top) = transform.Apply(x, y);
+        (double right, double bottom) = transform.Apply(x + width, y + height);
+        Widgets.Add(new FieldWidget((float)left, pageHeight - (float)bottom, (float)right, pageHeight - (float)top, definition, style, (float)(style.NominalSize * scale)));
+    }
 
     /// <summary>A point in current coordinates, as page user space (origin bottom-left, y up).</summary>
     public (float X, float Y) ToPage(float x, float y)

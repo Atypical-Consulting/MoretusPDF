@@ -97,6 +97,8 @@ public static class SiteRoutes
 
     public static SiteRoute Protect { get; } = Read("/protect", UiLanguage.En);
 
+    public static SiteRoute Forms { get; } = Read("/forms", UiLanguage.En);
+
     public static SiteRoute Gallery { get; } = Read("/gallery", UiLanguage.En);
 
     /// <summary>A language's og:locale (en_GB, fr_BE, nl_BE), from the SiteLanguage list.</summary>

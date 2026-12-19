@@ -64,17 +64,24 @@ internal static class DocumentRenderer
     /// <summary>Consecutive pages whose content is unfinished yet empty (page breaks) before the layout is declared stuck.</summary>
     private const int MaxEmptyPages = 1_000;
 
+    /// <summary>Lays the document out (see <see cref="Layout"/>) and writes it.</summary>
+    public static byte[] Generate(IDocument document)
+    {
+        return Write(Layout(document));
+    }
+
     /// <summary>
     /// Renders until the page count is stable: pass 1 counts pages, pass 2 prints "page X of Y". A
-    /// document that never prints the total page count is final after pass 1.
-    /// As in QuestPDF the document is composed once per generation, so a forward-only data source
-    /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
-    /// between passes, so no layout state leaks from one pass to the next.
+    /// document that never prints the total page count is final after pass 1. As in QuestPDF the
+    /// document is composed once per generation, so a forward-only data source or state kept by
+    /// <see cref="IDocument.Compose"/> sees one call; the element tree is reset between passes, so no
+    /// layout state leaks from one pass to the next. Links, sections and form fields come from the
+    /// final pass only, which is checked here.
     /// With <see cref="DocumentSettings.Encryption"/> set, every string and stream is encrypted (AES-256, revision 6):
     /// the catalog gains the /Extensions entry and the trailer /Encrypt. The settings are checked before the document
     /// is composed.
     /// </summary>
-    public static byte[] Generate(IDocument document)
+    internal static DocumentLayout Layout(IDocument document)
     {
         DocumentSettings settings = document.GetSettings() ?? DocumentSettings.Default;
         PdfAConformance? conformance = Conformance(settings);
@@ -111,14 +118,14 @@ internal static class DocumentRenderer
             }
 
             DocumentResources resources = new();
-            List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
+            List<RenderedPage> pages = Render(container.Pages, total, previous, resources, out RenderContext context);
 
             // Nothing printed the page count or a section number: this pass does not depend on them, so it is final.
             bool again = (context.TotalPagesRead && pages.Count != total) || (context.SectionsRead && !context.Sections.SameAs(previous));
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, metadata, conformance, attachments, encryption);
+                return new DocumentLayout(pages, context.Sections, resources, conformance, FormRegistry.Build(pages), metadata, attachments, encryption);
             }
 
             total = pages.Count;
@@ -135,9 +142,9 @@ internal static class DocumentRenderer
         PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b, PDF/A-3b and PDF/A-3u only (PDFA_Conformance.PDFA_2B, PDFA_3B or PDFA_3U)."),
     };
 
-    private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
+    private static List<RenderedPage> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
     {
-        List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages = [];
+        List<RenderedPage> pages = [];
         context = new(resources) { TotalPages = total, PreviousSections = previous };
         int emptyPages = 0;
         foreach (PageSet set in sets)
@@ -182,7 +189,7 @@ internal static class DocumentRenderer
                 canvas.Translate(-set.MarginLeft, -(set.MarginTop + header.Height + content.Height));
                 DrawLayer(context, set.Foreground, page);
 
-                pages.Add((set, canvas.ToBytes(), canvas.Links, canvas.UsesTransparency));
+                pages.Add(new RenderedPage(set, canvas.ToBytes(), canvas.Links, canvas.Widgets, canvas.UsesTransparency));
                 if (plan.IsFull)
                 {
                     break;
@@ -210,7 +217,7 @@ internal static class DocumentRenderer
     }
 
     /// <summary>A link to, or a page number of, a section that was never drawn fails the document, in the final pass only.</summary>
-    private static void CheckSections(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, RenderContext context)
+    private static void CheckSections(List<RenderedPage> pages, RenderContext context)
     {
         IEnumerable<string> referenced = pages.SelectMany(page => page.Links).Select(link => link.Section).OfType<string>().Concat(context.SectionNamesRead);
         string? missing = referenced.Order(StringComparer.Ordinal).FirstOrDefault(name => !context.Sections.TryGet(name, out _));
@@ -221,13 +228,17 @@ internal static class DocumentRenderer
     }
 
     /// <summary>
-    /// Writes the file. Object order: catalog (reserved), pages, resources, page contents and annotations, resource
-    /// objects, then the attachments (stream and file specification each, in the given order), the catalog's /Names
+    /// Writes the file. Object order: catalog (reserved), pages, resources, page contents, link and widget annotations,
+    /// resource objects, the form fields and /AcroForm (only when the document has fields, so a document without them is
+    /// unchanged), then the attachments (stream and file specification each, in the given order), the catalog's /Names
     /// dictionary when the file is encrypted (see <see cref="CatalogNames.Entry"/>), the PDF/A metadata and output
     /// profile, and the information dictionary. Without attachments no object is added for them.
     /// </summary>
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, IReadOnlyList<ResolvedAttachment> attachments, EncryptionOptions? encryption)
+    private static byte[] Write(DocumentLayout layout)
     {
+        (List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, PdfAConformance? conformance, FormRegistry forms, DocumentMetadata metadata, IReadOnlyList<ResolvedAttachment> attachments, EncryptionOptions? encryption) = layout;
+        // Appearances are drawn first: their glyphs must be in the resources before the conformance check and before the fonts are written.
+        AcroFormWriter? form = forms.IsEmpty ? null : new AcroFormWriter(forms, resources);
         if (conformance is not null)
         {
             RefuseNonConforming(resources);
@@ -238,7 +249,7 @@ internal static class DocumentRenderer
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, bool transparent) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, List<FieldWidget> widgets, bool transparent) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
             StringBuilder annotations = new();
@@ -246,6 +257,14 @@ internal static class DocumentRenderer
             {
                 int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action {Action(link)} >> >>");
                 annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+            }
+
+            if (form is not null)
+            {
+                foreach (int id in form.Annotations(writer, pageIds.Count, widgets))
+                {
+                    annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+                }
             }
 
             if (annotations.Length > 0)
@@ -257,11 +276,12 @@ internal static class DocumentRenderer
         }
 
         writer.Set(resourcesId, resources.Write(writer));
+        string acroForm = form?.Write(writer, pageIds, resourcesId) ?? string.Empty;
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
         IReadOnlyList<EmbeddedFileEntry> embedded = EmbeddedFiles.Write(writer, attachments, metadata);
         string names = CatalogNames.Entry(Destinations(sections, pageIds), EmbeddedFiles.NameTree(embedded), encryption is null ? null : writer);
         string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{EmbeddedFiles.AssociatedFiles(embedded.Select(entry => entry.FileSpec))}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{acroForm}{EmbeddedFiles.AssociatedFiles(embedded.Select(entry => entry.FileSpec))}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)), encryption);
     }
 

@@ -177,6 +177,10 @@ public static class FontManager
         using MemoryStream stream = new(data, writable: false);
         RegisterFont(stream);
     }
+
+    /// <summary>True when a face was registered under <paramref name="family"/> (compared without case).</summary>
+    internal static bool IsRegistered(string family) =>
+        fonts.Any(font => string.Equals(font.Family, family, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>A face plus the synthetic emboldening/slant needed to honour the requested style.</summary>

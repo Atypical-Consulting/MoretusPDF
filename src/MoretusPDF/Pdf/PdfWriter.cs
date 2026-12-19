@@ -10,7 +10,7 @@ namespace MoretusPDF.Pdf;
 /// Writes a PDF file object by object, entirely in memory. Output depends only on the objects
 /// written, in the order they are written: no clock, no random identifier.
 /// </summary>
-internal sealed class PdfWriter
+internal sealed class PdfWriter : IPdfObjectSink
 {
     private readonly List<StoredObject?> objects = [];
 
@@ -165,4 +165,19 @@ internal sealed class PdfWriter
     /// encoded payload and the dictionary's closing (<c>&gt;&gt;</c> or <c> &gt;&gt;</c>).
     /// </summary>
     private sealed record StoredObject(byte[] Body, byte[]? Payload, string? Closing);
+
+    /// <summary>
+    /// The bytes of a complete, unencrypted stream object body: <paramref name="dictionary"/>, then the
+    /// payload between <c>stream</c> and <c>endstream</c>. Used by <see cref="PdfUpdate"/>, which writes its own objects.
+    /// </summary>
+    public static byte[] StreamObject(string dictionary, ReadOnlySpan<byte> payload)
+    {
+        byte[] head = Encoding.Latin1.GetBytes(dictionary + "\nstream\n");
+        byte[] tail = "\nendstream"u8.ToArray();
+        byte[] body = new byte[head.Length + payload.Length + tail.Length];
+        head.CopyTo(body, 0);
+        payload.CopyTo(body.AsSpan(head.Length));
+        tail.CopyTo(body, head.Length + payload.Length);
+        return body;
+    }
 }

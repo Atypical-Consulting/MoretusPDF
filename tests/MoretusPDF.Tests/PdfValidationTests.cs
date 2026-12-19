@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MoretusPDF.Fluent;
+using MoretusPDF.Pdf;
 
 namespace MoretusPDF.Tests;
 
@@ -93,6 +94,53 @@ public sealed partial class PdfValidationTests
         Assert.Contains(PdfValidation.Check(broken, path), e => e.StartsWith("qpdf --check", StringComparison.Ordinal));
         File.WriteAllBytes(path, Valid);
         Assert.Empty(PdfValidation.Check(Valid, path));
+    }
+
+    [Theory]
+    [InlineData("fw4.pdf")]
+    [InlineData("fw9.pdf")]
+    [InlineData("f1040.pdf")]
+    [InlineData("nasa-tm-2002-211805-pdf13.pdf")]
+    [InlineData("Synthetic/objstm-extends.pdf")]
+    public void Files_with_xref_streams_or_earlier_updates_have_no_structure_problem(string name) =>
+        Assert.Empty(PdfValidation.Check(Assets.Read($"Corpus/{name}")));
+
+    [Fact]
+    public void An_update_whose_size_shrinks_is_reported()
+    {
+        byte[] updated = Updated();
+        int size = int.Parse(TrailerSize().Matches(Encoding.Latin1.GetString(updated))[^1].Groups[1].Value, CultureInfo.InvariantCulture);
+        Assert.InRange(size, 13, 99);
+        AssertProblem(MutateLast(updated, $"/Size {size} ", $"/Size {size - 3} "), "shrinks");
+    }
+
+    [Fact]
+    public void An_update_entry_not_pointing_at_its_object_is_reported()
+    {
+        byte[] updated = Updated();
+        Match entry = XrefEntry().Matches(Encoding.Latin1.GetString(updated))[^1];
+        long shifted = long.Parse(entry.Groups[1].Value, CultureInfo.InvariantCulture) + 1;
+        AssertProblem(MutateLast(updated, entry.Value, $"{shifted:D10} 00000 n"), "does not point at");
+    }
+
+    /// <summary>The generated document with one object added by an incremental update (classic table).</summary>
+    private static byte[] Updated()
+    {
+        using PdfUpdate update = new(Valid);
+        _ = update.Add("<< /Added true >>");
+        byte[] updated = update.Finish().Bytes;
+        Assert.Empty(PdfValidation.Check(updated));
+        return updated;
+    }
+
+    /// <summary>Replaces the last occurrence, with the same length.</summary>
+    private static byte[] MutateLast(byte[] pdf, string find, string replace)
+    {
+        string text = Encoding.Latin1.GetString(pdf);
+        int at = text.LastIndexOf(find, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"\"{find}\" not found");
+        Assert.Equal(find.Length, replace.Length);
+        return Encoding.Latin1.GetBytes(string.Concat(text.AsSpan(0, at), replace, text.AsSpan(at + find.Length)));
     }
 
     private static void AssertProblem(byte[] pdf, string expected)

@@ -192,6 +192,18 @@
   <data name="Protect.Keywords" xml:space="preserve">
     <value>mot de passe,chiffrer,crypter,verrouiller,sécuriser,aes,restreindre,autorisations,imprimer,copier</value>
   </data>
+  <data name="Forms.Title" xml:space="preserve">
+    <value>Remplir un formulaire PDF</value>
+  </data>
+  <data name="Forms.Description" xml:space="preserve">
+    <value>Remplissez les champs d'un formulaire PDF, puis téléchargez-le rempli ou aplati. Rien n'est envoyé : le formulaire est rempli dans ce navigateur.</value>
+  </data>
+  <data name="Forms.Action" xml:space="preserve">
+    <value>Remplir un formulaire</value>
+  </data>
+  <data name="Forms.Keywords" xml:space="preserve">
+    <value>formulaire,remplir,champs,acroform,case à cocher,bouton radio,aplatir</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerie</value>
   </data>

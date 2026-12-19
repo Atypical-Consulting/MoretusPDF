@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF-formulier hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies een PDF-formulier om in te vullen</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer het voorbeeldformulier</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Dit formulier kan niet worden ingevuld</value>
+  </data>
+  <data name="Error.NoFields" xml:space="preserve">
+    <value>{0} heeft geen formuliervelden om in te vullen.</value>
+  </data>
+  <data name="Error.Encrypted" xml:space="preserve">
+    <value>{0} is versleuteld: verwijder eerst het wachtwoord en vul het dan in.</value>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0} kan niet worden gelezen: {1}</value>
+  </data>
+  <data name="Count" xml:space="preserve">
+    <value>{0} velden</value>
+  </data>
+  <data name="Required" xml:space="preserve">
+    <value>verplicht</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>alleen-lezen</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Geen</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Kies…</value>
+  </data>
+  <data name="Flatten" xml:space="preserve">
+    <value>Platmaken</value>
+  </data>
+  <data name="Flatten.Help" xml:space="preserve">
+    <value>Tekent de waarden in de pagina's en verwijdert de velden, zodat niemand ze nog kan wijzigen.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Formulier invullen</value>
+  </data>
+  <data name="Done.Filled" xml:space="preserve">
+    <value>Ingevuld: {0} waarden gewijzigd. Het oorspronkelijke bestand blijft behouden, gevolgd door de wijzigingen.</value>
+  </data>
+  <data name="Done.Flattened" xml:space="preserve">
+    <value>Platgemaakt: {0} waarden gewijzigd, en elk veld is nu gewone pagina-inhoud.</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die een PDF-formulier invult</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De invulcode kopiëren</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de PDF</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Bezig met invullen…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Sleep een PDF-formulier hierheen: vul de velden in en download het ingevuld of platgemaakt.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is groter dan {1}.</value>
+  </data>
+</root>

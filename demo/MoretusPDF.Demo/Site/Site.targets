@@ -112,6 +112,11 @@
                Description="Add an open password and restrictions to a PDF: no printing, no copying. AES-256, encrypted in your browser: the file is never uploaded."
                Heading="Protect a PDF"
                Lead="Set a password that opens the file and choose what it allows: printing, copying, comments. AES-256, in your browser: nothing is uploaded." />
+    <SiteRoute Include="/forms"
+               Title="Fill PDF forms online · MoretusPDF Studio"
+               Description="Fill the fields of a PDF form: text, check boxes, radio buttons and lists, then flatten it if you like. It runs in your browser: nothing is uploaded."
+               Heading="Fill PDF forms"
+               Lead="Drop a PDF form, fill its fields and download it, filled or flattened into plain page content. It all runs in your browser: nothing is uploaded." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

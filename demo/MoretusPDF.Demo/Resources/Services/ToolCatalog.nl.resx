@@ -192,6 +192,18 @@
   <data name="Protect.Keywords" xml:space="preserve">
     <value>wachtwoord,versleutelen,vergrendelen,beveiligen,aes,beperken,rechten,afdrukken,kopiëren</value>
   </data>
+  <data name="Forms.Title" xml:space="preserve">
+    <value>PDF-formulier invullen</value>
+  </data>
+  <data name="Forms.Description" xml:space="preserve">
+    <value>Vul de velden van een PDF-formulier in en download het ingevuld of platgemaakt. Er wordt niets geüpload: het formulier wordt in deze browser ingevuld.</value>
+  </data>
+  <data name="Forms.Action" xml:space="preserve">
+    <value>Een formulier invullen</value>
+  </data>
+  <data name="Forms.Keywords" xml:space="preserve">
+    <value>formulier,invullen,velden,acroform,selectievakje,keuzerondje,platmaken</value>
+  </data>
   <data name="Gallery.Title" xml:space="preserve">
     <value>Galerij</value>
   </data>
