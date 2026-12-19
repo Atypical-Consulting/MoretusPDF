@@ -238,10 +238,13 @@ internal sealed class OpenTypeFont
     public int GetKerning(ushort left, ushort right) => kerning.Get(left, right);
 
     /// <summary>
-    /// Builds a TrueType file keeping glyph ids unchanged (so the PDF CIDToGIDMap stays Identity),
-    /// with outline data only for <paramref name="used"/> glyphs, their composite components and .notdef.
+    /// Builds a TrueType file keeping glyph ids unchanged (so the PDF CIDToGIDMap stays Identity), with
+    /// outline data only for glyphs, their composite components and .notdef. With
+    /// <paramref name="cmap"/>, the file also gets a <c>cmap</c> table holding one format 4
+    /// (Windows, Unicode BMP) subtable that maps those code points to those glyphs: a simple
+    /// TrueType font with a non-symbolic encoding finds its glyphs through it (PDF/A requires it).
     /// </summary>
-    public byte[] Subset(IEnumerable<ushort> used)
+    public byte[] Subset(IEnumerable<ushort> used, IReadOnlyDictionary<int, ushort>? cmap = null)
     {
         if (IsCff)
         {
@@ -302,7 +305,83 @@ internal sealed class OpenTypeFont
             };
         }
 
+        if (cmap is not null)
+        {
+            output["cmap"] = WindowsUnicodeCmap(cmap);
+        }
+
         return Assemble(TrueTypeVersion, output);
+    }
+
+    /// <summary>
+    /// A <c>cmap</c> table with a single (3,1) format 4 subtable: one segment per run of consecutive
+    /// code points (glyph ids listed in the glyph id array), then the closing 0xFFFF segment. Code
+    /// points outside the BMP and those mapped to glyph 0 are left out.
+    /// </summary>
+    private static byte[] WindowsUnicodeCmap(IReadOnlyDictionary<int, ushort> map)
+    {
+        int[] codes = [.. map.Where(e => e.Key is >= 0 and < 0xFFFF && e.Value != 0).Select(e => e.Key).Order()];
+        List<(int Start, int End)> runs = [];
+        foreach (int code in codes)
+        {
+            if (runs.Count > 0 && runs[^1].End == code - 1)
+            {
+                runs[^1] = (runs[^1].Start, code);
+            }
+            else
+            {
+                runs.Add((code, code));
+            }
+        }
+
+        int segments = runs.Count + 1;
+        int searchRange = 2;
+        int entrySelector = 0;
+        while (searchRange * 2 <= segments * 2)
+        {
+            searchRange *= 2;
+            entrySelector++;
+        }
+
+        int subtableLength = 16 + (segments * 8) + (codes.Length * 2);
+        byte[] table = new byte[12 + subtableLength];
+        Span<byte> span = table;
+        BinaryPrimitives.WriteUInt16BigEndian(span[2..], 1);
+        BinaryPrimitives.WriteUInt16BigEndian(span[4..], 3);
+        BinaryPrimitives.WriteUInt16BigEndian(span[6..], 1);
+        BinaryPrimitives.WriteUInt32BigEndian(span[8..], 12);
+
+        Span<byte> subtable = span[12..];
+        BinaryPrimitives.WriteUInt16BigEndian(subtable, 4);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[2..], (ushort)subtableLength);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[6..], (ushort)(segments * 2));
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[8..], (ushort)searchRange);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[10..], (ushort)entrySelector);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[12..], (ushort)((segments * 2) - searchRange));
+        int ends = 14;
+        int starts = ends + (segments * 2) + 2;
+        int deltas = starts + (segments * 2);
+        int offsets = deltas + (segments * 2);
+        int glyphIds = offsets + (segments * 2);
+        int listed = 0;
+        for (int s = 0; s < runs.Count; s++)
+        {
+            (int start, int end) = runs[s];
+            BinaryPrimitives.WriteUInt16BigEndian(subtable[(ends + (2 * s))..], (ushort)end);
+            BinaryPrimitives.WriteUInt16BigEndian(subtable[(starts + (2 * s))..], (ushort)start);
+            int rangeOffset = glyphIds + (2 * listed) - (offsets + (2 * s));
+            BinaryPrimitives.WriteUInt16BigEndian(subtable[(offsets + (2 * s))..], (ushort)rangeOffset);
+            for (int code = start; code <= end; code++)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(subtable[(glyphIds + (2 * listed++))..], map[code]);
+            }
+        }
+
+        int last = runs.Count;
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[(ends + (2 * last))..], 0xFFFF);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[(starts + (2 * last))..], 0xFFFF);
+        BinaryPrimitives.WriteUInt16BigEndian(subtable[(deltas + (2 * last))..], 1);
+        return table;
     }
 
     /// <summary>

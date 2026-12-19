@@ -67,7 +67,7 @@ internal static class DocumentRenderer
     public static byte[] Generate(IDocument document)
     {
         DocumentLayout layout = Layout(document);
-        return Write(layout.Pages, layout.Sections, layout.Resources, document.GetMetadata(), layout.Conformance);
+        return Write(layout.Pages, layout.Sections, layout.Resources, document.GetMetadata(), layout.Conformance, layout.Forms);
     }
 
     /// <summary>
@@ -211,8 +211,15 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance)
+    /// <summary>
+    /// Writes the laid-out pages. Form fields add widget annotations after each page's links, in
+    /// drawing order, and an <c>/AcroForm</c> in the catalog; a document without fields gets no form
+    /// object at all, so its bytes are unchanged.
+    /// </summary>
+    private static byte[] Write(List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, FormRegistry forms)
     {
+        // Appearances are drawn first: their glyphs must be in the resources before the conformance check and before the fonts are written.
+        AcroFormWriter? form = forms.IsEmpty ? null : new AcroFormWriter(forms, resources);
         if (conformance is not null)
         {
             RefuseNonConforming(resources);
@@ -223,7 +230,7 @@ internal static class DocumentRenderer
         int pagesId = writer.Reserve();
         int resourcesId = writer.Reserve();
         List<int> pageIds = [];
-        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, _, bool transparent) in pages)
+        foreach ((PageSet set, byte[] content, List<LinkAnnotation> links, List<FieldWidget> widgets, bool transparent) in pages)
         {
             int contentId = writer.AddStream(string.Empty, content);
             StringBuilder annotations = new();
@@ -231,6 +238,14 @@ internal static class DocumentRenderer
             {
                 int id = writer.Add($"<< /Type /Annot /Subtype /Link /Rect [{Num(link.Left)} {Num(link.Bottom)} {Num(link.Right)} {Num(link.Top)}] /Border [0 0 0] /F 4 /A << /Type /Action {Action(link)} >> >>");
                 annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+            }
+
+            if (form is not null)
+            {
+                foreach (int id in form.Annotations(writer, pageIds.Count, widgets))
+                {
+                    annotations.Append(annotations.Length == 0 ? " /Annots [" : " ").Append(CultureInfo.InvariantCulture, $"{id} 0 R");
+                }
             }
 
             if (annotations.Length > 0)
@@ -242,8 +257,9 @@ internal static class DocumentRenderer
         }
 
         writer.Set(resourcesId, resources.Write(writer));
+        string acroForm = form?.Write(writer, pageIds, resourcesId) ?? string.Empty;
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{PdfAEntries(writer, metadata, conformance)} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{acroForm}{PdfAEntries(writer, metadata, conformance)} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)));
     }
 

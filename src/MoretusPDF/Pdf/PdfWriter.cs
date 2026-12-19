@@ -9,7 +9,7 @@ namespace MoretusPDF.Pdf;
 /// Writes a PDF file object by object, entirely in memory. Output depends only on the objects
 /// written, in the order they are written: no clock, no random identifier.
 /// </summary>
-internal sealed class PdfWriter
+internal sealed class PdfWriter : IPdfObjectSink
 {
     private readonly List<byte[]?> objects = [];
 
