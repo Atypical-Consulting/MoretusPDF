@@ -38,6 +38,8 @@ internal sealed class FormFiller
     private readonly PdfUpdate update;
     private readonly AcroFormReader form;
     private readonly string? family;
+    private readonly bool flatten;
+    private readonly Dictionary<IndirectReference, string> states = [];
     private readonly SortedDictionary<int, (IndirectReference Reference, DictionaryToken Dictionary, List<KeyValuePair<string, string?>> Changes)> changes = [];
     private readonly List<(AcroFormWidget Widget, FieldAppearance Appearance, string? Resources)> appearances = [];
     private readonly Dictionary<string, SimpleFieldFont> simpleFonts = new(StringComparer.Ordinal);
@@ -54,6 +56,7 @@ internal sealed class FormFiller
         this.update = update;
         form = new AcroFormReader(update.Document);
         family = options.FontFamily;
+        flatten = options.Flatten;
     }
 
     /// <summary>
@@ -91,9 +94,14 @@ internal sealed class FormFiller
             }
         }
 
-        if (values.Count == 0)
+        if (values.Count == 0 && (!flatten || form.AcroForm is null))
         {
             return null;
+        }
+
+        if (flatten && form.Fields.FirstOrDefault(field => field.Type == FormFieldType.Signature && field.Inherited("V") is not null) is AcroFormField signed)
+        {
+            throw new NotSupportedException($"Field '{signed.Name}' is a signed signature field: flattening the form would remove it and break the signature. Fill without FormFillOptions.Flatten.");
         }
 
         foreach (AcroFormField field in form.Fields)
@@ -195,6 +203,7 @@ internal sealed class FormFiller
                 {
                     string state = widget.States(form).Contains(value, StringComparer.Ordinal) ? value : Off;
                     Change(widget.Reference, widget.Dictionary, "AS", Name(state));
+                    states[widget.Reference] = state;
                 }
 
                 break;
@@ -203,7 +212,8 @@ internal sealed class FormFiller
                 bool multiline = (field.Flags & AcroFormReader.MultilineFlag) != 0;
                 foreach (AcroFormWidget widget in field.Widgets)
                 {
-                    Draw(field, widget, value, multiline, list: null, selected: -1);
+                    // A password field shows one asterisk per character, never the value itself.
+                    Draw(field, widget, (field.Flags & AcroFormReader.PasswordFlag) != 0 ? new string('*', value.Length) : value, multiline, list: null, selected: -1);
                 }
 
                 break;
@@ -252,9 +262,25 @@ internal sealed class FormFiller
         FieldAlignment alignment = (field.Inherited("Q") ?? form.Resolve(form.AcroForm?.Data.GetValueOrDefault("Q"))) is NumericToken { Long: 1 or 2 } q
             ? (FieldAlignment)q.Long
             : FieldAlignment.Left;
-        return family is null
+
+        // A widget turned by /MK /R is drawn upright in a box of the turned size; the form matrix turns it back.
+        int rotation = form.Resolve(widget.Dictionary.Data.GetValueOrDefault("MK")) is DictionaryToken mk && form.Resolve(mk.Data.GetValueOrDefault("R")) is NumericToken r
+            ? (int)((((r.Long % 360) + 360) % 360) / 90 * 90)
+            : 0;
+        if (rotation is 90 or 270)
+        {
+            (width, height) = (height, width);
+        }
+
+        int top = family is null
             ? DrawSimple(field, widget, appearance, (float)width, (float)height, text, alignment, multiline, list, selected)
             : DrawWithFamily(field, widget, appearance, (float)width, (float)height, text, alignment, multiline, list, selected);
+        if (rotation != 0)
+        {
+            appearances[^1] = appearances[^1] with { Appearance = appearances[^1].Appearance with { Rotation = rotation } };
+        }
+
+        return top;
     }
 
     private int DrawWithFamily(AcroFormField field, AcroFormWidget widget, DefaultAppearance da, float width, float height, string text, FieldAlignment alignment, bool multiline, List<string>? list, int selected)
@@ -538,6 +564,7 @@ internal sealed class FormFiller
         }
 
         Dictionary<string, int> written = new(StringComparer.Ordinal);
+        Dictionary<IndirectReference, (int Id, FieldAppearance Appearance)> drawn = [];
         foreach ((AcroFormWidget widget, FieldAppearance appearance, string? fontResources) in appearances)
         {
             string resourcesEntry = fontResources ?? shared!;
@@ -549,6 +576,13 @@ internal sealed class FormFiller
             }
 
             Change(widget.Reference, widget.Dictionary, "AP", string.Create(CultureInfo.InvariantCulture, $"<< /N {id} 0 R >>"));
+            drawn[widget.Reference] = (id, appearance);
+        }
+
+        if (flatten)
+        {
+            Flatten(drawn);
+            return FinishUpdate();
         }
 
         DictionaryToken acroForm = form.AcroForm!;
@@ -575,12 +609,155 @@ internal sealed class FormFiller
             Change(update.Root, form.Catalog, "AcroForm", PdfTokens.WithChanges(acroForm, formChanges));
         }
 
+        return FinishUpdate();
+    }
+
+    /// <summary>Replaces every changed dictionary and finishes the update.</summary>
+    private byte[] FinishUpdate()
+    {
         foreach ((IndirectReference reference, DictionaryToken dictionary, List<KeyValuePair<string, string?>> entries) in changes.Values)
         {
             update.Replace(reference, PdfTokens.WithChanges(dictionary, entries));
         }
 
         return update.Finish().Bytes;
+    }
+
+    /// <summary>
+    /// Flattens the form: on each page that lists widgets, the widgets leave <c>/Annots</c> and a content stream appended
+    /// to the page draws the normal appearance of each visible one (its <c>/AS</c> state for a button), mapping the form's
+    /// <c>/BBox</c>, turned by its <c>/Matrix</c>, onto the widget's <c>/Rect</c> (ISO 32000-1 §12.5.5). A shared
+    /// <c>q</c> stream before the page's own content keeps its graphics state from leaking into the drawing. The page's
+    /// <c>/Resources</c> becomes a copy, inherited entries included, with the appearances added as XObjects, and the
+    /// catalog loses <c>/AcroForm</c>. Hidden widgets (<c>/F</c> 2) and widgets without an area are removed, not drawn.
+    /// </summary>
+    private void Flatten(Dictionary<IndirectReference, (int Id, FieldAppearance Appearance)> drawn)
+    {
+        int? save = null;
+        foreach (IndirectReference pageReference in form.PageReferences)
+        {
+            if (form.Resolve(new IndirectReferenceToken(pageReference)) is not DictionaryToken page
+                || form.Resolve(page.Data.GetValueOrDefault("Annots")) is not ArrayToken annotations
+                || !annotations.Data.Any(IsWidget))
+            {
+                continue;
+            }
+
+            DictionaryToken? resources = null;
+            for (DictionaryToken? node = page; node is not null && resources is null; node = form.Resolve(node.Data.GetValueOrDefault("Parent")) as DictionaryToken)
+            {
+                resources = form.Resolve(node.Data.GetValueOrDefault("Resources")) as DictionaryToken;
+            }
+
+            DictionaryToken? xObjects = form.Resolve(resources?.Data.GetValueOrDefault("XObject")) as DictionaryToken;
+            List<KeyValuePair<string, string?>> added = [];
+            StringBuilder content = new("Q\n");
+            List<string> kept = [];
+            foreach (IToken entry in annotations.Data)
+            {
+                if (!IsWidget(entry))
+                {
+                    kept.Add(PdfTokens.Serialize(entry));
+                    continue;
+                }
+
+                DictionaryToken widget = (DictionaryToken)form.Resolve(entry)!;
+                if (form.Resolve(widget.Data.GetValueOrDefault("F")) is NumericToken { Long: var flags } && (flags & 2) != 0
+                    || Appearance(entry, widget, drawn) is not (string reference, double[] box, double[] matrix))
+                {
+                    continue;
+                }
+
+                (double left, double bottom, double width, double height) = new AcroFormWidget(default, widget, null).Box(form);
+                (double x0, double y0, double x1, double y1) = Transform(box, matrix);
+                if (width <= 0 || height <= 0 || x1 - x0 <= 0 || y1 - y0 <= 0)
+                {
+                    continue;
+                }
+
+                string name;
+                int index = added.Count;
+                do
+                {
+                    name = string.Create(CultureInfo.InvariantCulture, $"MoretusFlat{++index}");
+                }
+                while (xObjects?.Data.ContainsKey(name) == true);
+
+                added.Add(new(name, reference));
+                double sx = width / (x1 - x0);
+                double sy = height / (y1 - y0);
+                content.Append(CultureInfo.InvariantCulture, $"q {Num(sx)} 0 0 {Num(sy)} {Num(left - (x0 * sx))} {Num(bottom - (y0 * sy))} cm {Name(name)} Do Q\n");
+            }
+
+            save ??= update.AddStream(string.Empty, "q\n"u8);
+            int flat = update.AddStream(string.Empty, Encoding.ASCII.GetBytes(content.ToString()));
+            IToken? contents = page.Data.GetValueOrDefault("Contents");
+            IEnumerable<string> streams = form.Resolve(contents) is ArrayToken array ? array.Data.Select(PdfTokens.Serialize) : contents is null ? [] : [PdfTokens.Serialize(contents)];
+            Change(pageReference, page, "Contents", string.Create(CultureInfo.InvariantCulture, $"[{save} 0 R {string.Concat(streams.Select(stream => stream + " "))}{flat} 0 R]"));
+            if (added.Count > 0)
+            {
+                string xObjectEntry = xObjects is null ? $"<< {string.Join(' ', added.Select(pair => $"{Name(pair.Key)} {pair.Value}"))} >>" : PdfTokens.WithChanges(xObjects, added);
+                Change(pageReference, page, "Resources", resources is null ? $"<< /XObject {xObjectEntry} >>" : PdfTokens.WithChanges(resources, [new("XObject", xObjectEntry)]));
+            }
+
+            Change(pageReference, page, "Annots", kept.Count == 0 ? null : $"[{string.Join(' ', kept)}]");
+        }
+
+        Change(update.Root, form.Catalog, "AcroForm", null);
+
+        bool IsWidget(IToken annotation) => form.Resolve(annotation) is DictionaryToken dictionary && dictionary.Data.GetValueOrDefault("Subtype") is NameToken { Data: "Widget" };
+    }
+
+    /// <summary>
+    /// The normal appearance a flattened widget draws, as an object reference with its <c>/BBox</c> and <c>/Matrix</c>:
+    /// the one this fill drew, else the widget's own <c>/AP /N</c>, picking the <c>/AS</c> state (as this fill set it, or
+    /// as read) when <c>/N</c> is a state dictionary. Null when there is none to draw.
+    /// </summary>
+    private (string Reference, double[] Box, double[] Matrix)? Appearance(IToken entry, DictionaryToken widget, Dictionary<IndirectReference, (int Id, FieldAppearance Appearance)> drawn)
+    {
+        IndirectReference? reference = (entry as IndirectReferenceToken)?.Data;
+        if (reference is IndirectReference own && drawn.TryGetValue(own, out (int Id, FieldAppearance Appearance) fresh))
+        {
+            return (string.Create(CultureInfo.InvariantCulture, $"{fresh.Id} 0 R"), [0, 0, fresh.Appearance.Width, fresh.Appearance.Height], fresh.Appearance.Matrix);
+        }
+
+        IToken? normal = form.Resolve(widget.Data.GetValueOrDefault("AP")) is DictionaryToken ap ? ap.Data.GetValueOrDefault("N") : null;
+        if (form.Resolve(normal) is DictionaryToken stateDictionary)
+        {
+            string? state = reference is IndirectReference widgetReference && states.TryGetValue(widgetReference, out string? set)
+                ? set
+                : (form.Resolve(widget.Data.GetValueOrDefault("AS")) as NameToken)?.Data;
+            normal = state is null ? null : stateDictionary.Data.GetValueOrDefault(state);
+        }
+
+        if (normal is not IndirectReferenceToken stream || form.Resolve(stream) is not StreamToken { StreamDictionary: var dictionary })
+        {
+            return null;
+        }
+
+        double[]? box = Numbers(dictionary.Data.GetValueOrDefault("BBox"), 4);
+        return box is null ? null : (PdfTokens.Serialize(stream), box, Numbers(dictionary.Data.GetValueOrDefault("Matrix"), 6) ?? [1, 0, 0, 1, 0, 0]);
+    }
+
+    /// <summary>The numbers of an array of exactly <paramref name="count"/> numbers, or null.</summary>
+    private double[]? Numbers(IToken? token, int count)
+    {
+        if (form.Resolve(token) is not ArrayToken array)
+        {
+            return null;
+        }
+
+        double[] values = [.. array.Data.Select(form.Resolve).OfType<NumericToken>().Select(number => number.Double)];
+        return values.Length == count ? values : null;
+    }
+
+    /// <summary>The bounding box of the rectangle <paramref name="box"/> (two corners) transformed by <paramref name="matrix"/>.</summary>
+    private static (double X0, double Y0, double X1, double Y1) Transform(double[] box, double[] matrix)
+    {
+        (double X, double Y)[] corners = [(box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3])];
+        double[] xs = [.. corners.Select(c => (matrix[0] * c.X) + (matrix[2] * c.Y) + matrix[4])];
+        double[] ys = [.. corners.Select(c => (matrix[1] * c.X) + (matrix[3] * c.Y) + matrix[5])];
+        return (xs.Min(), ys.Min(), xs.Max(), ys.Max());
     }
 
     /// <summary>The parts of a <c>/DA</c> string a fill uses: font name, size (0 = auto) and fill colour.</summary>

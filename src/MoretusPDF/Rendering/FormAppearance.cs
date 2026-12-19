@@ -11,11 +11,24 @@ namespace MoretusPDF.Rendering;
 /// in form space (origin bottom-left). Its fonts and graphics states are those of the resources it was
 /// drawn with, so its <c>/Resources</c> must be the dictionary those resources are written to.
 /// </summary>
-internal sealed record FieldAppearance(float Width, float Height, byte[] Content)
+internal sealed record FieldAppearance(float Width, float Height, byte[] Content, int Rotation = 0)
 {
+    /// <summary>
+    /// The form matrix (<c>/Matrix</c>) that turns the content by <see cref="Rotation"/> degrees counterclockwise (0, 90,
+    /// 180 or 270, a widget's <c>/MK /R</c>) and keeps the turned box at the origin. For 90 and 270 the content is drawn
+    /// in a box whose width is the widget's height.
+    /// </summary>
+    public double[] Matrix => Rotation switch
+    {
+        90 => [0, 1, -1, 0, Height, 0],
+        180 => [-1, 0, 0, -1, Width, Height],
+        270 => [0, -1, 1, 0, 0, Width],
+        _ => [1, 0, 0, 1, 0, 0],
+    };
+
     /// <summary>The stream dictionary entries, each preceded by a space; <paramref name="resources"/> is a dictionary or a reference.</summary>
     public string Entries(string resources) =>
-        string.Create(CultureInfo.InvariantCulture, $" /Type /XObject /Subtype /Form /BBox [0 0 {Num(Width)} {Num(Height)}] /Resources {resources}");
+        string.Create(CultureInfo.InvariantCulture, $" /Type /XObject /Subtype /Form /BBox [0 0 {Num(Width)} {Num(Height)}]{(Rotation == 0 ? string.Empty : $" /Matrix [{string.Join(' ', Matrix.Select(Num))}]")} /Resources {resources}");
 
     /// <summary>Writes the Form XObject and returns its object number.</summary>
     public int Write(IPdfObjectSink sink, string resources)
@@ -24,8 +37,8 @@ internal sealed record FieldAppearance(float Width, float Height, byte[] Content
         return sink.AddStream(Entries(resources), Content);
     }
 
-    /// <summary>A key equal for two appearances with the same box and content, to write each distinct one once.</summary>
-    public string Key => string.Create(CultureInfo.InvariantCulture, $"{Num(Width)} {Num(Height)} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Content))}");
+    /// <summary>A key equal for two appearances with the same box, rotation and content, to write each distinct one once.</summary>
+    public string Key => string.Create(CultureInfo.InvariantCulture, $"{Num(Width)} {Num(Height)} {Rotation} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Content))}");
 }
 
 /// <summary>

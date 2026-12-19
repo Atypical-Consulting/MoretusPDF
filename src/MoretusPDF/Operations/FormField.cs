@@ -79,8 +79,9 @@ public sealed record FormFillOptions
     public string? FontFamily { get; init; }
 
     /// <summary>
-    /// When true, the filled fields are turned into page content: the widgets leave the pages and the
-    /// form leaves the document, within the same incremental update.
+    /// When true, every field is turned into page content, filled or not: each visible widget's appearance
+    /// is drawn where the widget was, the widgets leave the pages and the form leaves the document,
+    /// within the same incremental update. A form with a signed signature field cannot be flattened.
     /// </summary>
     public bool Flatten { get; init; }
 }

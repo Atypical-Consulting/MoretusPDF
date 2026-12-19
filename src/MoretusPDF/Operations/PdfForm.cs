@@ -33,13 +33,13 @@ public static class PdfForm
     /// <see cref="FormField.MaxLength"/> characters), a check box or radio group takes one of its
     /// <see cref="FormField.Options"/> or <c>Off</c>, and a choice field takes one of its options, or
     /// any text for an editable combo box. A field set to <c>0 Tf</c> (auto size) is drawn at the
-    /// largest size up to 12 pt that fits, and never below 4 pt. The update removes
+    /// largest size up to 12 pt that fits, and never below 4 pt. A password field shows one asterisk per character of its value, and a widget turned by <c>/MK /R</c> is drawn turned. The update removes
     /// <c>NeedAppearances</c> and <c>/XFA</c> from the form; fields not named keep their objects.
     /// Filling the same input twice gives the same bytes.
     /// </summary>
     /// <param name="pdf">The PDF file.</param>
-    /// <param name="values">The new values, by fully qualified field name. With no value, the file is returned unchanged.</param>
-    /// <param name="options">The font to draw the appearances with; null for the defaults.</param>
+    /// <param name="values">The new values, by fully qualified field name. With no value, the file is returned unchanged unless the form is flattened.</param>
+    /// <param name="options">The font to draw the appearances with and whether to flatten the form; null for the defaults.</param>
     /// <exception cref="ArgumentNullException"><paramref name="pdf"/> or <paramref name="values"/> is null.</exception>
     /// <exception cref="ArgumentException">
     /// A name is not a field of the form (the message lists every unknown name); a field is read-only,
@@ -50,8 +50,9 @@ public static class PdfForm
     /// The file is encrypted; it is certified with no changes allowed (<c>/Perms /DocMDP</c> with
     /// <c>P</c> 1); without <see cref="FormFillOptions.FontFamily"/>, a field's <c>/DA</c> font is not
     /// a simple font with a WinAnsi, Standard or MacRoman encoding, or cannot encode a character of its
-    /// value (the message names the field and the character); or the file claims PDF/A and an
-    /// appearance would need a font that is not embedded.
+    /// value (the message names the field and the character); the file claims PDF/A and an
+    /// appearance would need a font that is not embedded; or <see cref="FormFillOptions.Flatten"/> is
+    /// set and a signature field is signed.
     /// </exception>
     /// <exception cref="InvalidDataException">PdfPig cannot open the file in strict mode (repair it first, for example through <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup})"/>).</exception>
     public static byte[] Fill(byte[] pdf, IReadOnlyDictionary<string, string> values, FormFillOptions? options = null)

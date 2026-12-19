@@ -194,6 +194,12 @@ internal sealed class AcroFormReader
 
         return new AcroFormWidget(reference, dictionary, page);
     }
+
+    /// <inheritdoc cref="ReadOnlyFlag"/>
+    public const int PasswordFlag = 1 << 13;
+
+    /// <summary>The page objects, in page order (only read when the document has a form).</summary>
+    public IEnumerable<IndirectReference> PageReferences => pages.Where(page => page.Value > 0).OrderBy(page => page.Value).Select(page => page.Key);
 }
 
 /// <summary>A widget annotation of a field: its object, its dictionary and its 1-based page number, if any page lists it.</summary>
