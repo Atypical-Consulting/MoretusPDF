@@ -94,4 +94,27 @@ public sealed class InvoiceTotalsTests
         Assert.Equal(1000e21m, totals.TotalVat);
         Assert.Equal(1999e21m, totals.GrandTotal);
     }
+
+    [Fact]
+    public void Rounding_lines_first_sums_the_rounded_line_nets()
+    {
+        // 3 x 1.115 = 3.345 -> 3.35 and 7 x 0.335 = 2.345 -> 2.35: 5.70 rounded, 5.69 (5.690) unrounded.
+        Invoice invoice = new()
+        {
+            Lines =
+            [
+                new InvoiceLine { Quantity = 3, UnitPrice = 1.115m, VatRate = 21 },
+                new InvoiceLine { Quantity = 7, UnitPrice = 0.335m, VatRate = 21 },
+            ],
+        };
+
+        InvoiceTotals rounded = InvoiceTotals.Compute(invoice, roundLines: true);
+        InvoiceTotals unrounded = InvoiceTotals.Compute(invoice);
+
+        Assert.Equal(5.70m, rounded.TotalNet);
+        Assert.Equal(1.20m, rounded.TotalVat);
+        Assert.Equal(6.90m, rounded.GrandTotal);
+        Assert.Equal(5.690m, unrounded.TotalNet);
+        Assert.Equal(1.19m, unrounded.TotalVat);
+    }
 }

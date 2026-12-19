@@ -42,6 +42,12 @@ public sealed class Invoice
 
     /// <summary>When true, the PDF is generated as PDF/A-2b.</summary>
     public bool Archival { get; set; }
+
+    /// <summary>
+    /// When true, the PDF is a Factur-X (EN 16931, BASIC profile) e-invoice: PDF/A-3b with the
+    /// <see cref="FacturXInvoice"/> XML embedded as <c>factur-x.xml</c>. It takes precedence over <see cref="Archival"/>.
+    /// </summary>
+    public bool FacturX { get; set; }
 }
 
 /// <summary>The issuer or the client of an invoice. IBAN and BIC are only printed for the issuer.</summary>
@@ -59,6 +65,9 @@ public sealed class Party
     public string Iban { get; set; } = string.Empty;
 
     public string Bic { get; set; } = string.Empty;
+
+    /// <summary>ISO 3166-1 alpha-2 country code, e.g. "BE". Only the Factur-X XML uses it; the address lines are printed as typed.</summary>
+    public string CountryCode { get; set; } = string.Empty;
 }
 
 /// <summary>One line of an invoice.</summary>

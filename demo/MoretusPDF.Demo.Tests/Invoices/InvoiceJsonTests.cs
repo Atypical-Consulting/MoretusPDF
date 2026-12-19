@@ -105,4 +105,31 @@ public sealed class InvoiceJsonTests
 
         Assert.Equal(json, InvoiceJson.Serialize(back));
     }
+
+    [Fact]
+    public void Factur_x_and_the_country_codes_round_trip_through_json()
+    {
+        Invoice invoice = InvoiceSamples.Create();
+        invoice.FacturX = true;
+
+        string json = InvoiceJson.Serialize(invoice);
+        Invoice back = InvoiceJson.Deserialize(json);
+
+        Assert.Contains("\"facturX\": true", json, StringComparison.Ordinal);
+        Assert.Contains("\"countryCode\": \"BE\"", json, StringComparison.Ordinal);
+        Assert.True(back.FacturX);
+        Assert.Equal("BE", back.Issuer.CountryCode);
+        Assert.Equal("BE", back.Client.CountryCode);
+    }
+
+    [Fact]
+    public void Json_from_before_factur_x_still_loads()
+    {
+        Invoice invoice = InvoiceJson.Deserialize("""{ "number": "2026-001", "archival": true, "issuer": { "name": "Studio" }, "client": { "name": "Client", "countryCode": null } }""");
+
+        Assert.False(invoice.FacturX);
+        Assert.True(invoice.Archival);
+        Assert.Equal(string.Empty, invoice.Issuer.CountryCode);
+        Assert.Equal(string.Empty, invoice.Client.CountryCode);
+    }
 }
