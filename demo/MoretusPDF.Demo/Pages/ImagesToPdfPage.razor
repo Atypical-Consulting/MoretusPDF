@@ -127,12 +127,13 @@
                 <div>
                     <label for="margin" class="text-sm">@L["Margin.Label"]</label>
                     <input id="margin" name="margin" type="number" inputmode="decimal" min="0" max="@ImagesToPdfOptions.MaxMarginMillimetres" step="1"
-                           class="input mt-1 w-full" @bind="_margin" @bind:after="Changed" @bind:event="oninput" aria-describedby="margin-help" />
-                    <p id="margin-help" class="mt-1 text-xs text-base-content/60">@L["Margin.Help", Locale.Integer((long)ImagesToPdfOptions.MaxMarginMillimetres)]</p>
+                           class="@($"input mt-1 w-full {(MarginInvalid ? "input-error" : "")}")" aria-invalid="@(MarginInvalid ? "true" : null)"
+                           @bind="_margin" @bind:after="Changed" @bind:event="oninput" aria-describedby="margin-help" />
+                    <p id="margin-help" class="@($"mt-1 text-xs {(MarginInvalid ? "text-error" : "text-base-content/60")}")">@L["Margin.Help", Locale.Integer((long)ImagesToPdfOptions.MaxMarginMillimetres)]</p>
                 </div>
             </div>
             <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
-                <button type="button" class="btn btn-primary gap-1.5" @onclick="CreateAsync" disabled="@(_images.Count == 0 || _busy)" aria-describedby="create-help">
+                <button type="button" class="btn btn-primary gap-1.5" @onclick="CreateAsync" disabled="@(_images.Count == 0 || _busy || MarginInvalid)" aria-describedby="create-help">
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
@@ -239,6 +240,9 @@
     private readonly ImagesToPdfOptions _options = new();
     private int _nextId;
     private float _margin = 10;
+
+    // Out of range, the field says so and Create waits, rather than silently using the nearest allowed margin.
+    private bool MarginInvalid => !float.IsFinite(_margin) || _margin < 0 || _margin > ImagesToPdfOptions.MaxMarginMillimetres;
 
     private bool _busy;
     private int _version;

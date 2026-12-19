@@ -197,23 +197,23 @@ public static partial class Stamp
             Match match = PagePart().Match(part.Trim());
             if (!match.Success || !int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out int first))
             {
-                throw new ArgumentException($"\"{part.Trim()}\" is not a page or a range. Write pages like 1-3,5 or all.", nameof(range));
+                throw new ArgumentException($"\"{part.Trim()}\" is not a page or a range. Write pages like 1-3,5 or all.");
             }
 
             int last = first;
             if (match.Groups[2].Success && !int.TryParse(match.Groups[2].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out last))
             {
-                throw new ArgumentException($"\"{part.Trim()}\" is not a range. Write pages like 1-3,5 or all.", nameof(range));
+                throw new ArgumentException($"\"{part.Trim()}\" is not a range. Write pages like 1-3,5 or all.");
             }
 
             if (first < 1 || last < first)
             {
-                throw new ArgumentException($"\"{part.Trim()}\" is not a valid range: pages start at 1 and ranges go upwards.", nameof(range));
+                throw new ArgumentException($"\"{part.Trim()}\" is not a valid range: pages start at 1 and ranges go upwards.");
             }
 
             if (last > pageCount)
             {
-                throw new ArgumentException($"Page {last} does not exist: this PDF has {pageCount} {(pageCount == 1 ? "page" : "pages")}.", nameof(range));
+                throw new ArgumentException($"Page {last} does not exist: this PDF has {pageCount} {(pageCount == 1 ? "page" : "pages")}.");
             }
 
             for (int page = first; page <= last; page++)

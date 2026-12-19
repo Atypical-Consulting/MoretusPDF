@@ -290,8 +290,8 @@ public static class PdfInspector
             ("Keywords", information.Keywords),
             ("Creator", information.Creator),
             ("Producer", information.Producer),
-            ("Created", information.CreationDate),
-            ("Modified", information.ModifiedDate),
+            ("Created", MetadataEditor.FormatDate(information.CreationDate)),
+            ("Modified", MetadataEditor.FormatDate(information.ModifiedDate)),
         ];
         return [.. fields.Where(field => !string.IsNullOrWhiteSpace(field.Value)).Select(field => KeyValuePair.Create(field.Label, field.Value!.Trim()))];
     }

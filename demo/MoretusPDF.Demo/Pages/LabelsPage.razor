@@ -120,8 +120,9 @@
                 <div>
                     <label for="start" class="text-sm">@L["Start.Label"]</label>
                     <input id="start" name="start" type="number" inputmode="numeric" min="1" max="@Template.PerSheet" step="1"
-                           class="input mt-1 w-full" @bind="_start" @bind:event="oninput" @bind:after="Changed" aria-describedby="start-help" />
-                    <p id="start-help" class="mt-1 text-xs text-base-content/60">@L["Start.Help", Locale.Integer(Template.PerSheet)]</p>
+                           class="@($"input mt-1 w-full {(StartInvalid ? "input-error" : "")}")" aria-invalid="@(StartInvalid ? "true" : null)"
+                           @bind="_start" @bind:event="oninput" @bind:after="Changed" aria-describedby="start-help" />
+                    <p id="start-help" class="@($"mt-1 text-xs {(StartInvalid ? "text-error" : "text-base-content/60")}")">@L["Start.Help", Locale.Integer(Template.PerSheet)]</p>
                 </div>
             </div>
 
@@ -273,6 +274,9 @@
     private string _qrText = LabelSamples.AddressQr;
     private string _templateId = LabelTemplates.All[0].Id;
     private int _start = 1;
+
+    // The preview uses the nearest slot meanwhile; the field says the typed one does not exist.
+    private bool StartInvalid => _start < 1 || _start > Math.Max(1, Template.PerSheet);
     private float _fontSize = 10;
     private bool _outlines;
 

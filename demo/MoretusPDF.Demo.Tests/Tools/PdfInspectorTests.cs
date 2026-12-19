@@ -19,6 +19,7 @@ public sealed class PdfInspectorTests
         Assert.Equal("Ada Lovelace", report.Info.Single(field => field.Key == "Author").Value);
         Assert.Equal("Quarterly report", report.Info.Single(field => field.Key == "Title").Value);
         Assert.Equal("finance, q4", report.Info.Single(field => field.Key == "Keywords").Value);
+        Assert.Equal("2026-12-18 09:30", report.Info.Single(field => field.Key == "Created").Value);
         Assert.Contains(report.Fonts, font => font.Contains("Roboto", StringComparison.Ordinal));
         Assert.DoesNotContain(report.Fonts, font => font.Length > 7 && font[6] == '+');
         Assert.Equal(1, report.ImageCount);
