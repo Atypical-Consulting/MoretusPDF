@@ -247,6 +247,9 @@ public sealed class AttachmentTests
     [InlineData("<rdf:Description rdf:about=\"\"><?xpacket end=\"w\"?></rdf:Description>")]
     [InlineData("")]
     [InlineData("<!-- only a comment -->")]
+    [InlineData("<!-- <?xpacket end=\"w\"?> -->" + ValidExtension)]
+    [InlineData("<rdf:Description rdf:about=\"\"><!-- <?xpacket end=\"w\"?> --></rdf:Description>")]
+    [InlineData("<rdf:Description rdf:about=\"\" xmlns:fx=\"urn:fx#\"><fx:Note><![CDATA[<?xpacket end=\"w\"?>]]></fx:Note></rdf:Description>")]
     public void An_xmp_extension_with_other_top_level_content_is_refused(string extension)
     {
         InvalidDataException error = Refused<InvalidDataException>([], PDFA_Conformance.PDFA_2B, extension);
@@ -255,7 +258,8 @@ public sealed class AttachmentTests
 
     [Theory]
     [InlineData(ValidExtension)]
-    [InlineData(ValidExtension + "<!-- comment -->\n  " + ValidExtension)]
+    [InlineData(ValidExtension + "\n  " + ValidExtension)]
+    [InlineData("<rdf:Description xmlns:fx=\"urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#\"><fx:DocumentType>INVOICE &amp; &lt;?xpacket?&gt;</fx:DocumentType></rdf:Description>")]
     public void A_valid_xmp_extension_passes_validation(string extension)
     {
         StrongBox<bool> composed = new();
@@ -743,20 +747,21 @@ public sealed class AttachmentTests
     }
 
     /// <summary>
-    /// A hand-built PDF whose /EmbeddedFiles tree has kids, a cycle back to the root, a duplicate key, a direct file
-    /// specification, PDFDocEncoding and UTF-16 keys, and a chain of kids deeper than the walker goes; its /AF also
-    /// lists a file specification that is not in the tree.
+    /// A hand-built PDF whose /EmbeddedFiles tree has kids, a cycle back to the root, a duplicate key (a.txt), a direct
+    /// file specification, PDFDocEncoding, UTF-16 and UTF-8 keys, and a chain of kids deeper than the walker goes; its
+    /// /AF lists the first a.txt, a file specification that is not in the tree, the duplicate a.txt's file
+    /// specification and a direct file specification named a.txt.
     /// </summary>
     private static byte[] HandTree()
     {
         List<string> objects =
         [
-            "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 4 0 R >> /AF [7 0 R 10 0 R] >>",
+            "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles 4 0 R >> /AF [7 0 R 10 0 R 311 0 R << /Type /Filespec /F (a.txt) /UF (a.txt) /AFRelationship /Supplement /EF << /F 8 0 R >> >>] >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>",
             "<< /Kids [5 0 R 6 0 R 11 0 R] >>",
             "<< /Limits [(a.txt) (café.txt)] /Names [(a.txt) 7 0 R (café.txt) 9 0 R] /Kids [4 0 R] >>",
-            $"<< /Names [<FEFF00E9007400E9002E007400780074> 9 0 R ({(char)0x80} bullet.txt) << /Type /Filespec /F (bullet.txt) /UF (bullet.txt) /EF << /F 8 0 R >> >> (a.txt) 10 0 R] >>",
+            $"<< /Names [<FEFF00E9007400E9002E007400780074> 9 0 R ({(char)0x80} bullet.txt) << /Type /Filespec /F (bullet.txt) /UF (bullet.txt) /EF << /F 8 0 R >> >> (a.txt) 311 0 R <EFBBBF757466382DC3A92E747874> 9 0 R] >>",
             "<< /Type /Filespec /F (a.txt) /UF (a.txt) /AFRelationship /Data /EF << /F 8 0 R >> >>",
             HandPdf.Stream("alpha", " /Type /EmbeddedFile /Subtype /text#2Fplain"),
             "<< /Type /Filespec /F (ete.txt) /UF (ete.txt) /EF << /F 8 0 R >> >>",
@@ -776,6 +781,8 @@ public sealed class AttachmentTests
             objects.Add($"<<{names}{kids} >>");
         }
 
+        // Object 311: the file specification of the second, ignored a.txt entry of the tree, also listed in /AF.
+        objects.Add("<< /Type /Filespec /F (a-duplicate.txt) /UF (a-duplicate.txt) /AFRelationship /Unspecified /EF << /F 8 0 R >> >>");
         return HandPdf.Build([.. objects]);
     }
 
@@ -789,27 +796,31 @@ public sealed class AttachmentTests
         string path = Saved("attachment-operation-hand-tree.pdf", pdf);
 
         Assert.Equal(
-            ["a.txt", "café.txt", "near.txt", "new.txt", "été.txt", "• bullet.txt"],
+            ["a.txt", "café.txt", "near.txt", "new.txt", "utf8-é.txt", "été.txt", "• bullet.txt"],
             PdfValidation.QpdfAttachmentKeys(path).Order(StringComparer.Ordinal));
         Assert.Equal(Encoding.ASCII.GetBytes("alpha"), PdfValidation.QpdfAttachment(path, "a.txt"));
         Assert.Equal(Encoding.ASCII.GetBytes("alpha"), PdfValidation.QpdfAttachment(path, "• bullet.txt"));
+        Assert.Equal(Encoding.ASCII.GetBytes("alpha"), PdfValidation.QpdfAttachment(path, "utf8-é.txt"));
         Assert.Equal(Encoding.ASCII.GetBytes("new"), PdfValidation.QpdfAttachment(path, "new.txt"));
-        Assert.Equal(6, PdfPigFiles(pdf).Count);
+        Assert.Equal(7, PdfPigFiles(pdf).Count);
         Assert.Equal(2, EmbeddedFileStreams(pdf));
 
         List<int> af = AssociatedFiles(pdf);
-        Assert.Equal(3, af.Count);
+        Assert.Equal(5, af.Count);
         Assert.Contains("/AFRelationship /Data", ObjectBody(pdf, af[0]), StringComparison.Ordinal);
         Assert.Contains("/AFRelationship /Source", ObjectBody(pdf, af[1]), StringComparison.Ordinal);
-        Assert.StartsWith("<< /Type /Filespec /F (new.txt) ", ObjectBody(pdf, af[2]), StringComparison.Ordinal);
+        Assert.Contains("/AFRelationship /Unspecified", ObjectBody(pdf, af[2]), StringComparison.Ordinal);
+        Assert.Contains("/AFRelationship /Supplement", ObjectBody(pdf, af[3]), StringComparison.Ordinal);
+        Assert.StartsWith("<< /Type /Filespec /F (new.txt) ", ObjectBody(pdf, af[4]), StringComparison.Ordinal);
         Assert.Equal(pdf, DocumentOperation.FromBinaryData(source).AddAttachment(added).Save());
 
-        // Replacing a.txt drops its file specification from /AF too; af-only.txt stays.
+        // Replacing a.txt drops from /AF every file specification of a.txt: the first and the duplicate tree entries,
+        // and the direct one named a.txt; af-only.txt stays.
         DocumentAttachment replacement = new() { Key = "a.txt", Content = Encoding.ASCII.GetBytes("beta"), Replace = true };
         byte[] replaced = DocumentOperation.FromBinaryData(source).AddAttachment(replacement).Save();
         string replacedPath = Saved("attachment-operation-hand-tree-replace.pdf", replaced);
         Assert.Equal(Encoding.ASCII.GetBytes("beta"), PdfValidation.QpdfAttachment(replacedPath, "a.txt"));
-        Assert.Equal(5, PdfValidation.QpdfAttachmentKeys(replacedPath).Count);
+        Assert.Equal(6, PdfValidation.QpdfAttachmentKeys(replacedPath).Count);
         List<int> replacedAf = AssociatedFiles(replaced);
         Assert.Equal(2, replacedAf.Count);
         Assert.Contains("/AFRelationship /Source", ObjectBody(replaced, replacedAf[0]), StringComparison.Ordinal);
@@ -843,5 +854,22 @@ public sealed class AttachmentTests
         Assert.Equal(["notes.txt"], PdfValidation.QpdfAttachmentKeys(path));
         Assert.Equal(NotesText, PdfValidation.QpdfAttachment(path, "notes.txt"));
         Assert.Single(AssociatedFiles(pdf));
+    }
+
+    [Theory]
+    [InlineData("612E747874", "a.txt")]
+    [InlineData("FEFF00E90074", "ét")]
+    [InlineData("FEFF", "")]
+    [InlineData("EFBBBF636166C3A9", "café")]
+    [InlineData("EFBBBFE280A2", "•")]
+    [InlineData("EFBBBF", "")]
+    [InlineData("18", "˘")]
+    [InlineData("611F", "a˜")]
+    [InlineData("80A0", "•€")]
+    [InlineData("9F", "\u009F")]
+    [InlineData("E9", "é")]
+    public void Name_tree_keys_are_decoded_as_pdf_text_strings(string hex, string expected)
+    {
+        Assert.Equal(expected, MoretusPDF.Pdf.PdfImporter.DecodedText(Convert.FromHexString(hex)));
     }
 }

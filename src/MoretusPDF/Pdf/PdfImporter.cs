@@ -497,8 +497,9 @@ internal sealed class PdfImporter : IDisposable
     /// Copies the document's attachments, with their embedded file streams: the file specifications of the catalog's
     /// /EmbeddedFiles name tree (kids included, cycles and depth bounded as for /Dests), keyed by their decoded text
     /// (the first entry of a key wins), and those of the catalog's /AF array, in its order. A key in
-    /// <paramref name="replaced"/> is listed in <see cref="ImportedEmbeddedFiles.Keys"/> but not copied, and its file
-    /// specification leaves /AF. Attachments are document-level, so a page selection keeps them all. Nothing is
+    /// <paramref name="replaced"/> is listed in <see cref="ImportedEmbeddedFiles.Keys"/> but not copied, and every file
+    /// specification of it leaves /AF: those of all its tree entries (later duplicates included) and a direct one whose
+    /// /UF (else /F) is the key. Attachments are document-level, so a page selection keeps them all. Nothing is
     /// written when the document has neither a tree nor /AF.
     /// </summary>
     public ImportedEmbeddedFiles ImportEmbeddedFiles(IReadOnlySet<string> replaced)
@@ -517,18 +518,20 @@ internal sealed class PdfImporter : IDisposable
         foreach ((string name, IToken value) in pairs)
         {
             string key = DecodedText(Encoding.Latin1.GetBytes(name));
-            if (TryResolve(value) is not DictionaryToken || !keys.Add(key))
+            if (TryResolve(value) is not DictionaryToken)
             {
                 continue;
             }
 
+            // Every entry of a replaced key leaves /AF, a later duplicate too; only the first entry of a key is copied.
             bool replacing = replaced.Contains(key);
-            if (value is IndirectReferenceToken reference)
+            bool first = keys.Add(key);
+            if (value is IndirectReferenceToken reference && (replacing || first))
             {
                 _ = (replacing ? left : kept).Add(reference.Data);
             }
 
-            if (!replacing)
+            if (first && !replacing)
             {
                 copied.Add((key, value));
             }
@@ -540,8 +543,17 @@ internal sealed class PdfImporter : IDisposable
         {
             foreach (IToken item in files.Data)
             {
-                bool leaves = item is IndirectReferenceToken reference && left.Contains(reference.Data) && !kept.Contains(reference.Data);
-                if (leaves || TryResolve(item) is not DictionaryToken)
+                if (TryResolve(item) is not DictionaryToken specification)
+                {
+                    continue;
+                }
+
+                // An indirect file specification leaves with its replaced key; a direct one, which no tree entry can
+                // point to, leaves when its name (/UF, else /F) is a replaced key.
+                bool leaves = item is IndirectReferenceToken reference
+                    ? left.Contains(reference.Data) && !kept.Contains(reference.Data)
+                    : FileSpecificationName(specification) is string fileName && replaced.Contains(fileName);
+                if (leaves)
                 {
                     continue;
                 }
@@ -557,6 +569,12 @@ internal sealed class PdfImporter : IDisposable
         Flush();
         return entries.Count == 0 && associated.Count == 0 && keys.Count == 0 ? ImportedEmbeddedFiles.None : new ImportedEmbeddedFiles(entries, associated, keys);
     }
+
+    /// <summary>The decoded name of a file specification: its /UF, else its /F; null when it has neither as a string.</summary>
+    private string? FileSpecificationName(DictionaryToken specification) =>
+        (DestinationName(TryResolve(specification.Data.GetValueOrDefault("UF"))) ?? DestinationName(TryResolve(specification.Data.GetValueOrDefault("F")))) is string name
+            ? DecodedText(Encoding.Latin1.GetBytes(name))
+            : null;
 
     /// <summary>
     /// The object id of the copy of <paramref name="value"/>: an indirect object keeps its own copy, a direct one is

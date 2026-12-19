@@ -314,9 +314,34 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const facturxPdf = fs.readFileSync(facturxFile).toString('latin1');
     check('Factur-X download is a PDF/A-3 with an alternative attachment', facturxPdf.startsWith('%PDF-') && facturxPdf.includes('pdfaid:part>3<') && /\/AFRelationship\s*\/Alternative/.test(facturxPdf),
       `${facturxDownload.suggestedFilename()} ${fs.statSync(facturxFile).size} bytes`);
+    // An incomplete e-invoice still previews, but lists its problems and holds the download back until fixed.
+    const hashIs = (want, same) => page.waitForFunction(([prev, eq]) => (document.querySelector('[data-testid="generation-stats"] code')?.title === prev) === eq, [want, same], { timeout: 60000 }).then(() => true, () => false);
+    const facturxHash = await hash();
+    const issuerCountry = page.locator('input[autocomplete="country"]').first();
+    const downloadButton = page.getByRole('button', { name: /download pdf/i }).first();
+    const problemsAlert = page.getByText('Not a valid Factur-X invoice yet').first();
+    await issuerCountry.fill('');
+    await issuerCountry.press('Tab');
+    const flagged = await problemsAlert.waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false);
+    const withoutCountry = await hashIs(facturxHash, false);
+    check('Factur-X without your country lists the problem and disables the download', flagged && withoutCountry && await downloadButton.isDisabled(),
+      `alert: ${flagged}, regenerated: ${withoutCountry}, download disabled: ${await downloadButton.isDisabled()}`);
+    await issuerCountry.fill('BE');
+    await issuerCountry.press('Tab');
+    const fixed = await problemsAlert.waitFor({ state: 'hidden', timeout: 30000 }).then(() => true, () => false);
+    const facturxBack = await hashIs(facturxHash, true);
+    check('putting the country back clears the problem and enables the download again', fixed && facturxBack && await downloadButton.isEnabled(),
+      `alert gone: ${fixed}, same Factur-X PDF: ${facturxBack}, ${(await hash() ?? '').slice(0, 8)}`);
     await facturx.uncheck();
-    const back = await page.waitForFunction(prev => document.querySelector('[data-testid="generation-stats"] code')?.title === prev, plainHash, { timeout: 60000 }).then(() => true, () => false);
+    const back = await hashIs(plainHash, true);
     check('turning Factur-X off gives back the plain invoice, byte for byte', back && !(await archival.isDisabled()), (await hash() ?? '').slice(0, 8));
+    // The archival switch (bound by hand through SetArchival) regenerates as PDF/A-2b, and off again gives the plain PDF back.
+    await archival.check();
+    const archived = await hashIs(plainHash, false);
+    await archival.uncheck();
+    const plainAgain = await hashIs(plainHash, true);
+    check('the archival switch regenerates the invoice, and off again gives the plain PDF back', archived && plainAgain && !(await archival.isChecked()),
+      `archival regenerated: ${archived}, plain again: ${plainAgain}, ${(await hash() ?? '').slice(0, 8)}`);
   });
 
   // Gallery: the overview, a sample deep link, then every sample in turn through the sample list

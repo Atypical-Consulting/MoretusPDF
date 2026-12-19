@@ -391,4 +391,62 @@ public sealed partial class FacturXInvoiceTests
 
     [GeneratedRegex(@"^-?\d+\.\d{2}$")]
     private static partial Regex TwoDecimals();
+
+    [Theory]
+    [InlineData("number", "The invoice number")]
+    [InlineData("notes", "The notes")]
+    [InlineData("payment-reference", "The payment reference")]
+    [InlineData("issuer-name", "Your name")]
+    [InlineData("issuer-address", "Your address")]
+    [InlineData("issuer-vat", "Your VAT number")]
+    [InlineData("issuer-iban", "Your IBAN")]
+    [InlineData("client-name", "The client's name")]
+    [InlineData("client-address", "The client's address")]
+    [InlineData("description", "The description of line 2")]
+    public void Characters_xml_cannot_hold_are_reported_and_left_out(string field, string expected)
+    {
+        // A vertical tab, a C0 control and a lone surrogate, as a paste can bring: XML 1.0 holds none of them.
+        const string Pasted = "ab\u000Bcd\u0001ef\uD800";
+        Invoice invoice = Sample();
+        switch (field)
+        {
+            case "number": invoice.Number = Pasted; break;
+            case "notes": invoice.Notes = Pasted; break;
+            case "payment-reference": invoice.PaymentReference = Pasted; break;
+            case "issuer-name": invoice.Issuer.Name = Pasted; break;
+            case "issuer-address": invoice.Issuer.AddressLines = "Street 1\n" + Pasted; break;
+            case "issuer-vat": invoice.Issuer.VatNumber = "BE0123\u0001456749"; break;
+            case "issuer-iban": invoice.Issuer.Iban = "BE68\u00015390 0754 7034"; break;
+            case "client-name": invoice.Client.Name = Pasted; break;
+            case "client-address": invoice.Client.AddressLines = Pasted + "\nCity"; break;
+            case "description": invoice.Lines[1].Description = Pasted; break;
+            default: throw new ArgumentOutOfRangeException(nameof(field));
+        }
+
+        string xml = Parse(invoice).ToString();
+        Assert.DoesNotContain('\u000B', xml);
+        Assert.DoesNotContain('\u0001', xml);
+        if (field is not ("issuer-vat" or "issuer-iban"))
+        {
+            Assert.Contains("abcdef", xml, StringComparison.Ordinal);
+        }
+
+        string problem = Assert.Single(FacturXInvoice.Problems(invoice));
+        Assert.StartsWith(expected, problem, StringComparison.Ordinal);
+        Assert.Contains("cannot go in the e-invoice", problem, StringComparison.Ordinal);
+
+        // The document's settings embed the same XML, so building the document does not throw either. (Its PDF/A
+        // rendering refuses the control characters as .notdef glyphs, which the page reports as a PDF/A problem.)
+        Assert.Equal(FacturXInvoice.Build(invoice), Assert.Single(new InvoiceDocument(invoice).GetSettings().Attachments).Content);
+    }
+
+    [Fact]
+    public void Tabs_and_line_breaks_are_not_reported()
+    {
+        Invoice invoice = Sample();
+        invoice.Notes = "Thanks\tfor\r\nyour order";
+
+        Assert.Empty(FacturXInvoice.Problems(invoice));
+        Assert.Contains("Thanks\tfor", Parse(invoice).Descendants(Ram + "Content").Single().Value, StringComparison.Ordinal);
+    }
 }

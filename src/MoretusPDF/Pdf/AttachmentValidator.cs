@@ -123,9 +123,12 @@ internal static class AttachmentValidator
     /// <summary>
     /// Checks that <paramref name="extension"/> (when not null) is well-formed XML made of one or more top-level
     /// <c>rdf:Description</c> elements, parsed inside an <c>rdf:RDF</c> wrapper with DTDs prohibited. Processing
-    /// instructions are refused anywhere, so the fragment cannot end the XMP packet.
+    /// instructions, comments and CDATA sections are refused anywhere: the fragment is copied verbatim, so none of
+    /// them can carry an <c>&lt;?xpacket end?&gt;</c> that would end the XMP packet early.
     /// </summary>
-    /// <exception cref="InvalidDataException">The extension is malformed or holds something else at the top level.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The extension is malformed, holds something else at the top level, or holds a processing instruction, a comment or a CDATA section.
+    /// </exception>
     public static void CheckXmpExtension(string? extension)
     {
         if (extension is null)
@@ -138,7 +141,6 @@ internal static class AttachmentValidator
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
             IgnoreWhitespace = true,
-            IgnoreComments = true,
         };
 
         int descriptions = 0;
@@ -148,9 +150,16 @@ internal static class AttachmentValidator
             using XmlReader reader = XmlReader.Create(text, settings);
             while (reader.Read())
             {
-                if (reader.NodeType == XmlNodeType.ProcessingInstruction)
+                switch (reader.NodeType)
                 {
-                    throw Invalid($"it holds the processing instruction <?{reader.Name}?>.");
+                    case XmlNodeType.ProcessingInstruction:
+                        throw Invalid($"it holds the processing instruction <?{reader.Name}?>.");
+                    case XmlNodeType.Comment:
+                        throw Invalid("it holds a comment.");
+                    case XmlNodeType.CDATA:
+                        throw Invalid("it holds a CDATA section; escape the text instead.");
+                    default:
+                        break;
                 }
 
                 if (reader.Depth != 1 || reader.NodeType == XmlNodeType.EndElement)

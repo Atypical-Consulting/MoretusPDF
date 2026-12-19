@@ -10,7 +10,8 @@ namespace MoretusPDF.Demo.Documents.Invoices;
 /// Factur-X profile that is a complete EN 16931 invoice with lines. Amounts follow EN 16931: each line total is
 /// rounded to 2 decimals and the totals add those rounded lines up (<see cref="InvoiceTotals.Compute"/> with
 /// <c>roundLines</c>), the very totals the Factur-X PDF prints. The XML is a valid e-invoice only when
-/// <see cref="Problems"/> is empty; <see cref="Build"/> still writes what it has, so a preview never fails.
+/// <see cref="Problems"/> is empty; <see cref="Build"/> still writes what it has, leaving out the characters XML cannot
+/// hold, so a preview never fails.
 /// </summary>
 public static class FacturXInvoice
 {
@@ -110,7 +111,37 @@ public static class FacturXInvoice
             }
         }
 
+        foreach ((string field, string value) in WrittenText(invoice, issuer, client, lines))
+        {
+            if (XmlSafe(value).Length != value.Length)
+            {
+                problems.Add($"{field} contains characters that cannot go in the e-invoice (invisible control characters, often pasted); remove them.");
+            }
+        }
+
         return problems;
+    }
+
+    /// <summary>
+    /// The free texts the XML carries, as <see cref="Build"/> writes them before <see cref="XmlSafe"/>, each with the
+    /// name of its field. The codes (currency, country codes) are left to their own checks.
+    /// </summary>
+    private static IEnumerable<(string Field, string Value)> WrittenText(Invoice invoice, Party issuer, Party client, List<InvoiceLine> lines)
+    {
+        yield return ("The invoice number", Text(invoice.Number));
+        yield return ("The notes", Text(invoice.Notes));
+        yield return ("The payment reference", Text(invoice.PaymentReference));
+        yield return ("Your name", Text(issuer.Name));
+        yield return ("Your address", string.Join('\n', AddressLines(issuer)));
+        yield return ("Your VAT number", NormalizeVat(issuer.VatNumber));
+        yield return ("Your IBAN", NormalizeIban(issuer.Iban));
+        yield return ("The client's name", Text(client.Name));
+        yield return ("The client's address", string.Join('\n', AddressLines(client)));
+        yield return ("The client's VAT number", NormalizeVat(client.VatNumber));
+        for (int index = 0; index < lines.Count; index++)
+        {
+            yield return ($"The description of line {(index + 1).ToString(CultureInfo.InvariantCulture)}", Text(lines[index].Description));
+        }
     }
 
     /// <summary>The Factur-X XML: UTF-8 without a byte order mark, indented, the same bytes for the same invoice.</summary>
@@ -119,7 +150,7 @@ public static class FacturXInvoice
         ArgumentNullException.ThrowIfNull(invoice);
         List<InvoiceLine> lines = invoice.Lines ?? [];
         InvoiceTotals totals = InvoiceTotals.Compute(invoice, roundLines: true);
-        string currency = Code(invoice.Currency);
+        string currency = XmlSafe(Code(invoice.Currency));
 
         XElement root = new(
             Rsm + "CrossIndustryInvoice",
@@ -179,7 +210,7 @@ public static class FacturXInvoice
 
     private static XElement TradeParty(string name, Party party)
     {
-        string[] address = [.. (party.AddressLines ?? string.Empty).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
+        string[] address = AddressLines(party);
         string vat = NormalizeVat(party.VatNumber);
         return R(name,
             R("Name", Text(party.Name)),
@@ -217,7 +248,9 @@ public static class FacturXInvoice
                 R("DuePayableAmount", Amount(totals.GrandTotal))));
     }
 
-    private static XElement R(string name, params object?[] content) => new(Ram + name, content);
+    /// <summary>A <c>ram:</c> element; its text content goes through <see cref="XmlSafe"/>, so no field can make <see cref="Build"/> throw.</summary>
+    private static XElement R(string name, params object?[] content) =>
+        new(Ram + name, content.Select(item => item is string text ? XmlSafe(text) : item).ToArray());
 
     /// <summary>A date as <c>udt:DateTimeString</c> in format 102 (CCYYMMDD).</summary>
     private static XElement Date(DateOnly date) =>
@@ -241,4 +274,31 @@ public static class FacturXInvoice
     private static bool IsLetters(string value, int length) => value.Length == length && value.All(char.IsAsciiLetterUpper);
 
     private static bool HasCountryPrefix(string vat) => vat.Length > 2 && char.IsAsciiLetterUpper(vat[0]) && char.IsAsciiLetterUpper(vat[1]);
+
+    /// <summary>
+    /// <paramref name="value"/> without the characters XML 1.0 cannot hold (control characters other than tab, line
+    /// feed and carriage return, lone surrogates, U+FFFE and U+FFFF), which <see cref="XmlWriter"/> refuses.
+    /// </summary>
+    private static string XmlSafe(string value)
+    {
+        StringBuilder kept = new(value.Length);
+        for (int index = 0; index < value.Length; index++)
+        {
+            if (XmlConvert.IsXmlChar(value[index]))
+            {
+                _ = kept.Append(value[index]);
+            }
+            else if (index + 1 < value.Length && XmlConvert.IsXmlSurrogatePair(value[index + 1], value[index]))
+            {
+                _ = kept.Append(value, index, 2);
+                index++;
+            }
+        }
+
+        return kept.Length == value.Length ? value : kept.ToString();
+    }
+
+    /// <summary>The address lines of <paramref name="party"/> as the XML writes them: trimmed, empty lines left out.</summary>
+    private static string[] AddressLines(Party party) =>
+        [.. (party.AddressLines ?? string.Empty).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
 }
