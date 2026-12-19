@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Hero.Private" xml:space="preserve">
+    <value>Everything here runs in your browser — nothing is uploaded.</value>
+  </data>
+  <data name="Hero.PrivateDetail" xml:space="preserve">
+    <value>Your invoice data and PDFs stay on this device.</value>
+  </data>
+  <data name="Facts.Label" xml:space="preserve">
+    <value>What MoretusPDF offers</value>
+  </data>
+  <data name="Fact.Fluent.Title" xml:space="preserve">
+    <value>Fluent API</value>
+    <comment>keep (nl): the Dutch developers' term</comment>
+  </data>
+  <data name="Fact.Fluent.Detail" xml:space="preserve">
+    <value>compatible with QuestPDF code</value>
+  </data>
+  <data name="Fact.Managed.Title" xml:space="preserve">
+    <value>Fully managed</value>
+  </data>
+  <data name="Fact.Managed.Detail" xml:space="preserve">
+    <value>no native libraries to ship</value>
+  </data>
+  <data name="Fact.Deterministic.Title" xml:space="preserve">
+    <value>Deterministic</value>
+  </data>
+  <data name="Fact.Deterministic.Detail" xml:space="preserve">
+    <value>same input, same bytes</value>
+  </data>
+  <data name="Fact.PdfA.Title" xml:space="preserve">
+    <value>PDF/A-2b</value>
+    <comment>keep: a standard's name</comment>
+  </data>
+  <data name="Fact.PdfA.Detail" xml:space="preserve">
+    <value>archival output on request</value>
+  </data>
+  <data name="Fact.Merging.Title" xml:space="preserve">
+    <value>Merging</value>
+  </data>
+  <data name="Fact.Merging.Detail" xml:space="preserve">
+    <value>with bookmarks, damaged files skipped</value>
+  </data>
+  <data name="Fact.Licence.Title" xml:space="preserve">
+    <value>MIT licence</value>
+  </data>
+  <data name="Fact.Licence.Detail" xml:space="preserve">
+    <value>free for any use</value>
+  </data>
+  <data name="Hero.Invoice" xml:space="preserve">
+    <value>Create an invoice</value>
+  </data>
+  <data name="Hero.Gallery" xml:space="preserve">
+    <value>Browse the gallery</value>
+  </data>
+  <data name="Code.Label" xml:space="preserve">
+    <value>Example C# code</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the example code</value>
+  </data>
+  <data name="Run.Busy" xml:space="preserve">
+    <value>Running…</value>
+  </data>
+  <data name="Run.First" xml:space="preserve">
+    <value>Run this code</value>
+  </data>
+  <data name="Run.Again" xml:space="preserve">
+    <value>Run it again</value>
+  </data>
+  <data name="Run.Open" xml:space="preserve">
+    <value>Open the PDF</value>
+  </data>
+  <data name="Run.Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Run.Hint" xml:space="preserve">
+    <value>Runs MoretusPDF in this tab, no server involved.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>The example could not run</value>
+  </data>
+  <data name="Error.Message" xml:space="preserve">
+    <value>MoretusPDF could not generate the example. Reload the page and try again.</value>
+  </data>
+  <data name="Tools.Heading" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="Tools.Lead" xml:space="preserve">
+    <value>Useful on their own, and a tour of what the library does.</value>
+  </data>
+  <data name="Install.Heading" xml:space="preserve">
+    <value>Use it in your project</value>
+  </data>
+  <data name="Install.Lead" xml:space="preserve">
+    <value>One package, no native dependencies. It runs wherever .NET runs: servers, desktop, containers and the browser.</value>
+  </data>
+  <data name="Install.Copy" xml:space="preserve">
+    <value>Copy the install command</value>
+  </data>
+</root>

@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep je PDF's hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>PDF's kiezen</value>
+  </data>
+  <data name="Drop.Label" xml:space="preserve">
+    <value>PDF's kiezen om te ordenen</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Voeg op elk moment meer bestanden toe: hun pagina's komen achteraan.</value>
+  </data>
+  <data name="Received.One" xml:space="preserve">
+    <value>{0} bestand is niet toegevoegd</value>
+  </data>
+  <data name="Received.Other" xml:space="preserve">
+    <value>{0} bestanden zijn niet toegevoegd</value>
+  </data>
+  <data name="Received.Limit" xml:space="preserve">
+    <value>Je kunt maximaal {0} bestanden tegelijk ordenen.</value>
+  </data>
+  <data name="Unreadable.One" xml:space="preserve">
+    <value>1 bestand kon niet worden gelezen</value>
+  </data>
+  <data name="Unreadable.Other" xml:space="preserve">
+    <value>{0} bestanden konden niet worden gelezen</value>
+  </data>
+  <data name="Unreadable.Text" xml:space="preserve">
+    <value>Het is weggelaten; de andere bestanden zijn klaar om te ordenen.</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Sluiten</value>
+  </data>
+  <data name="Pages.Heading" xml:space="preserve">
+    <value>Pagina's</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Probeer met voorbeeldbestanden</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Reading" xml:space="preserve">
+    <value>Bestanden worden gelezen…</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>Nog geen pagina's</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Voeg hierboven PDF's toe, of probeer de voorbeeldbestanden: een handboek met links en bladwijzers, een begroting en één beschadigde scan om te zien hoe die wordt gemeld.</value>
+  </data>
+  <data name="Files.Label" xml:space="preserve">
+    <value>Bestanden</value>
+  </data>
+  <data name="File.Pages" xml:space="preserve">
+    <value>{0} blz.</value>
+  </data>
+  <data name="File.SomePages" xml:space="preserve">
+    <value>{0}/{1} blz.</value>
+  </data>
+  <data name="File.Remove" xml:space="preserve">
+    <value>Pagina's van {0} verwijderen</value>
+  </data>
+  <data name="File.Remove.Short" xml:space="preserve">
+    <value>Pagina's verwijderen</value>
+  </data>
+  <data name="Toolbar.Label" xml:space="preserve">
+    <value>Geselecteerde pagina's</value>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>{0} geselecteerd</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Alles selecteren</value>
+  </data>
+  <data name="SelectNone" xml:space="preserve">
+    <value>Niets selecteren</value>
+  </data>
+  <data name="Rotate.Left.Label" xml:space="preserve">
+    <value>Geselecteerde pagina's naar links draaien</value>
+  </data>
+  <data name="Rotate.Left" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="Rotate.Right.Label" xml:space="preserve">
+    <value>Geselecteerde pagina's naar rechts draaien</value>
+  </data>
+  <data name="Rotate.Right" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="Delete.Label" xml:space="preserve">
+    <value>Geselecteerde pagina's verwijderen</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Verwijderen</value>
+  </data>
+  <data name="Pages.Help" xml:space="preserve">
+    <value>Sleep pagina's om de volgorde te wijzigen, ook tussen bestanden. Toetsenbord: met de pijltjes ga je van pagina naar pagina, spatie selecteert, Alt+pijltjes verplaatst de geselecteerde pagina's, R en Shift+R draaien, Delete verwijdert.</value>
+  </data>
+  <data name="AllRemoved" xml:space="preserve">
+    <value>Alle pagina's zijn verwijderd</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Alle pagina's terugzetten</value>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Exporteren</value>
+  </data>
+  <data name="Output.Legend" xml:space="preserve">
+    <value>Wat je exporteert</value>
+  </data>
+  <data name="Output.All" xml:space="preserve">
+    <value>Alle pagina's</value>
+  </data>
+  <data name="Output.Selected" xml:space="preserve">
+    <value>Geselecteerde pagina's</value>
+  </data>
+  <data name="Output.AsOne" xml:space="preserve">
+    <value>, als één PDF</value>
+  </data>
+  <data name="Output.Split" xml:space="preserve">
+    <value>Splitsen in meerdere PDF's, in een ZIP</value>
+  </data>
+  <data name="Split.Legend" xml:space="preserve">
+    <value>Waar splitsen</value>
+  </data>
+  <data name="Split.Every" xml:space="preserve">
+    <value>Om de</value>
+  </data>
+  <data name="Split.Every.Label" xml:space="preserve">
+    <value>Pagina's per bestand</value>
+  </data>
+  <data name="Split.Every.Pages" xml:space="preserve">
+    <value>pagina's</value>
+  </data>
+  <data name="Split.Ranges" xml:space="preserve">
+    <value>Per bereik</value>
+  </data>
+  <data name="Split.Ranges.Label" xml:space="preserve">
+    <value>Paginabereiken, elk een eigen bestand</value>
+  </data>
+  <data name="Split.Ranges.Help" xml:space="preserve">
+    <value>Eén bestand per bereik, genummerd zoals de pagina's getoond worden.</value>
+  </data>
+  <data name="Split.OnePerPage" xml:space="preserve">
+    <value>Eén bestand per pagina</value>
+  </data>
+  <data name="Export.Busy" xml:space="preserve">
+    <value>Exporteren…</value>
+  </data>
+  <data name="Export.Error" xml:space="preserve">
+    <value>Er kon niets worden geëxporteerd</value>
+  </data>
+  <data name="Export.Zip" xml:space="preserve">
+    <value>{0} PDF's in {1}, in {2} ms.</value>
+  </data>
+  <data name="Export.Pdf.One" xml:space="preserve">
+    <value>{0} pagina in {1}, in {2} ms.</value>
+  </data>
+  <data name="Export.Pdf.Other" xml:space="preserve">
+    <value>{0} pagina's in {1}, in {2} ms.</value>
+  </data>
+  <data name="Export.Stale" xml:space="preserve">
+    <value>Pagina's gewijzigd: exporteer opnieuw</value>
+  </data>
+  <data name="Export.ZipFiles" xml:space="preserve">
+    <value>Bestanden in de ZIP</value>
+  </data>
+  <data name="Part.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Part.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Export.Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Hetzelfde in C#</value>
+  </data>
+  <data name="Code.Text" xml:space="preserve">
+    <value>Dit programma volgt de pagina's zoals je ze schikt. PdfMerger kopieert elke pagina in zijn geheel, dus links, formuliervelden en de bladwijzers van het bestand met de meeste pagina's blijven behouden. Voer het uit in een consoleproject dat naar MoretusPDF verwijst, naast de bestanden.</value>
+  </data>
+  <data name="Code.Label" xml:space="preserve">
+    <value>C#-code voor de huidige pagina's</value>
+  </data>
+  <data name="Help.Empty" xml:space="preserve">
+    <value>Voeg een PDF toe om de pagina's te exporteren.</value>
+  </data>
+  <data name="Help.Select" xml:space="preserve">
+    <value>Selecteer eerst pagina's: klik, Ctrl- of Shift-klik, of spatie.</value>
+  </data>
+  <data name="Help.Ranges" xml:space="preserve">
+    <value>Typ de paginabereiken, bijvoorbeeld 1-3,4-6.</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>Pagina's worden gekopieerd zoals ze zijn: links, formulieren en bladwijzers blijven behouden.</value>
+  </data>
+  <data name="Error.Samples" xml:space="preserve">
+    <value>De voorbeeldbestanden konden niet worden gemaakt. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+  <data name="Error.Open" xml:space="preserve">
+    <value>Deze bestanden konden niet samen worden geopend. Verwijder het laatst toegevoegde bestand en probeer het opnieuw.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon deze pagina's niet exporteren. Verwijder het laatst toegevoegde bestand en probeer het opnieuw.</value>
+  </data>
+</root>

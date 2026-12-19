@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies de PDF om op te maken</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld-PDF</value>
+  </data>
+  <data name="SourceHeading" xml:space="preserve">
+    <value>Bronbestand</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Ander bestand</value>
+  </data>
+  <data name="Error.Source" xml:space="preserve">
+    <value>Dit bestand kan niet worden opgemaakt</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Opmaak</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>Opmaakmodus</value>
+  </data>
+  <data name="LayoutMode.NUp" xml:space="preserve">
+    <value>Meerdere per vel</value>
+  </data>
+  <data name="LayoutMode.Booklet" xml:space="preserve">
+    <value>Boekje</value>
+  </data>
+  <data name="LayoutMode.Fit" xml:space="preserve">
+    <value>Passend op papier</value>
+  </data>
+  <data name="Help.NUp" xml:space="preserve">
+    <value>Meerdere pagina's op elk vel, in een raster.</value>
+  </data>
+  <data name="Help.Booklet" xml:space="preserve">
+    <value>Druk dubbelzijdig af (omslaan langs de korte kant) en vouw de stapel in het midden: de pagina's staan dan op volgorde. Ontbrekende pagina's blijven leeg tot een veelvoud van 4.</value>
+  </data>
+  <data name="Help.Fit" xml:space="preserve">
+    <value>Elke pagina wordt op het papier geschaald, met behoud van verhoudingen, en gecentreerd. Liggende pagina's krijgen een liggend vel.</value>
+  </data>
+  <data name="Paper" xml:space="preserve">
+    <value>Papier</value>
+  </data>
+  <data name="PaperFormat.Letter" xml:space="preserve">
+    <value>US Letter</value>
+  </data>
+  <data name="PerSheet" xml:space="preserve">
+    <value>Pagina's per vel</value>
+  </data>
+  <data name="Order" xml:space="preserve">
+    <value>Leesvolgorde</value>
+  </data>
+  <data name="ReadingOrder.RowFirst" xml:space="preserve">
+    <value>Per rij</value>
+  </data>
+  <data name="ReadingOrder.ColumnFirst" xml:space="preserve">
+    <value>Per kolom</value>
+  </data>
+  <data name="Borders" xml:space="preserve">
+    <value>Rand rond elke pagina</value>
+  </data>
+  <data name="Gap" xml:space="preserve">
+    <value>Ruimte tussen pagina's</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Bezig met opmaken…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Pagina's opmaken</value>
+  </data>
+  <data name="Help.NoSource" xml:space="preserve">
+    <value>Voeg eerst een PDF toe.</value>
+  </data>
+  <data name="Help.Count" xml:space="preserve">
+    <value>{0} in, {1} uit.</value>
+  </data>
+  <data name="Sheets.One" xml:space="preserve">
+    <value>{0} vel</value>
+  </data>
+  <data name="Sheets.Other" xml:space="preserve">
+    <value>{0} vellen</value>
+  </data>
+  <data name="Sides.One" xml:space="preserve">
+    <value>{0} zijde</value>
+  </data>
+  <data name="Sides.Other" xml:space="preserve">
+    <value>{0} zijden</value>
+  </data>
+  <data name="Blank.One" xml:space="preserve">
+    <value>{0} blanco</value>
+  </data>
+  <data name="Blank.Other" xml:space="preserve">
+    <value>{0} blanco</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>{0} opgemaakt op {1}.</value>
+  </data>
+  <data name="Summary.Booklet" xml:space="preserve">
+    <value>{0} opgemaakt op {1} ({2}), af te drukken op {3}.</value>
+  </data>
+  <data name="Notice" xml:space="preserve">
+    <value>De pagina's worden opnieuw getekend, niet bewerkt: tekst, vectoren en afbeeldingen blijven behouden, maar links, formuliervelden, annotaties en bladwijzers van de bron niet.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code voor deze opmaak</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De opmaakcode kopiëren</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Resultaat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Instellingen gewijzigd: opnieuw opmaken</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>PDF downloaden</value>
+  </data>
+  <data name="Error.Result" xml:space="preserve">
+    <value>Er kon niets worden opgemaakt</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de opgemaakte PDF</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Voeg een PDF toe en klik op Pagina's opmaken: het resultaat verschijnt hier.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Opgemaakt in</value>
+  </data>
+  <data name="TooManyPages" xml:space="preserve">
+    <value>Deze PDF heeft {0} pagina's: de opmaaktool neemt er maximaal {1}.</value>
+  </data>
+  <data name="SampleFailed" xml:space="preserve">
+    <value>Het voorbeeld kon niet worden gemaakt. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>MoretusPDF kon dit bestand niet opmaken. Probeer een andere PDF.</value>
+  </data>
+</root>

@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>What goes on the labels</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Sample</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Source.Label" xml:space="preserve">
+    <value>Source</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="SourceKind.Csv" xml:space="preserve">
+    <value>A CSV with a header row</value>
+  </data>
+  <data name="SourceKind.Lines" xml:space="preserve">
+    <value>A list, one label per line</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a CSV file here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a CSV file</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>One file, up to {0}.</value>
+  </data>
+  <data name="Text.Csv" xml:space="preserve">
+    <value>CSV text</value>
+  </data>
+  <data name="Text.Lines" xml:space="preserve">
+    <value>Labels, one per line</value>
+  </data>
+  <data name="Placeholder.Csv" xml:space="preserve">
+    <value>Paste CSV here: the first row names the columns</value>
+  </data>
+  <data name="Placeholder.Lines" xml:space="preserve">
+    <value>One label per line</value>
+  </data>
+  <data name="Parse.Title" xml:space="preserve">
+    <value>This data cannot be used</value>
+  </data>
+  <data name="Labels.One" xml:space="preserve">
+    <value>{0} label</value>
+  </data>
+  <data name="Labels.Other" xml:space="preserve">
+    <value>{0} labels</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} column</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} columns</value>
+  </data>
+  <data name="Sheets.One" xml:space="preserve">
+    <value>{0} sheet</value>
+  </data>
+  <data name="Sheets.Other" xml:space="preserve">
+    <value>{0} sheets</value>
+  </data>
+  <data name="Data.TooMany" xml:space="preserve">
+    <value>Only the first {0} rows are used.</value>
+  </data>
+  <data name="Label.Heading" xml:space="preserve">
+    <value>The label</value>
+  </data>
+  <data name="Text.Label" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Text.Help.Write" xml:space="preserve">
+    <value>Write</value>
+  </data>
+  <data name="Text.Help.Field" xml:space="preserve">
+    <value>{column}</value>
+  </data>
+  <data name="Text.Help.Rest" xml:space="preserve">
+    <value>where a value goes; a new line starts a new line on the label.</value>
+  </data>
+  <data name="Text.Columns" xml:space="preserve">
+    <value>Columns:</value>
+  </data>
+  <data name="Field.Add" xml:space="preserve">
+    <value>Add {0} to the text</value>
+  </data>
+  <data name="Qr.Label" xml:space="preserve">
+    <value>QR code text (optional)</value>
+  </data>
+  <data name="Qr.Help" xml:space="preserve">
+    <value>Leave empty for no QR code. Fields work here too. Each code holds up to {0} bytes and is drawn as vectors: nothing is fetched.</value>
+  </data>
+  <data name="Sheet.Heading" xml:space="preserve">
+    <value>The sheet</value>
+  </data>
+  <data name="Template.Label" xml:space="preserve">
+    <value>Label sheet (A4)</value>
+  </data>
+  <data name="Template.3x7" xml:space="preserve">
+    <value>3 x 7, 63.5 x 38.1 mm (address)</value>
+  </data>
+  <data name="Template.3x8" xml:space="preserve">
+    <value>3 x 8, 63.5 x 33.9 mm</value>
+  </data>
+  <data name="Template.2x7" xml:space="preserve">
+    <value>2 x 7, 99.1 x 38.1 mm (large address)</value>
+  </data>
+  <data name="Template.4x10" xml:space="preserve">
+    <value>4 x 10, 48.5 x 25.4 mm (small)</value>
+  </data>
+  <data name="Template.Custom" xml:space="preserve">
+    <value>Custom grid</value>
+  </data>
+  <data name="Start.Label" xml:space="preserve">
+    <value>First label goes to slot</value>
+  </data>
+  <data name="Start.Help" xml:space="preserve">
+    <value>1 to {0}. Use it to reuse a part-used sheet.</value>
+  </data>
+  <data name="Custom.Legend" xml:space="preserve">
+    <value>Custom grid (millimetres)</value>
+  </data>
+  <data name="Custom.Columns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="Custom.Rows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="Custom.Width" xml:space="preserve">
+    <value>Label width</value>
+  </data>
+  <data name="Custom.Height" xml:space="preserve">
+    <value>Label height</value>
+  </data>
+  <data name="Custom.Left" xml:space="preserve">
+    <value>Left margin</value>
+  </data>
+  <data name="Custom.Top" xml:space="preserve">
+    <value>Top margin</value>
+  </data>
+  <data name="Custom.GapX" xml:space="preserve">
+    <value>Gap between columns</value>
+  </data>
+  <data name="Custom.GapY" xml:space="preserve">
+    <value>Gap between rows</value>
+  </data>
+  <data name="FontSize.Label" xml:space="preserve">
+    <value>Text size (pt)</value>
+  </data>
+  <data name="Outlines.Label" xml:space="preserve">
+    <value>Draw outlines (to test on plain paper)</value>
+  </data>
+  <data name="Print.Help" xml:space="preserve">
+    <value>Print at 100% (actual size), never "fit to page", or the labels drift off their stickers.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Fonts missing</value>
+  </data>
+  <data name="Status.GridProblem" xml:space="preserve">
+    <value>Grid does not fit</value>
+  </data>
+  <data name="Status.Busy" xml:space="preserve">
+    <value>Laying out</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Status.Stale" xml:space="preserve">
+    <value>Updating soon</value>
+  </data>
+  <data name="Status.Ready" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>The labels could not be made</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF could not lay out these labels. Check the sheet settings, then try again.</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>The fonts could not be loaded</value>
+  </data>
+  <data name="Missing.Title" xml:space="preserve">
+    <value>Some fields match no column</value>
+  </data>
+  <data name="Missing.One" xml:space="preserve">
+    <value>{0} is not a column of the data, so it is printed as typed. The columns are: {1}.</value>
+  </data>
+  <data name="Missing.Other" xml:space="preserve">
+    <value>{0} are not a column of the data, so they are printed as typed. The columns are: {1}.</value>
+  </data>
+  <data name="Qr.Title" xml:space="preserve">
+    <value>Some QR codes were left out</value>
+  </data>
+  <data name="Qr.One" xml:space="preserve">
+    <value>{0} label has no QR code.</value>
+  </data>
+  <data name="Qr.Other" xml:space="preserve">
+    <value>{0} labels have no QR code.</value>
+  </data>
+  <data name="Qr.More" xml:space="preserve">
+    <value>(and {0} more)</value>
+  </data>
+  <data name="Truncated.Title" xml:space="preserve">
+    <value>Too many rows</value>
+  </data>
+  <data name="Truncated.Text" xml:space="preserve">
+    <value>Only the first {0} rows are laid out.</value>
+  </data>
+  <data name="Count" xml:space="preserve">
+    <value>{0} on {1}.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF preview</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Laying out the sheets…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Add some data and a label text: the sheets appear here.</value>
+  </data>
+  <data name="LaidOutIn" xml:space="preserve">
+    <value>Laid out in</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>The same in C#</value>
+  </data>
+  <data name="Code.Text.Before" xml:space="preserve">
+    <value>Every label is a fixed-size cell of a grid in millimetres, and the QR code is one</value>
+  </data>
+  <data name="Code.Text.After" xml:space="preserve">
+    <value>path: crisp at any size, no image. This sketch follows the sheet you chose.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code for the current settings</value>
+  </data>
+</root>

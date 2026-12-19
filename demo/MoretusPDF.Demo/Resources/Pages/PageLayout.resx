@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a PDF here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose the PDF to lay out</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try with a sample PDF</value>
+  </data>
+  <data name="SourceHeading" xml:space="preserve">
+    <value>Source file</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+    <comment>keep</comment>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+    <comment>keep</comment>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Change file</value>
+  </data>
+  <data name="Error.Source" xml:space="preserve">
+    <value>This file cannot be laid out</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Mode</value>
+    <comment>keep (fr)</comment>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>Layout mode</value>
+  </data>
+  <data name="LayoutMode.NUp" xml:space="preserve">
+    <value>Several per sheet</value>
+  </data>
+  <data name="LayoutMode.Booklet" xml:space="preserve">
+    <value>Booklet</value>
+  </data>
+  <data name="LayoutMode.Fit" xml:space="preserve">
+    <value>Fit to paper</value>
+  </data>
+  <data name="Help.NUp" xml:space="preserve">
+    <value>Several pages on each sheet, in a grid.</value>
+  </data>
+  <data name="Help.Booklet" xml:space="preserve">
+    <value>Print double-sided (flip on the short edge) and fold the stack in the middle: the pages then read in order. Missing pages are left blank to reach a multiple of 4.</value>
+  </data>
+  <data name="Help.Fit" xml:space="preserve">
+    <value>Every page resized to the paper, keeping its proportions and centred. Landscape pages get a landscape sheet.</value>
+  </data>
+  <data name="Paper" xml:space="preserve">
+    <value>Paper</value>
+  </data>
+  <data name="PaperFormat.Letter" xml:space="preserve">
+    <value>US Letter</value>
+    <comment>keep</comment>
+  </data>
+  <data name="PerSheet" xml:space="preserve">
+    <value>Pages per sheet</value>
+  </data>
+  <data name="Order" xml:space="preserve">
+    <value>Reading order</value>
+  </data>
+  <data name="ReadingOrder.RowFirst" xml:space="preserve">
+    <value>Along the rows</value>
+  </data>
+  <data name="ReadingOrder.ColumnFirst" xml:space="preserve">
+    <value>Down the columns</value>
+  </data>
+  <data name="Borders" xml:space="preserve">
+    <value>Border around each page</value>
+  </data>
+  <data name="Gap" xml:space="preserve">
+    <value>Gap between pages</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Laying out…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Lay out pages</value>
+  </data>
+  <data name="Help.NoSource" xml:space="preserve">
+    <value>Add a PDF first.</value>
+  </data>
+  <data name="Help.Count" xml:space="preserve">
+    <value>{0} in, {1} out.</value>
+    <comment>{0} the pages in (Pages.*), {1} the sheets or sides out.</comment>
+  </data>
+  <data name="Sheets.One" xml:space="preserve">
+    <value>{0} sheet</value>
+  </data>
+  <data name="Sheets.Other" xml:space="preserve">
+    <value>{0} sheets</value>
+  </data>
+  <data name="Sides.One" xml:space="preserve">
+    <value>{0} side</value>
+  </data>
+  <data name="Sides.Other" xml:space="preserve">
+    <value>{0} sides</value>
+  </data>
+  <data name="Blank.One" xml:space="preserve">
+    <value>{0} blank</value>
+    <comment>The blank pages a booklet adds (0 to 3).</comment>
+  </data>
+  <data name="Blank.Other" xml:space="preserve">
+    <value>{0} blank</value>
+    <comment>The blank pages a booklet adds (0 to 3).</comment>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>{0} laid out on {1}.</value>
+    <comment>{0} the pages (Pages.*), {1} the sheets or sides.</comment>
+  </data>
+  <data name="Summary.Booklet" xml:space="preserve">
+    <value>{0} laid out on {1} ({2}), printed on {3}.</value>
+    <comment>{0} the pages, {1} the sides, {2} the blank ones (Blank.*), {3} the sheets.</comment>
+  </data>
+  <data name="Notice" xml:space="preserve">
+    <value>The pages are redrawn, not edited: text, vectors and images are kept, but links, form fields, annotations and bookmarks of the source are not.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code for this layout</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the layout code</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Settings changed: lay out again</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download PDF</value>
+  </data>
+  <data name="Error.Result" xml:space="preserve">
+    <value>Nothing could be laid out</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Laid-out PDF preview</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Add a PDF and press Lay out pages: the result appears here.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Laid out in</value>
+  </data>
+  <data name="TooManyPages" xml:space="preserve">
+    <value>This PDF has {0} pages: the layout tool takes up to {1}.</value>
+  </data>
+  <data name="SampleFailed" xml:space="preserve">
+    <value>The sample could not be generated. Reload the page and try again.</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>MoretusPDF could not lay out this file. Try another PDF.</value>
+  </data>
+</root>

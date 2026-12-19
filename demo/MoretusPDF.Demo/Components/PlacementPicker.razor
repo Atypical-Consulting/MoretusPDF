@@ -1,8 +1,9 @@
 @using MoretusPDF.Demo.Documents.Tools
+@inject IStringLocalizer<PlacementPicker> L
 @* Where a stamp goes: the nine cells of a three by three grid, one radio button each. The cells are touch sized. *@
 <fieldset class="flex flex-col gap-1 text-sm">
-    <legend class="mb-1">Position</legend>
-    <div class="grid w-40 grid-cols-3 gap-1.5" role="radiogroup" aria-label="Position on the page">
+    <legend class="mb-1">@L["Legend"]</legend>
+    <div class="grid w-40 grid-cols-3 gap-1.5" role="radiogroup" aria-label="@L["Group"]">
         @foreach (StampPlacement placement in Placements)
         {
             StampPlacement current = placement;
@@ -22,16 +23,16 @@
 
     [Parameter] public EventCallback<StampPlacement> ValueChanged { get; set; }
 
-    private static string Label(StampPlacement placement) => placement switch
+    private string Label(StampPlacement placement) => placement switch
     {
-        StampPlacement.TopLeft => "Top left",
-        StampPlacement.TopCenter => "Top centre",
-        StampPlacement.TopRight => "Top right",
-        StampPlacement.MiddleLeft => "Middle left",
-        StampPlacement.Center => "Centre",
-        StampPlacement.MiddleRight => "Middle right",
-        StampPlacement.BottomLeft => "Bottom left",
-        StampPlacement.BottomCenter => "Bottom centre",
-        _ => "Bottom right",
+        StampPlacement.TopLeft => L["TopLeft"],
+        StampPlacement.TopCenter => L["TopCenter"],
+        StampPlacement.TopRight => L["TopRight"],
+        StampPlacement.MiddleLeft => L["MiddleLeft"],
+        StampPlacement.Center => L["Center"],
+        StampPlacement.MiddleRight => L["MiddleRight"],
+        StampPlacement.BottomLeft => L["BottomLeft"],
+        StampPlacement.BottomCenter => L["BottomCenter"],
+        _ => L["BottomRight"],
     };
 }

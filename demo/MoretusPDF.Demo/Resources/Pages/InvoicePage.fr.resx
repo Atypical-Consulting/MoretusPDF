@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions.Label" xml:space="preserve">
+    <value>Actions sur le brouillon</value>
+  </data>
+  <data name="Actions.LoadSample" xml:space="preserve">
+    <value>Charger l'exemple</value>
+  </data>
+  <data name="Actions.Import" xml:space="preserve">
+    <value>Importer JSON</value>
+  </data>
+  <data name="Actions.Export" xml:space="preserve">
+    <value>Exporter JSON</value>
+  </data>
+  <data name="Actions.Reset" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Actions.Preview" xml:space="preserve">
+    <value>Aperçu et téléchargement</value>
+  </data>
+  <data name="Import.Failed" xml:space="preserve">
+    <value>Ce fichier n'a pas pu être importé</value>
+  </data>
+  <data name="Import.TooLarge" xml:space="preserve">
+    <value>{0} pèse {1} : une facture exportée est bien plus petite. Choisissez un fichier créé avec « Exporter JSON ».</value>
+  </data>
+  <data name="Import.Unreadable" xml:space="preserve">
+    <value>{0} n'a pas pu être lu. Réessayez ou choisissez un autre fichier.</value>
+  </data>
+  <data name="Storage.Title" xml:space="preserve">
+    <value>Le brouillon n'est pas enregistré</value>
+  </data>
+  <data name="Storage.Refused" xml:space="preserve">
+    <value>Ce navigateur a refusé d'enregistrer le brouillon (stockage plein ou désactivé). Utilisez « Exporter JSON » pour en garder une copie.</value>
+  </data>
+  <data name="Notice.Text" xml:space="preserve">
+    <value>Ceci est une facture d'exemple. Remplacez les informations par les vôtres : chaque modification est enregistrée dans ce navigateur.</value>
+  </data>
+  <data name="Notice.Reset" xml:space="preserve">
+    <value>vide le formulaire.</value>
+  </data>
+  <data name="Notice.Dismiss" xml:space="preserve">
+    <value>Fermer ce message</value>
+  </data>
+  <data name="Issuer.Legend" xml:space="preserve">
+    <value>Vos coordonnées</value>
+  </data>
+  <data name="Issuer.NameHelp" xml:space="preserve">
+    <value>Figure en tête de la facture : ajoutez-le avant l'envoi.</value>
+  </data>
+  <data name="Issuer.AddressHelp" xml:space="preserve">
+    <value>Une ligne par ligne d'adresse.</value>
+  </data>
+  <data name="Client.Legend" xml:space="preserve">
+    <value>Client</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Client.NameHelp" xml:space="preserve">
+    <value>À qui la facture est adressée.</value>
+  </data>
+  <data name="Field.Name" xml:space="preserve">
+    <value>Nom ou société</value>
+  </data>
+  <data name="Field.Email" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="Field.EmailError" xml:space="preserve">
+    <value>Cette adresse e-mail ne semble pas valide.</value>
+  </data>
+  <data name="Field.Address" xml:space="preserve">
+    <value>Adresse</value>
+  </data>
+  <data name="Field.Vat" xml:space="preserve">
+    <value>Numéro de TVA</value>
+  </data>
+  <data name="Invoice.Legend" xml:space="preserve">
+    <value>Facture</value>
+  </data>
+  <data name="Invoice.Number" xml:space="preserve">
+    <value>Numéro de facture</value>
+  </data>
+  <data name="Invoice.NumberMissing" xml:space="preserve">
+    <value>Chaque facture doit avoir un numéro unique.</value>
+  </data>
+  <data name="Invoice.NumberHelp" xml:space="preserve">
+    <value>Donne aussi son nom au fichier téléchargé.</value>
+  </data>
+  <data name="Invoice.Reference" xml:space="preserve">
+    <value>Référence de paiement</value>
+  </data>
+  <data name="Invoice.IssueDate" xml:space="preserve">
+    <value>Date d'émission</value>
+  </data>
+  <data name="Invoice.Terms" xml:space="preserve">
+    <value>Délai</value>
+  </data>
+  <data name="Terms.Receipt" xml:space="preserve">
+    <value>À réception</value>
+  </data>
+  <data name="Terms.Days" xml:space="preserve">
+    <value>{0} jours</value>
+  </data>
+  <data name="Terms.Custom" xml:space="preserve">
+    <value>Autre</value>
+  </data>
+  <data name="Invoice.DueDate" xml:space="preserve">
+    <value>Date d'échéance</value>
+  </data>
+  <data name="Invoice.DueBeforeIssue" xml:space="preserve">
+    <value>La date d'échéance précède la date d'émission.</value>
+  </data>
+  <data name="Invoice.Currency" xml:space="preserve">
+    <value>Devise</value>
+  </data>
+  <data name="Currency.EUR" xml:space="preserve">
+    <value>EUR · euro (€)</value>
+    <comment>keep: the same in French</comment>
+  </data>
+  <data name="Currency.USD" xml:space="preserve">
+    <value>USD · dollar américain ($)</value>
+  </data>
+  <data name="Currency.GBP" xml:space="preserve">
+    <value>GBP · livre sterling (£)</value>
+  </data>
+  <data name="Currency.CHF" xml:space="preserve">
+    <value>CHF · franc suisse</value>
+  </data>
+  <data name="Invoice.Language" xml:space="preserve">
+    <value>Langue du document</value>
+  </data>
+  <data name="Invoice.LanguageHelp" xml:space="preserve">
+    <value>Libellés, nombres et dates du PDF.</value>
+  </data>
+  <data name="Lines.Legend" xml:space="preserve">
+    <value>Lignes</value>
+  </data>
+  <data name="Lines.Empty" xml:space="preserve">
+    <value>Aucune ligne pour l'instant</value>
+  </data>
+  <data name="Lines.EmptyHint" xml:space="preserve">
+    <value>Ajoutez ce que vous facturez : une ligne par produit ou service.</value>
+  </data>
+  <data name="Lines.Add" xml:space="preserve">
+    <value>Ajouter une ligne</value>
+  </data>
+  <data name="Line.Description" xml:space="preserve">
+    <value>Description, ligne {0}</value>
+  </data>
+  <data name="Line.Placeholder" xml:space="preserve">
+    <value>Ce que vous facturez</value>
+  </data>
+  <data name="Line.MoveUp" xml:space="preserve">
+    <value>Monter la ligne {0}</value>
+  </data>
+  <data name="Line.Up" xml:space="preserve">
+    <value>Monter</value>
+  </data>
+  <data name="Line.MoveDown" xml:space="preserve">
+    <value>Descendre la ligne {0}</value>
+  </data>
+  <data name="Line.Down" xml:space="preserve">
+    <value>Descendre</value>
+  </data>
+  <data name="Line.RemoveLine" xml:space="preserve">
+    <value>Supprimer la ligne {0}</value>
+  </data>
+  <data name="Line.Remove" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Line.Quantity" xml:space="preserve">
+    <value>Quantité</value>
+  </data>
+  <data name="Line.UnitPrice" xml:space="preserve">
+    <value>Prix unitaire ({0})</value>
+  </data>
+  <data name="Line.Vat" xml:space="preserve">
+    <value>TVA</value>
+  </data>
+  <data name="Line.VatCustom" xml:space="preserve">
+    <value>Autre…</value>
+  </data>
+  <data name="Line.Rate" xml:space="preserve">
+    <value>Taux (%)</value>
+  </data>
+  <data name="Line.RateLabel" xml:space="preserve">
+    <value>Taux de TVA de la ligne {0}, en pour cent</value>
+  </data>
+  <data name="Line.Net" xml:space="preserve">
+    <value>Hors TVA</value>
+  </data>
+  <data name="Line.QuantityRange" xml:space="preserve">
+    <value>La quantité doit être comprise entre -{0} et {0}.</value>
+  </data>
+  <data name="Line.PriceRange" xml:space="preserve">
+    <value>Le prix unitaire doit être compris entre -{0} et {0}.</value>
+  </data>
+  <data name="Line.QuantityKept" xml:space="preserve">
+    <value>{0} La dernière quantité valide est conservée.</value>
+  </data>
+  <data name="Line.PriceKept" xml:space="preserve">
+    <value>{0} Le dernier prix valide est conservé.</value>
+  </data>
+  <data name="Totals.Label" xml:space="preserve">
+    <value>Totaux</value>
+  </data>
+  <data name="Totals.Net" xml:space="preserve">
+    <value>Total HT</value>
+  </data>
+  <data name="Totals.Vat" xml:space="preserve">
+    <value>TVA {0}</value>
+  </data>
+  <data name="Totals.VatBase" xml:space="preserve">
+    <value>sur {0}</value>
+  </data>
+  <data name="Totals.Total" xml:space="preserve">
+    <value>Total TTC</value>
+  </data>
+  <data name="Notes.Legend" xml:space="preserve">
+    <value>Remarques</value>
+  </data>
+  <data name="Notes.Label" xml:space="preserve">
+    <value>Remarques sur la facture</value>
+  </data>
+  <data name="Notes.Placeholder" xml:space="preserve">
+    <value>Merci pour votre confiance.</value>
+  </data>
+  <data name="Notes.Help" xml:space="preserve">
+    <value>Instructions de paiement, mentions légales, un remerciement.</value>
+  </data>
+  <data name="Logo.Legend" xml:space="preserve">
+    <value>Logo et archivage</value>
+  </data>
+  <data name="Logo.Alt" xml:space="preserve">
+    <value>Logo : {0}</value>
+  </data>
+  <data name="Logo.Upload" xml:space="preserve">
+    <value>Ajouter un logo</value>
+  </data>
+  <data name="Logo.Replace" xml:space="preserve">
+    <value>Remplacer le logo</value>
+  </data>
+  <data name="Logo.Remove" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="Logo.Svg" xml:space="preserve">
+    <value>SVG, dessiné en vectoriel</value>
+  </data>
+  <data name="Logo.Image" xml:space="preserve">
+    <value>intégré comme image</value>
+  </data>
+  <data name="Logo.Hint" xml:space="preserve">
+    <value>SVG (dessiné en vectoriel, net à tout zoom), PNG ou JPEG, jusqu'à {0}.</value>
+  </data>
+  <data name="Logo.WrongType" xml:space="preserve">
+    <value>{0} n'est pas un fichier SVG, PNG ou JPEG.</value>
+  </data>
+  <data name="Logo.TooLarge" xml:space="preserve">
+    <value>{0} pèse {1} : un logo peut faire jusqu'à {2}.</value>
+  </data>
+  <data name="Logo.Unreadable" xml:space="preserve">
+    <value>{0} n'a pas pu être lu. Enregistrez-le à nouveau ou choisissez un autre fichier.</value>
+  </data>
+  <data name="Logo.CannotDraw" xml:space="preserve">
+    <value>{0} ne peut pas être dessiné.</value>
+  </data>
+  <data name="Logo.SavedRemoved" xml:space="preserve">
+    <value>Le logo enregistré a été retiré : {0}</value>
+  </data>
+  <data name="Archival.Label" xml:space="preserve">
+    <value>PDF d'archivage (PDF/A-2b)</value>
+  </data>
+  <data name="Archival.Help" xml:space="preserve">
+    <value>Pour la conservation à long terme : les polices et le profil de couleurs sont intégrés, et les caractères absents des polices (comme les emoji) sont refusés.</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Preview.Live" xml:space="preserve">
+    <value>Aperçu en direct</value>
+  </data>
+  <data name="Preview.Update" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Preview.Download" xml:space="preserve">
+    <value>Télécharger le PDF</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu de la facture</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Votre facture s'affiche ici dès qu'elle est générée.</value>
+  </data>
+  <data name="Status.Updating" xml:space="preserve">
+    <value>Mise à jour…</value>
+  </data>
+  <data name="Status.Failed" xml:space="preserve">
+    <value>Non mis à jour</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>En attente</value>
+  </data>
+  <data name="Status.Soon" xml:space="preserve">
+    <value>Mise à jour imminente</value>
+  </data>
+  <data name="Status.Stale" xml:space="preserve">
+    <value>Pas à jour</value>
+  </data>
+  <data name="Status.Current" xml:space="preserve">
+    <value>À jour</value>
+  </data>
+  <data name="Generation.Failed" xml:space="preserve">
+    <value>Le PDF n'a pas pu être généré</value>
+  </data>
+  <data name="Generation.Details" xml:space="preserve">
+    <value>Détails : {0}</value>
+  </data>
+  <data name="Generation.LogoTitle" xml:space="preserve">
+    <value>Le logo ne peut pas être dessiné</value>
+  </data>
+  <data name="Generation.LogoFix" xml:space="preserve">
+    <value>{0} Retirez-le ou ajoutez un autre fichier.</value>
+  </data>
+  <data name="Generation.ArchivalTitle" xml:space="preserve">
+    <value>Cette facture ne peut pas être archivée en PDF/A-2b</value>
+  </data>
+  <data name="Generation.Archival" xml:space="preserve">
+    <value>Le PDF/A-2b exige que chaque caractère figure dans les polices intégrées et des images RVB. Retirez les emoji ou symboles inhabituels, utilisez un logo RVB, ou désactivez l'archivage.</value>
+  </data>
+  <data name="Generation.Unexpected" xml:space="preserve">
+    <value>Un élément de cette facture a arrêté MoretusPDF. Votre brouillon est en sécurité : annulez la dernière modification, ou exportez le JSON et signalez-le sur GitHub.</value>
+  </data>
+  <data name="Confirm.ResetTitle" xml:space="preserve">
+    <value>Effacer la facture ?</value>
+  </data>
+  <data name="Confirm.SampleTitle" xml:space="preserve">
+    <value>Remplacer par l'exemple ?</value>
+  </data>
+  <data name="Confirm.ResetText" xml:space="preserve">
+    <value>Tous les champs, les lignes et le logo sont supprimés, ainsi que le brouillon enregistré dans ce navigateur. Exportez d'abord en JSON pour en garder une copie.</value>
+  </data>
+  <data name="Confirm.SampleText" xml:space="preserve">
+    <value>Le formulaire est remplacé par une facture d'exemple. Exportez d'abord en JSON si vous voulez garder votre brouillon actuel.</value>
+  </data>
+  <data name="Confirm.Reset" xml:space="preserve">
+    <value>Effacer la facture</value>
+  </data>
+  <data name="Confirm.Sample" xml:space="preserve">
+    <value>Charger l'exemple</value>
+  </data>
+  <data name="Snack.Imported" xml:space="preserve">
+    <value>{0} importé</value>
+  </data>
+  <data name="Snack.Cleared" xml:space="preserve">
+    <value>Facture effacée</value>
+  </data>
+  <data name="Snack.Sample" xml:space="preserve">
+    <value>Facture d'exemple chargée</value>
+  </data>
+</root>

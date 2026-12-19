@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a CSV file here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a CSV file</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>One file, up to {0}. Each row makes one page.</value>
+  </data>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>CSV data</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try with a sample</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Data.Placeholder" xml:space="preserve">
+    <value>Paste CSV here, with a header row of column names</value>
+  </data>
+  <data name="Data.ErrorTitle" xml:space="preserve">
+    <value>This data cannot be used</value>
+  </data>
+  <data name="Data.Summary" xml:space="preserve">
+    <value>{0}, {1}: {2}.</value>
+    <comment>keep: {0} rows, {1} columns, {2} the fields</comment>
+  </data>
+  <data name="Rows.One" xml:space="preserve">
+    <value>{0} row</value>
+  </data>
+  <data name="Rows.Other" xml:space="preserve">
+    <value>{0} rows</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} column</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} columns</value>
+  </data>
+  <data name="Template.Heading" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="Template.Help" xml:space="preserve">
+    <value>Write &lt;code&gt;{column}&lt;/code&gt; where a value goes; write &lt;code&gt;{{&lt;/code&gt; or &lt;code&gt;}}&lt;/code&gt; for a brace itself. A blank line starts a new paragraph. Keep the text to one page: a longer text continues on extra pages.</value>
+    <comment>HTML, shown as markup</comment>
+  </data>
+  <data name="Layout.Label" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="MailLayout.Letter" xml:space="preserve">
+    <value>Letter</value>
+  </data>
+  <data name="MailLayout.Certificate" xml:space="preserve">
+    <value>Certificate (landscape)</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Page size</value>
+  </data>
+  <data name="Title.Label" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Title.Placeholder" xml:space="preserve">
+    <value>e.g. Certificate of completion</value>
+  </data>
+  <data name="Body.Label" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Signature.Label" xml:space="preserve">
+    <value>Signature line</value>
+  </data>
+  <data name="Signature.Placeholder" xml:space="preserve">
+    <value>e.g. Dr. Jane Rivers, Programme director</value>
+  </data>
+  <data name="Font.Label" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="Logo.Heading" xml:space="preserve">
+    <value>Logo</value>
+    <comment>keep: the same word in French and Dutch</comment>
+  </data>
+  <data name="Logo.Optional" xml:space="preserve">
+    <value>(optional)</value>
+  </data>
+  <data name="Logo.Drop.Title" xml:space="preserve">
+    <value>Drop a logo here</value>
+  </data>
+  <data name="Logo.Drop.Button" xml:space="preserve">
+    <value>Choose a logo</value>
+  </data>
+  <data name="Logo.Drop.Aria" xml:space="preserve">
+    <value>Choose a logo, SVG or PNG</value>
+  </data>
+  <data name="Logo.Drop.Type" xml:space="preserve">
+    <value>image</value>
+    <comment>keep: the same word in French (FileDropZone: "… is not a {type} file")</comment>
+  </data>
+  <data name="Logo.Drop.Hint" xml:space="preserve">
+    <value>SVG, PNG or JPEG, up to {0}.</value>
+  </data>
+  <data name="Logo.Ready" xml:space="preserve">
+    <value>{0} ({1}) is drawn at the top.</value>
+  </data>
+  <data name="Logo.Svg" xml:space="preserve">
+    <value>SVG, vector</value>
+  </data>
+  <data name="Logo.Image" xml:space="preserve">
+    <value>image</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Logo.Problem" xml:space="preserve">
+    <value>{0} cannot be used: {1}</value>
+    <comment>{1} is the image reader's own message, in English</comment>
+  </data>
+  <data name="Logo.Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Output.Heading" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Output.Make" xml:space="preserve">
+    <value>Make</value>
+  </data>
+  <data name="Output.Pdf" xml:space="preserve">
+    <value>One PDF, one page per row</value>
+  </data>
+  <data name="Output.Zip" xml:space="preserve">
+    <value>A ZIP with one PDF per row</value>
+  </data>
+  <data name="FileColumn.Label" xml:space="preserve">
+    <value>Name the files from</value>
+  </data>
+  <data name="FileColumn.Help" xml:space="preserve">
+    <value>Unsafe characters are replaced and repeated names get a number; a blank cell gives row-N.</value>
+  </data>
+  <data name="Problem.MissingTitle" xml:space="preserve">
+    <value>The template uses columns the data does not have</value>
+  </data>
+  <data name="Problem.Title" xml:space="preserve">
+    <value>The merge cannot start</value>
+  </data>
+  <data name="Problem.TooLong" xml:space="preserve">
+    <value>The template is too long: each text has at most {0} characters.</value>
+  </data>
+  <data name="Problem.Missing.One" xml:space="preserve">
+    <value>The template uses a column the data does not have: {0}.</value>
+  </data>
+  <data name="Problem.Missing.Other" xml:space="preserve">
+    <value>The template uses columns the data does not have: {0}.</value>
+  </data>
+  <data name="Problem.NoRows" xml:space="preserve">
+    <value>The data has no rows.</value>
+  </data>
+  <data name="Problem.TooMany" xml:space="preserve">
+    <value>The data has {0} rows: at most {1} are merged at once. Split the file.</value>
+  </data>
+  <data name="Create.Busy" xml:space="preserve">
+    <value>Merging…</value>
+  </data>
+  <data name="Create.Pdf" xml:space="preserve">
+    <value>Create PDF</value>
+  </data>
+  <data name="Create.Zip" xml:space="preserve">
+    <value>Create ZIP</value>
+  </data>
+  <data name="Create.NeedData" xml:space="preserve">
+    <value>Add CSV data first.</value>
+  </data>
+  <data name="Create.Limit" xml:space="preserve">
+    <value>Up to {0} rows are merged at once.</value>
+  </data>
+  <data name="Progress.Aria" xml:space="preserve">
+    <value>Rows merged</value>
+  </data>
+  <data name="Progress.One" xml:space="preserve">
+    <value>{0} of {1} row</value>
+  </data>
+  <data name="Progress.Other" xml:space="preserve">
+    <value>{0} of {1} rows</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Rows.Aria" xml:space="preserve">
+    <value>Row to preview</value>
+  </data>
+  <data name="Rows.Previous" xml:space="preserve">
+    <value>Previous row</value>
+  </data>
+  <data name="Rows.Next" xml:space="preserve">
+    <value>Next row</value>
+  </data>
+  <data name="Rows.Position" xml:space="preserve">
+    <value>Row {0} of {1}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>The PDF could not be made</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>The fonts could not be loaded</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Preview of the selected row</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Typesetting…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Add CSV data and a template: the first row appears here.</value>
+  </data>
+  <data name="Result.Empty" xml:space="preserve">
+    <value>The merged {0} appears here once created.</value>
+    <comment>{0} is PDF or ZIP</comment>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Data or template changed: create again</value>
+  </data>
+  <data name="Result.Zip.One" xml:space="preserve">
+    <value>{0} PDF in a ZIP, {1}.</value>
+  </data>
+  <data name="Result.Zip.Other" xml:space="preserve">
+    <value>{0} PDFs in a ZIP, {1}.</value>
+  </data>
+  <data name="Result.Pdf.One" xml:space="preserve">
+    <value>{0} page, {1}, in {2}.</value>
+  </data>
+  <data name="Result.Pdf.Other" xml:space="preserve">
+    <value>{0} pages, {1}, in {2}.</value>
+  </data>
+  <data name="Download.Result" xml:space="preserve">
+    <value>Download result</value>
+  </data>
+  <data name="Download.File" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Fonts missing</value>
+  </data>
+  <data name="Status.Typesetting" xml:space="preserve">
+    <value>Typesetting</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Status.UpToDate" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="Error.Row" xml:space="preserve">
+    <value>MoretusPDF could not typeset this row. Check the template.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>The merge was cancelled.</value>
+  </data>
+  <data name="Error.Create" xml:space="preserve">
+    <value>MoretusPDF could not make the documents. Check the template and the data, then try again.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>The same in C#</value>
+  </data>
+  <data name="Code.Lead" xml:space="preserve">
+    <value>A template with &lt;code&gt;{column}&lt;/code&gt; fields, one page per row, and either one PDF or a ZIP of one PDF per row. It follows your data and settings and lists the first rows only.</value>
+    <comment>HTML, shown as markup</comment>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code for the current settings</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the C# code</value>
+  </data>
+  <data name="Sample.Title" xml:space="preserve">
+    <value>Certificate of completion</value>
+  </data>
+  <data name="Sample.Body" xml:space="preserve">
+    <value>This certifies that
+
+{name}
+
+has completed the course {course} on {date} with a score of {score} points.
+
+Questions? Write to {email}. (A literal brace is written {{like this}}.)</value>
+    <comment>The sample template (MailMergeSample.Body in English): keep the {name}, {course}, {date}, {score} and {email} fields, the sample CSV's columns</comment>
+  </data>
+  <data name="Sample.Signature" xml:space="preserve">
+    <value>Dr. Jane Rivers, Programme director</value>
+  </data>
+  <data name="MailPageSize.Letter" xml:space="preserve">
+    <value>Letter</value>
+  </data>
+</root>

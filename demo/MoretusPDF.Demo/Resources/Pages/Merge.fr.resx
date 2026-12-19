@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez vos PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir des PDF</value>
+  </data>
+  <data name="Drop.Label" xml:space="preserve">
+    <value>Choisir les PDF à fusionner</value>
+  </data>
+  <data name="Received.One" xml:space="preserve">
+    <value>{0} fichier reçu n'a pas été ajouté</value>
+  </data>
+  <data name="Received.Other" xml:space="preserve">
+    <value>{0} fichiers reçus n'ont pas été ajoutés</value>
+  </data>
+  <data name="Received.Limit" xml:space="preserve">
+    <value>Vous pouvez fusionner jusqu'à {0} fichiers à la fois.</value>
+  </data>
+  <data name="Files.Heading" xml:space="preserve">
+    <value>Fichiers</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Essayer avec des exemples</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>Aucun fichier pour l'instant</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Ajoutez des PDF ci-dessus, ou essayez les exemples : deux documents générés et un scan endommagé, pour voir comment la fusion s'en accommode.</value>
+  </data>
+  <data name="Move.Up" xml:space="preserve">
+    <value>Monter {0}</value>
+  </data>
+  <data name="Move.Up.Short" xml:space="preserve">
+    <value>Monter</value>
+  </data>
+  <data name="Move.Down" xml:space="preserve">
+    <value>Descendre {0}</value>
+  </data>
+  <data name="Move.Down.Short" xml:space="preserve">
+    <value>Descendre</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Retirer {0}</value>
+  </data>
+  <data name="Remove.Short" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="Bookmark.Label" xml:space="preserve">
+    <value>Titre du signet</value>
+  </data>
+  <data name="Bookmark.None" xml:space="preserve">
+    <value>Ouvre le PDF fusionné : pas de signet sans page de garde.</value>
+  </data>
+  <data name="Options.Heading" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="Cover.Switch" xml:space="preserve">
+    <value>Ajouter une page de garde</value>
+  </data>
+  <data name="Cover.Help" xml:space="preserve">
+    <value>Une première page générée, avec le titre et la liste des fichiers fusionnés. Chaque fichier reçoit alors son propre signet.</value>
+  </data>
+  <data name="Cover.Title" xml:space="preserve">
+    <value>Titre de la page de garde</value>
+  </data>
+  <data name="Merge.Busy" xml:space="preserve">
+    <value>Fusion…</value>
+  </data>
+  <data name="Merge.None" xml:space="preserve">
+    <value>Fusionner les fichiers</value>
+  </data>
+  <data name="Merge.One" xml:space="preserve">
+    <value>Fusionner 1 fichier</value>
+  </data>
+  <data name="Merge.Other" xml:space="preserve">
+    <value>Fusionner {0} fichiers</value>
+  </data>
+  <data name="Merge.Help.Empty" xml:space="preserve">
+    <value>Ajoutez au moins un PDF lisible à fusionner.</value>
+  </data>
+  <data name="Merge.Help" xml:space="preserve">
+    <value>Les fichiers illisibles sont ignorés et listés ; ils ne bloquent jamais la fusion.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Fichiers modifiés : fusionnez à nouveau</value>
+  </data>
+  <data name="Result.Download" xml:space="preserve">
+    <value>Télécharger merged.pdf</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Rien n'a pu être fusionné</value>
+  </data>
+  <data name="Merged.One" xml:space="preserve">
+    <value>Fichier fusionné : {0} sur {1}.</value>
+  </data>
+  <data name="Merged.Other" xml:space="preserve">
+    <value>Fichiers fusionnés : {0} sur {1}.</value>
+  </data>
+  <data name="Merged.Cover.One" xml:space="preserve">
+    <value>Fichier fusionné : {0} sur {1}, après une page de garde.</value>
+  </data>
+  <data name="Merged.Cover.Other" xml:space="preserve">
+    <value>Fichiers fusionnés : {0} sur {1}, après une page de garde.</value>
+  </data>
+  <data name="Skipped.One" xml:space="preserve">
+    <value>1 fichier a été ignoré</value>
+  </data>
+  <data name="Skipped.Other" xml:space="preserve">
+    <value>{0} fichiers ont été ignorés</value>
+  </data>
+  <data name="Skipped.Text" xml:space="preserve">
+    <value>Un fichier endommagé ne bloque jamais la fusion : les autres sont assemblés, et cette liste indique pourquoi chaque fichier ignoré a été écarté.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF fusionné</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Ajoutez des fichiers et cliquez sur Fusionner : le PDF assemblé s'affiche ici.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Fusionné en</value>
+  </data>
+  <data name="Error.Samples" xml:space="preserve">
+    <value>Les exemples n'ont pas pu être générés. Rechargez la page et réessayez.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu fusionner ces fichiers. Retirez le dernier fichier ajouté et réessayez.</value>
+  </data>
+</root>

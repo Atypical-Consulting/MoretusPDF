@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir le PDF à mettre en page</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un PDF d'exemple</value>
+  </data>
+  <data name="SourceHeading" xml:space="preserve">
+    <value>Fichier source</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Changer de fichier</value>
+  </data>
+  <data name="Error.Source" xml:space="preserve">
+    <value>Ce fichier ne peut pas être mis en page</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Disposition</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>Type de mise en page</value>
+  </data>
+  <data name="LayoutMode.NUp" xml:space="preserve">
+    <value>Plusieurs par feuille</value>
+  </data>
+  <data name="LayoutMode.Booklet" xml:space="preserve">
+    <value>Livret</value>
+  </data>
+  <data name="LayoutMode.Fit" xml:space="preserve">
+    <value>Ajuster au papier</value>
+  </data>
+  <data name="Help.NUp" xml:space="preserve">
+    <value>Plusieurs pages sur chaque feuille, en grille.</value>
+  </data>
+  <data name="Help.Booklet" xml:space="preserve">
+    <value>Imprimez en recto verso (retournement sur le bord court) et pliez la pile en deux : les pages se lisent alors dans l'ordre. Des pages blanches complètent le tout jusqu'à un multiple de 4.</value>
+  </data>
+  <data name="Help.Fit" xml:space="preserve">
+    <value>Chaque page est ajustée au papier, proportions conservées, et centrée. Les pages en paysage reçoivent une feuille en paysage.</value>
+  </data>
+  <data name="Paper" xml:space="preserve">
+    <value>Papier</value>
+  </data>
+  <data name="PaperFormat.Letter" xml:space="preserve">
+    <value>US Letter</value>
+  </data>
+  <data name="PerSheet" xml:space="preserve">
+    <value>Pages par feuille</value>
+  </data>
+  <data name="Order" xml:space="preserve">
+    <value>Ordre de lecture</value>
+  </data>
+  <data name="ReadingOrder.RowFirst" xml:space="preserve">
+    <value>Ligne par ligne</value>
+  </data>
+  <data name="ReadingOrder.ColumnFirst" xml:space="preserve">
+    <value>Colonne par colonne</value>
+  </data>
+  <data name="Borders" xml:space="preserve">
+    <value>Bordure autour de chaque page</value>
+  </data>
+  <data name="Gap" xml:space="preserve">
+    <value>Espace entre les pages</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Mise en page…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Mettre en page</value>
+  </data>
+  <data name="Help.NoSource" xml:space="preserve">
+    <value>Ajoutez d'abord un PDF.</value>
+  </data>
+  <data name="Help.Count" xml:space="preserve">
+    <value>{0} en entrée, {1} en sortie.</value>
+  </data>
+  <data name="Sheets.One" xml:space="preserve">
+    <value>{0} feuille</value>
+  </data>
+  <data name="Sheets.Other" xml:space="preserve">
+    <value>{0} feuilles</value>
+  </data>
+  <data name="Sides.One" xml:space="preserve">
+    <value>{0} face</value>
+  </data>
+  <data name="Sides.Other" xml:space="preserve">
+    <value>{0} faces</value>
+  </data>
+  <data name="Blank.One" xml:space="preserve">
+    <value>{0} vierge</value>
+  </data>
+  <data name="Blank.Other" xml:space="preserve">
+    <value>{0} vierges</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>Mise en page : {0} sur {1}.</value>
+  </data>
+  <data name="Summary.Booklet" xml:space="preserve">
+    <value>Mise en page : {0} sur {1} ({2}), à imprimer sur {3}.</value>
+  </data>
+  <data name="Notice" xml:space="preserve">
+    <value>Les pages sont redessinées, pas modifiées : le texte, les vecteurs et les images sont conservés, mais pas les liens, champs de formulaire, annotations et signets de la source.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# de cette mise en page</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code de mise en page</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Réglages modifiés : relancez la mise en page</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger le PDF</value>
+  </data>
+  <data name="Error.Result" xml:space="preserve">
+    <value>Rien n'a pu être mis en page</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF mis en page</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Ajoutez un PDF et cliquez sur Mettre en page : le résultat s'affiche ici.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Mis en page en</value>
+  </data>
+  <data name="TooManyPages" xml:space="preserve">
+    <value>Ce PDF compte {0} pages : l'outil de mise en page en accepte {1} au maximum.</value>
+  </data>
+  <data name="SampleFailed" xml:space="preserve">
+    <value>L'exemple n'a pas pu être généré. Rechargez la page et réessayez.</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu mettre ce fichier en page. Essayez un autre PDF.</value>
+  </data>
+</root>

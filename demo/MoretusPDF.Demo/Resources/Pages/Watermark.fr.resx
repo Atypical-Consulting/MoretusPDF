@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Notice.Signature.Before" xml:space="preserve">
+    <value>Une signature visuelle n'est qu'une image : ce n'est</value>
+  </data>
+  <data name="Notice.Signature.Strong" xml:space="preserve">
+    <value>pas une signature numérique</value>
+  </data>
+  <data name="Notice.Signature.After" xml:space="preserve">
+    <value>et elle ne prouve rien sur l'identité du signataire.</value>
+  </data>
+  <data name="Notice.Redraw.Before" xml:space="preserve">
+    <value>Les pages sont redessinées pour y apposer le tampon : leur texte, leurs vecteurs et leurs images sont conservés, mais</value>
+  </data>
+  <data name="Notice.Redraw.Strong" xml:space="preserve">
+    <value>pas les liens, champs de formulaire et annotations de la source</value>
+  </data>
+  <data name="Notice.Redraw.After" xml:space="preserve">
+    <value>. Rien n'est envoyé.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir le PDF à tamponner</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un PDF d'exemple</value>
+  </data>
+  <data name="NoSource" xml:space="preserve">
+    <value>Pas encore de PDF.</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Tampon</value>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>Que faire</value>
+  </data>
+  <data name="Mode.Watermark" xml:space="preserve">
+    <value>Filigrane</value>
+  </data>
+  <data name="Mode.Sign" xml:space="preserve">
+    <value>Signer</value>
+  </data>
+  <data name="PagesLabel" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="Pages.Placeholder" xml:space="preserve">
+    <value>all, ou 1-3,5</value>
+  </data>
+  <data name="Pages.Help.Before" xml:space="preserve">
+    <value>Saisissez</value>
+  </data>
+  <data name="Pages.Help.Middle" xml:space="preserve">
+    <value>, ou des numéros et plages de pages comme</value>
+  </data>
+  <data name="Pages.Help.After" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="Kind.Group" xml:space="preserve">
+    <value>Type de filigrane</value>
+  </data>
+  <data name="Kind.Text" xml:space="preserve">
+    <value>Texte</value>
+  </data>
+  <data name="Kind.Image" xml:space="preserve">
+    <value>Image ou SVG</value>
+  </data>
+  <data name="Text" xml:space="preserve">
+    <value>Texte</value>
+  </data>
+  <data name="Text.Default" xml:space="preserve">
+    <value>CONFIDENTIEL</value>
+  </data>
+  <data name="FontSize" xml:space="preserve">
+    <value>Taille de police (points)</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Angle (degrés, sens antihoraire)</value>
+  </data>
+  <data name="Colour" xml:space="preserve">
+    <value>Couleur</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Opacité :</value>
+  </data>
+  <data name="Tile" xml:space="preserve">
+    <value>Répéter le texte sur la page</value>
+  </data>
+  <data name="Tile.Help" xml:space="preserve">
+    <value>Répète le texte en mosaïque, sans sortir de la page. Désactivé, il est apposé une seule fois, au centre.</value>
+  </data>
+  <data name="Image.Drop.Title" xml:space="preserve">
+    <value>Déposez un PNG, JPEG ou SVG ici</value>
+  </data>
+  <data name="Image.Drop.Button" xml:space="preserve">
+    <value>Choisir une image</value>
+  </data>
+  <data name="Image.Drop.Aria" xml:space="preserve">
+    <value>Choisir l'image à apposer</value>
+  </data>
+  <data name="SignKind.Group" xml:space="preserve">
+    <value>Type de signature</value>
+  </data>
+  <data name="SignKind.Draw" xml:space="preserve">
+    <value>Dessiner</value>
+  </data>
+  <data name="SignKind.Type" xml:space="preserve">
+    <value>Saisir</value>
+  </data>
+  <data name="Pad.Aria" xml:space="preserve">
+    <value>Zone de signature : dessinez votre signature à la souris, au stylet ou au doigt</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Pad.Empty" xml:space="preserve">
+    <value>Dessinez votre signature ci-dessus.</value>
+  </data>
+  <data name="Strokes.One" xml:space="preserve">
+    <value>{0} trait.</value>
+  </data>
+  <data name="Strokes.Other" xml:space="preserve">
+    <value>{0} traits.</value>
+  </data>
+  <data name="Signature" xml:space="preserve">
+    <value>Votre signature</value>
+  </data>
+  <data name="Signature.Placeholder" xml:space="preserve">
+    <value>Marie Dupont</value>
+  </data>
+  <data name="Ink" xml:space="preserve">
+    <value>Encre</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Ajout en cours…</value>
+  </data>
+  <data name="Apply.Sign" xml:space="preserve">
+    <value>Ajouter la signature</value>
+  </data>
+  <data name="Apply.Watermark" xml:space="preserve">
+    <value>Ajouter le filigrane</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>Le tampon est dessiné sur les pages choisies.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Le code C# correspondant</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# qui tamponne les pages</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code du tampon</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Réglages modifiés : tamponnez à nouveau</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="Summary.One" xml:space="preserve">
+    <value>{0} page tamponnée sur {1} : {2}</value>
+  </data>
+  <data name="Summary.Other" xml:space="preserve">
+    <value>{0} pages tamponnées sur {1} : {2}</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF tamponné</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Ajoutez un PDF, réglez le tampon et cliquez sur le bouton : le résultat s'affiche ici.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Tamponné en</value>
+  </data>
+  <data name="Error.TextLength" xml:space="preserve">
+    <value>100 caractères au maximum.</value>
+  </data>
+  <data name="Error.Size" xml:space="preserve">
+    <value>Saisissez une taille de 6 à 300 points.</value>
+  </data>
+  <data name="Error.SignatureSize" xml:space="preserve">
+    <value>Saisissez une taille de 6 à 120 points.</value>
+  </data>
+  <data name="Error.Angle" xml:space="preserve">
+    <value>Saisissez un angle de -360 à 360 degrés.</value>
+  </data>
+  <data name="Error.Width" xml:space="preserve">
+    <value>Saisissez une largeur de 20 à 600 points.</value>
+  </data>
+  <data name="Blocker.NoSource" xml:space="preserve">
+    <value>Ajoutez un PDF à tamponner.</value>
+  </data>
+  <data name="Blocker.Pages" xml:space="preserve">
+    <value>Corrigez d'abord les pages.</value>
+  </data>
+  <data name="Blocker.Draw" xml:space="preserve">
+    <value>Dessinez d'abord votre signature.</value>
+  </data>
+  <data name="Blocker.Width" xml:space="preserve">
+    <value>Corrigez d'abord la largeur.</value>
+  </data>
+  <data name="Blocker.Type" xml:space="preserve">
+    <value>Saisissez d'abord votre signature.</value>
+  </data>
+  <data name="Help.FixField" xml:space="preserve">
+    <value>Corrigez d'abord le champ en surbrillance.</value>
+  </data>
+  <data name="Blocker.Image" xml:space="preserve">
+    <value>Choisissez d'abord une image.</value>
+  </data>
+  <data name="Blocker.Text" xml:space="preserve">
+    <value>Saisissez d'abord le texte du filigrane.</value>
+  </data>
+  <data name="Error.Title.Default" xml:space="preserve">
+    <value>Rien n'a pu être tamponné</value>
+  </data>
+  <data name="Error.Title.Pad" xml:space="preserve">
+    <value>La zone de signature n'a pas démarré</value>
+  </data>
+  <data name="Error.Pad" xml:space="preserve">
+    <value>Rechargez la page, ou saisissez plutôt votre signature.</value>
+  </data>
+  <data name="Error.Title.Empty" xml:space="preserve">
+    <value>Aucune signature</value>
+  </data>
+  <data name="Error.Empty" xml:space="preserve">
+    <value>La zone est vide : dessinez d'abord votre signature.</value>
+  </data>
+  <data name="Error.Title.PadRead" xml:space="preserve">
+    <value>La signature n'a pas pu être lue</value>
+  </data>
+  <data name="Error.PadRead" xml:space="preserve">
+    <value>La zone de signature ne répond pas. Effacez-la et dessinez à nouveau.</value>
+  </data>
+  <data name="Error.Title.Stamp" xml:space="preserve">
+    <value>Le tampon n'a pas pu être apposé</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu tamponner ce PDF. Essayez un autre fichier.</value>
+  </data>
+  <data name="Error.Title.Read" xml:space="preserve">
+    <value>Ce fichier est illisible</value>
+  </data>
+  <data name="Error.Read" xml:space="preserve">
+    <value>{0} : {1} Il est peut-être endommagé ou protégé par un mot de passe.</value>
+  </data>
+  <data name="Error.SampleFailed" xml:space="preserve">
+    <value>Le PDF d'exemple n'a pas pu être généré. Rechargez la page et réessayez.</value>
+  </data>
+</root>

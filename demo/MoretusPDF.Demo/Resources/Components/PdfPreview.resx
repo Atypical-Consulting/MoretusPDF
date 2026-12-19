@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Busy" xml:space="preserve">
+    <value>Generating the PDF…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>The PDF appears here.</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Your PDF is ready</value>
+  </data>
+  <data name="Phone" xml:space="preserve">
+    <value>Phone browsers seldom show a PDF inside a page. Open it in the browser's viewer instead.</value>
+  </data>
+  <data name="OpenPreview" xml:space="preserve">
+    <value>Open preview</value>
+  </data>
+  <data name="NewTab" xml:space="preserve">
+    <value>Open in a new tab</value>
+  </data>
+</root>

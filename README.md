@@ -214,6 +214,18 @@ dotnet test --solution demo/MoretusPDF.Demo.slnx
 The first build downloads the standalone Tailwind CLI that DaisyBlazor uses to compile the CSS. Node is not needed. `.github/workflows/demo.yml` builds, tests and publishes the app on pull requests, and deploys it to GitHub Pages from `main`.
 `demo/docs/verify/verify.js` drives the published app with Playwright under `/MoretusPDF/` and takes the screenshots in `demo/docs/screenshots`.
 
+The interface is in English, French (`/fr/...`) and Dutch (`/nl/...`). The texts are resource files under `demo/MoretusPDF.Demo/Resources/`, one per component with a `.fr` and a `.nl` file next to it, and the route texts are in `Site/Site.targets` (English) and `Site/Site.i18n.targets` (French and Dutch).
+
+### Adding a tool
+
+A new tool needs these steps, in all three languages:
+
+1. An entry in `ToolCatalog` (`demo/MoretusPDF.Demo/Services/ToolCatalog.cs`), and its texts in `Resources/Services/ToolCatalog.resx`, `ToolCatalog.fr.resx` and `ToolCatalog.nl.resx` under the tool's key (its id in PascalCase): `Key.Title`, `Key.Description`, `Key.Action` and `Key.Keywords`.
+2. Its page in `Pages/`, with `@page "/x"`, `@page "/fr/x"` and `@page "/nl/x"`, `@inject IStringLocalizer<Page> L`, and its texts in `Resources/Pages/Page.resx`, `Page.fr.resx` and `Page.nl.resx`. If a translation is meant to stay the same as the English (a product name, a file format), mark it with the comment `keep`.
+3. Its route in `Site/Site.targets` (a `SiteRoute` with its title, description, heading and lead), its `SiteRouteText` items `fr:/x` and `nl:/x` in `Site/Site.i18n.targets`, and a property in `Site/SiteRoutes.cs` for the page's `SiteHead`.
+4. Its icon, as a case in `Components/UiIcon.razor`.
+5. Run the demo tests. `ToolCatalogTests`, `SiteRoutesTests` and `ResourceCompletenessTests` fail if any of these is missing.
+
 ## Performance
 
 On an Apple M1 Max with .NET 10, MoretusPDF generates the same report and invoice documents as QuestPDF 2026.9.2 in comparable time: faster on the larger documents, slower on a 5-page report. Being fully managed, it allocates more managed memory; QuestPDF's native memory is not counted. The benchmark, its method and its limits are in [benchmarks/MoretusPDF.Benchmarks](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/benchmarks/MoretusPDF.Benchmarks).

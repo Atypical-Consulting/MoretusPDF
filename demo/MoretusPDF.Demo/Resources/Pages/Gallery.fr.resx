@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Unknown.Title" xml:space="preserve">
+    <value>Aucun exemple ne s'appelle « {0} »</value>
+  </data>
+  <data name="Unknown.Message" xml:space="preserve">
+    <value>Choisissez l'un des exemples ci-dessous.</value>
+  </data>
+  <data name="Nav.Label" xml:space="preserve">
+    <value>Exemples</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger le PDF</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Impossible de générer cet exemple</value>
+  </data>
+  <data name="Error.Font" xml:space="preserve">
+    <value>Une police dont cet exemple a besoin n'a pas pu être téléchargée. Vérifiez votre connexion et rechargez la page. Son code reste disponible dans l'onglet Source C#.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF s'est arrêté pendant la création de ce document. Son code reste disponible dans l'onglet Source C#.</value>
+  </data>
+  <data name="Tabs.Label" xml:space="preserve">
+    <value>Vues de l'exemple</value>
+  </data>
+  <data name="Tab.Preview" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Tab.Source" xml:space="preserve">
+    <value>Source C#</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu : {0}</value>
+  </data>
+  <data name="Source.Copy" xml:space="preserve">
+    <value>Copier le code source C# de l'exemple</value>
+  </data>
+  <data name="Source.Label" xml:space="preserve">
+    <value>Code source C# de {0}</value>
+  </data>
+  <data name="Sample.report-with-toc.Title" xml:space="preserve">
+    <value>Rapport avec table des matières</value>
+  </data>
+  <data name="Sample.report-with-toc.Description" xml:space="preserve">
+    <value>Un rapport en quatre chapitres sur l'imprimerie Plantin. La table des matières est cliquable et connaît la page où commence chaque chapitre.</value>
+  </data>
+  <data name="Sample.report-with-toc.Feature" xml:space="preserve">
+    <value>Section · SectionLink · numéros de page</value>
+  </data>
+  <data name="Sample.newsletter.Title" xml:space="preserve">
+    <value>Lettre d'information sur deux colonnes</value>
+  </data>
+  <data name="Sample.newsletter.Description" xml:space="preserve">
+    <value>Trois articles courts répartis sur deux colonnes équilibrées, sous un bandeau pleine largeur.</value>
+  </data>
+  <data name="Sample.newsletter.Feature" xml:space="preserve">
+    <value>MultiColumn · BalanceHeight</value>
+  </data>
+  <data name="Sample.catalogue.Title" xml:space="preserve">
+    <value>Catalogue en grille</value>
+  </data>
+  <data name="Sample.catalogue.Description" xml:space="preserve">
+    <value>Dix-huit thés dans une grille à deux colonnes sur deux pages ; l'en-tête de section se répète sur chaque page.</value>
+  </data>
+  <data name="Sample.catalogue.Feature" xml:space="preserve">
+    <value>Grid · Decoration (en-tête répété)</value>
+  </data>
+  <data name="Sample.svg-vectors.Title" xml:space="preserve">
+    <value>SVG dessiné en vectoriel</value>
+  </data>
+  <data name="Sample.svg-vectors.Description" xml:space="preserve">
+    <value>Un logo, un histogramme et une courbe, écrits en SVG depuis C# et dessinés en vecteurs PDF. Zoomez autant que vous voulez.</value>
+  </data>
+  <data name="Sample.svg-vectors.Feature" xml:space="preserve">
+    <value>Svg(markup) · graphisme vectoriel</value>
+  </data>
+  <data name="Sample.pdfa-letter.Title" xml:space="preserve">
+    <value>Lettre d'archivage (PDF/A-2b)</value>
+  </data>
+  <data name="Sample.pdfa-letter.Description" xml:space="preserve">
+    <value>Une lettre commerciale d'une page, générée en PDF/A-2b et prête pour l'archivage à long terme.</value>
+  </data>
+  <data name="Sample.pdfa-letter.Feature" xml:space="preserve">
+    <value>DocumentSettings.PDFA_Conformance</value>
+  </data>
+  <data name="Sample.typography.Title" xml:space="preserve">
+    <value>Typographie</value>
+  </data>
+  <data name="Sample.typography.Description" xml:space="preserve">
+    <value>Paires de crénage, texte justifié, graisses de Roboto et police de secours caractère par caractère entre Source Sans 3 et Roboto.</value>
+  </data>
+  <data name="Sample.typography.Feature" xml:space="preserve">
+    <value>Kerning · Justify · FontFamily de secours · graisses</value>
+  </data>
+</root>

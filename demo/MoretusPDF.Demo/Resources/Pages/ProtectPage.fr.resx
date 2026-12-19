@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir un PDF à protéger par un mot de passe</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un exemple</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Ce fichier ne peut pas être protégé</value>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>Le fichier est chiffré en AES-256 dans ce navigateur : les mots de passe et le fichier n'en sortent jamais. Conservez bien le mot de passe : sans lui, impossible d'ouvrir le fichier.</value>
+  </data>
+  <data name="Password.Label" xml:space="preserve">
+    <value>Mot de passe d'ouverture</value>
+  </data>
+  <data name="Password.Help" xml:space="preserve">
+    <value>Nécessaire pour ouvrir le fichier. Laissez-le vide pour seulement restreindre ce que le fichier permet.</value>
+  </data>
+  <data name="Confirm.Label" xml:space="preserve">
+    <value>Confirmez le mot de passe d'ouverture</value>
+  </data>
+  <data name="Owner.Label" xml:space="preserve">
+    <value>Mot de passe propriétaire</value>
+  </data>
+  <data name="Owner.Optional" xml:space="preserve">
+    <value>(facultatif)</value>
+  </data>
+  <data name="Owner.Help" xml:space="preserve">
+    <value>Lève les restrictions ci-dessous. S'il est vide, c'est le mot de passe d'ouverture : quiconque ouvre le fichier peut alors les lever.</value>
+  </data>
+  <data name="Allows" xml:space="preserve">
+    <value>Le fichier permet</value>
+  </data>
+  <data name="Allow.Printing" xml:space="preserve">
+    <value>L'impression</value>
+  </data>
+  <data name="Allow.Copying" xml:space="preserve">
+    <value>La copie du texte et des images</value>
+  </data>
+  <data name="Allow.Comments" xml:space="preserve">
+    <value>L'ajout de commentaires</value>
+  </data>
+  <data name="Allow.Forms" xml:space="preserve">
+    <value>Le remplissage des formulaires</value>
+  </data>
+  <data name="Allow.Editing" xml:space="preserve">
+    <value>La modification du contenu</value>
+  </data>
+  <data name="Allow.Pages" xml:space="preserve">
+    <value>L'insertion, la rotation ou la suppression de pages</value>
+  </data>
+  <data name="Allows.Note" xml:space="preserve">
+    <value>Les restrictions ne valent que dans les lecteurs PDF qui les respectent ; c'est le mot de passe qui garde le contenu privé.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Protéger</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# qui chiffre un PDF avec un mot de passe</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code de protection</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Chiffrement…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Déposez un PDF : choisissez son mot de passe et ce qu'il permet, puis protégez-le.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} dépasse {1}.</value>
+  </data>
+  <data name="Error.NoPassword" xml:space="preserve">
+    <value>Définissez un mot de passe d'ouverture, un mot de passe propriétaire, ou les deux.</value>
+  </data>
+  <data name="Error.Mismatch" xml:space="preserve">
+    <value>Le mot de passe d'ouverture et sa confirmation ne sont pas identiques.</value>
+  </data>
+  <data name="EncryptFailed" xml:space="preserve">
+    <value>Le fichier n'a pas pu être chiffré : {0}</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>Chiffré en AES-256 ; {0} ; {1}.</value>
+  </data>
+  <data name="Opens.Password" xml:space="preserve">
+    <value>s'ouvre avec le mot de passe</value>
+  </data>
+  <data name="Opens.PasswordLifts" xml:space="preserve">
+    <value>s'ouvre avec le mot de passe, qui lève aussi les restrictions (définissez un mot de passe propriétaire pour les conserver)</value>
+  </data>
+  <data name="Opens.OwnerOnly" xml:space="preserve">
+    <value>s'ouvre sans mot de passe, et le mot de passe propriétaire lève les restrictions</value>
+  </data>
+  <data name="Allowed.All" xml:space="preserve">
+    <value>tout est autorisé</value>
+  </data>
+  <data name="Denied" xml:space="preserve">
+    <value>non autorisé : {0}</value>
+  </data>
+  <data name="Denied.Printing" xml:space="preserve">
+    <value>impression</value>
+  </data>
+  <data name="Denied.Copying" xml:space="preserve">
+    <value>copie</value>
+  </data>
+  <data name="Denied.Comments" xml:space="preserve">
+    <value>commentaires</value>
+  </data>
+  <data name="Denied.Forms" xml:space="preserve">
+    <value>remplissage des formulaires</value>
+  </data>
+  <data name="Denied.Editing" xml:space="preserve">
+    <value>modification du contenu</value>
+  </data>
+  <data name="Denied.Pages" xml:space="preserve">
+    <value>modification des pages</value>
+  </data>
+  <data name="List.And" xml:space="preserve">
+    <value>{0} et {1}</value>
+  </data>
+</root>

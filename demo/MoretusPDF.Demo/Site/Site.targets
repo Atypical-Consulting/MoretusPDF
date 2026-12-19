@@ -13,6 +13,14 @@
     <SiteImageAlt>MoretusPDF: deterministic PDF generation for .NET, with a QuestPDF-style fluent API. A drawing-sheet figure shows C# layout code becoming PDF bytes.</SiteImageAlt>
   </PropertyGroup>
 
+  <!-- The interface languages, default first: English has no URL prefix, the others live under fr/ and nl/ (the same
+       list as Services/UiLanguage.cs, which a test keeps in step). Locale: the page's og:locale. -->
+  <ItemGroup>
+    <SiteLanguage Include="en" Locale="en_GB" />
+    <SiteLanguage Include="fr" Locale="fr_BE" />
+    <SiteLanguage Include="nl" Locale="nl_BE" />
+  </ItemGroup>
+
   <!-- How the page shows its heading and lead: the same classes as the page's own markup, so the static entry
        point puts them where the app will (SiteRoutesTests checks the pages use them). -->
   <ItemDefinitionGroup>
@@ -111,7 +119,11 @@
                Lead="Six documents, one feature each. Pick one to generate it here, then read the C# that made it." />
   </ItemGroup>
 
-  <!-- The same list for the app: one assembly metadata attribute per value, read by SiteRoutes. -->
+  <!-- The routes' French and Dutch texts (SiteRouteText) and the loading shell's (SiteShellText). -->
+  <Import Project="$(MSBuildThisFileDirectory)Site.i18n.targets" />
+
+  <!-- The same lists for the app: one assembly metadata attribute per English value, read by SiteRoutes
+       (SiteRoute.Title:/merge...). -->
   <Target Name="AddSiteRouteMetadata" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
       <AssemblyMetadata Include="SiteUrl" Value="$(SiteUrl)" />
@@ -119,10 +131,80 @@
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Description:%(Identity)')" Value="%(SiteRoute.Description)" />
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Heading:%(Identity)')" Value="%(SiteRoute.Heading)" />
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Lead:%(Identity)')" Value="%(SiteRoute.Lead)" />
+      <AssemblyMetadata Include="@(SiteLanguage->'SiteLocale:%(Identity)')" Value="%(SiteLanguage.Locale)" />
     </ItemGroup>
   </Target>
 
-  <!-- After publish: one entry point per route (index.html, invoice.html...), 404.html, robots.txt and sitemap.xml,
+  <!-- The French and Dutch texts go to their own satellite assembly instead (_framework/fr/MoretusPDF.Demo.resources...),
+       so an English visitor downloads none of them and a French one only French: the build writes
+       obj/.../SiteRoutes.fr.resx and SiteRoutes.nl.resx from SiteRouteText (the same keys: SiteRoute.Title:/merge...)
+       and embeds them as the resources MoretusPDF.Demo.Site.SiteRoutes.fr and .nl, which SiteRoutes reads with a
+       ResourceManager. Rewritten only when Site.targets or Site.i18n.targets changes. -->
+  <PropertyGroup>
+    <PrepareResourcesDependsOn>AddSiteRouteResources;$(PrepareResourcesDependsOn)</PrepareResourcesDependsOn>
+  </PropertyGroup>
+
+  <UsingTask TaskName="WriteSiteRouteResources" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <!-- SiteRouteText items: "<language>:<route>" with Title, Description, Heading and Lead. -->
+      <Translations ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <!-- The .resx files to write, with the Language each holds. -->
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Xml.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        foreach (ITaskItem file in Files)
+        {
+            string prefix = file.GetMetadata("Language") + ":";
+            XElement Header(string name, string value) =>
+                new XElement("resheader", new XAttribute("name", name), new XElement("value", value));
+            var root = new XElement("root",
+                Header("resmimetype", "text/microsoft-resx"),
+                Header("version", "2.0"),
+                Header("reader", "System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"),
+                Header("writer", "System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"),
+                Translations
+                    .Where(text => text.ItemSpec.StartsWith(prefix, StringComparison.Ordinal))
+                    .SelectMany(text => new[] { "Title", "Description", "Heading", "Lead" }.Select(name =>
+                        new XElement("data",
+                            new XAttribute("name", "SiteRoute." + name + ":" + text.ItemSpec.Substring(prefix.Length)),
+                            new XAttribute(XNamespace.Xml + "space", "preserve"),
+                            new XElement("value", text.GetMetadata(name))))));
+            string path = file.GetMetadata("FullPath");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            new XDocument(new XDeclaration("1.0", "utf-8", null), root).Save(path);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="_ComputeSiteRouteResources">
+    <ItemGroup>
+      <_SiteRouteResources Include="@(SiteLanguage->'$(IntermediateOutputPath)SiteRoutes.%(Identity).resx')" Condition="'%(SiteLanguage.Identity)' != 'en'">
+        <Language>%(SiteLanguage.Identity)</Language>
+      </_SiteRouteResources>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_WriteSiteRouteResources" DependsOnTargets="_ComputeSiteRouteResources"
+          Inputs="$(MSBuildThisFileFullPath);$(MSBuildThisFileDirectory)Site.i18n.targets" Outputs="@(_SiteRouteResources)">
+    <WriteSiteRouteResources Translations="@(SiteRouteText)" Files="@(_SiteRouteResources)" />
+  </Target>
+
+  <Target Name="AddSiteRouteResources" DependsOnTargets="_WriteSiteRouteResources">
+    <ItemGroup>
+      <EmbeddedResource Include="@(_SiteRouteResources)" Type="Resx" WithCulture="true" Culture="%(_SiteRouteResources.Language)"
+                        ManifestResourceName="MoretusPDF.Demo.Site.SiteRoutes.%(_SiteRouteResources.Language)"
+                        LogicalName="MoretusPDF.Demo.Site.SiteRoutes.%(_SiteRouteResources.Language).resources" />
+      <FileWrites Include="@(_SiteRouteResources)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- After publish: one entry point per route and language (index.html, invoice.html..., fr/index.html,
+       fr/invoice.html..., nl/...), 404.html, robots.txt and sitemap.xml,
        from the published index.html (its fingerprinted script names already filled in). Site/GenerateSitePages.cs
        says how. -->
   <UsingTask TaskName="GenerateSitePages" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
@@ -133,6 +215,7 @@
 
   <Target Name="GenerateSitePages" AfterTargets="Publish">
     <GenerateSitePages SiteDirectory="$(PublishDir)wwwroot" SiteUrl="$(SiteUrl)" SiteName="$(SiteName)" Routes="@(SiteRoute)"
+                       Languages="@(SiteLanguage)" Translations="@(SiteRouteText)" ShellTexts="@(SiteShellText)"
                        Image="$(SiteImage)" ImageWidth="$(SiteImageWidth)" ImageHeight="$(SiteImageHeight)" ImageAlt="$(SiteImageAlt)"
                        RepositoryUrl="$(SiteRepositoryUrl)" />
   </Target>

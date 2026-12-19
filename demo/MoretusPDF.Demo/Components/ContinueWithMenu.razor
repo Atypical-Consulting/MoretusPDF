@@ -1,5 +1,8 @@
 @inject Workspace Workspace
 @inject NavigationManager Navigation
+@inject Locale Locale
+@inject ToolTexts Tools
+@inject IStringLocalizer<ContinueWithMenu> L
 
 @* "Continue with...": sends a result to another tool through the Workspace, without a download. Lists only the tools
    that accept the file's media type (ToolCatalog.Accepts), so it shows up by itself once a tool takes this kind of
@@ -10,16 +13,16 @@
         <summary class="@($"btn btn-sm gap-1.5 {(File is null ? "btn-disabled" : "btn-outline")}")" aria-disabled="@(File is null ? "true" : null)"
                  @onclick:preventDefault="File is null">
             <UiIcon Name="arrow-right" />
-            Continue with&hellip;
+            @L["Button"]
         </summary>
         <ul class="dropdown-content menu z-30 mt-2 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-            <li class="menu-title">Open in</li>
+            <li class="menu-title">@L["OpenIn"]</li>
             @foreach (ToolInfo tool in _targets)
             {
                 <li>
                     <button type="button" class="flex items-center gap-3" @onclick="() => Send(tool)">
                         <UiIcon Name="@tool.Icon" Class="size-4 shrink-0 text-primary" />
-                        <span>@tool.Title</span>
+                        <span>@Tools.Of(tool).Title</span>
                     </button>
                 </li>
             }
@@ -27,7 +30,7 @@
     </details>
     @if (_problem is not null)
     {
-        <ProblemAlert Warning="true" Title="The file was not sent" Message="@_problem" OnDismiss="() => _problem = null" Class="mt-2" />
+        <ProblemAlert Warning="true" Title="@L["NotSent"]" Message="@_problem" OnDismiss="() => _problem = null" Class="mt-2" />
     }
 }
 
@@ -58,10 +61,10 @@
 
         if (!Workspace.Send(File, tool))
         {
-            _problem = $"{File.Name} is {Formatting.Bytes(File.Size)}: more than the {Formatting.Bytes(Workspace.Capacity)} this page can hand to another tool. Download it instead.";
+            _problem = L["TooBig", File.Name, Locale.Bytes(File.Size), Locale.Bytes(Workspace.Capacity)];
             return;
         }
 
-        Navigation.NavigateTo(tool.Href);
+        Navigation.NavigateTo(Locale.Href(tool.Href));
     }
 }
