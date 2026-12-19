@@ -14,8 +14,8 @@ namespace MoretusPDF.Pdf;
 
 /// <summary>
 /// Copies objects of an existing PDF (read by PdfPig: object streams, xref streams, incremental
-/// updates, owner-password encryption) into a <see cref="PdfWriter"/>. Streams keep their original
-/// filters; PdfPig has already removed the encryption.
+/// updates, encryption with an empty user password or a given one) into a <see cref="PdfWriter"/>.
+/// Streams keep their original filters; PdfPig has already removed the encryption.
 /// </summary>
 internal sealed class PdfImporter : IDisposable
 {
@@ -50,9 +50,10 @@ internal sealed class PdfImporter : IDisposable
     /// destination name a link or GoTo action uses is replaced by the explicit destination it names
     /// in this document (or null when it names none), so it can never resolve into another document.
     /// </param>
-    public PdfImporter(byte[] pdf, PdfWriter writer, bool keepNamedDestinations = false)
+    /// <param name="password">The user or owner password of an encrypted PDF; null when there is none.</param>
+    public PdfImporter(byte[] pdf, PdfWriter writer, bool keepNamedDestinations = false, string? password = null)
     {
-        document = Open(pdf);
+        document = Open(pdf, password);
         this.writer = writer;
         this.keepNamedDestinations = keepNamedDestinations;
     }
@@ -61,16 +62,19 @@ internal sealed class PdfImporter : IDisposable
     /// Opens a PDF leniently, after the narrow repairs of <see cref="PdfRepair"/>: stream lengths
     /// running past the end of the file, and (only when PdfPig finds no trailer) a missing trailer.
     /// </summary>
-    public static PdfDocument Open(byte[] pdf)
+    public static PdfDocument Open(byte[] pdf, string? password = null)
     {
+        ParsingOptions options = password is null
+            ? Options
+            : new ParsingOptions { UseLenientParsing = Options.UseLenientParsing, SkipMissingFonts = Options.SkipMissingFonts, Password = password };
         byte[] repaired = PdfRepair.StreamLengths(pdf);
         try
         {
-            return PdfDocument.Open(repaired, Options);
+            return PdfDocument.Open(repaired, options);
         }
         catch (PdfDocumentFormatException) when (PdfRepair.WithTrailer(repaired) is byte[] withTrailer)
         {
-            return PdfDocument.Open(withTrailer, Options);
+            return PdfDocument.Open(withTrailer, options);
         }
     }
 

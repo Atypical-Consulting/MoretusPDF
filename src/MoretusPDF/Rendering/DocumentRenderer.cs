@@ -70,16 +70,20 @@ internal static class DocumentRenderer
     /// As in QuestPDF the document is composed once per generation, so a forward-only data source
     /// or state kept by <see cref="IDocument.Compose"/> sees one call; the element tree is reset
     /// between passes, so no layout state leaks from one pass to the next.
+    /// With <see cref="DocumentSettings.Encryption"/> set, every string and stream is encrypted (AES-256, revision 6):
+    /// the catalog gains the /Extensions entry and the trailer /Encrypt. The settings are checked before the document
+    /// is composed.
     /// </summary>
-    public static byte[] Generate(IDocument document) => Generate(document, encryption: null);
-
-    /// <summary>
-    /// <see cref="Generate(IDocument)"/>, with every string and stream encrypted (AES-256, revision 6) when
-    /// <paramref name="encryption"/> is set: the catalog gains the /Extensions entry and the trailer /Encrypt.
-    /// </summary>
-    internal static byte[] Generate(IDocument document, EncryptionOptions? encryption)
+    public static byte[] Generate(IDocument document)
     {
-        PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
+        DocumentSettings settings = document.GetSettings() ?? DocumentSettings.Default;
+        PdfAConformance? conformance = Conformance(settings);
+        if (conformance is not null && settings.Encryption is not null)
+        {
+            throw new InvalidOperationException("PDF/A (ISO 19005) forbids encryption: set DocumentSettings.PDFA_Conformance to None or remove DocumentSettings.Encryption.");
+        }
+
+        EncryptionOptions? encryption = settings.Encryption?.Snapshot();
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)

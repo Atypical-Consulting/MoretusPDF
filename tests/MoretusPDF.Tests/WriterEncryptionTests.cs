@@ -6,7 +6,6 @@ using MoretusPDF.Infrastructure;
 using MoretusPDF.Operations;
 using MoretusPDF.Pdf;
 using MoretusPDF.Pdf.Security;
-using MoretusPDF.Rendering;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Exceptions;
 
@@ -15,7 +14,7 @@ namespace MoretusPDF.Tests;
 /// <summary>
 /// PdfWriter encryption: the string tokenizer that finds and decodes every string of an object, the stream
 /// storage that writes /Length after encryption (and the unencrypted bytes unchanged), and whole documents
-/// encrypted through the internal generation and merge hooks, checked with qpdf and PdfPig.
+/// encrypted through DocumentSettings.Encryption and MergeOptions.Encryption, checked with qpdf and PdfPig.
 /// </summary>
 public sealed class WriterEncryptionTests
 {
@@ -171,9 +170,8 @@ public sealed class WriterEncryptionTests
     [Fact]
     public void An_encrypted_document_opens_with_either_password_and_matches_the_plain_one()
     {
-        byte[] plain = DocumentRenderer.Generate(Sample(), encryption: null);
-        byte[] encrypted = DocumentRenderer.Generate(Sample(), Passwords);
-        Assert.Equal(plain, Sample().GeneratePdf());
+        byte[] plain = Sample().GeneratePdf();
+        byte[] encrypted = Sample(Encryption()).GeneratePdf();
 
         string text = Encoding.Latin1.GetString(encrypted);
         Assert.Contains("/Encrypt ", text, StringComparison.Ordinal);
@@ -212,29 +210,29 @@ public sealed class WriterEncryptionTests
     [Fact]
     public void Encrypted_output_is_deterministic_and_does_not_depend_on_the_aes_implementation()
     {
-        byte[] first = DocumentRenderer.Generate(Sample(), Passwords);
-        byte[] second = DocumentRenderer.Generate(Sample(), Passwords);
+        byte[] first = Sample(Encryption()).GeneratePdf();
+        byte[] second = Sample(Encryption()).GeneratePdf();
         byte[] managed;
         using (AesCipher.ForceManaged())
         {
-            managed = DocumentRenderer.Generate(Sample(), Passwords);
+            managed = Sample(Encryption()).GeneratePdf();
         }
 
         Assert.Equal(first, second);
         Assert.Equal(first, managed);
-        Assert.NotEqual(first, DocumentRenderer.Generate(Sample(), Passwords with { UserPassword = "v" }));
+        Assert.NotEqual(first, Sample(Encryption(user: "v")).GeneratePdf());
     }
 
     [Fact]
     public void A_caller_randomness_source_is_drawn_in_writing_order()
     {
-        byte[] first = DocumentRenderer.Generate(Sample(), Passwords with { Randomness = new CountingRandom() });
-        byte[] second = DocumentRenderer.Generate(Sample(), Passwords with { Randomness = new CountingRandom() });
+        byte[] first = Sample(Encryption(randomness: new CountingRandom())).GeneratePdf();
+        byte[] second = Sample(Encryption(randomness: new CountingRandom())).GeneratePdf();
 
         Assert.Equal(first, second);
-        Assert.NotEqual(first, DocumentRenderer.Generate(Sample(), Passwords));
+        Assert.NotEqual(first, Sample(Encryption()).GeneratePdf());
         byte[] decrypted = Assets.SaveEncrypted("writer-encryption-randomness.pdf", first, "o");
-        Assert.Equal(Pdf.PageTexts(DocumentRenderer.Generate(Sample(), encryption: null)), Pdf.PageTexts(decrypted));
+        Assert.Equal(Pdf.PageTexts(Sample().GeneratePdf()), Pdf.PageTexts(decrypted));
     }
 
     [Fact]
@@ -242,7 +240,7 @@ public sealed class WriterEncryptionTests
     {
         byte[] source = Sample().GeneratePdf();
         byte[] plain = PdfMerger.Merge(source, [new MergeGroup(null, [source], "Again")], new MergeOptions()).Pdf;
-        byte[] encrypted = PdfMerger.Merge(source, [new MergeGroup(null, [source], "Again")], new MergeOptions(), Passwords).Pdf;
+        byte[] encrypted = PdfMerger.Merge(source, [new MergeGroup(null, [source], "Again")], new MergeOptions { Encryption = Encryption() }).Pdf;
 
         Assert.DoesNotContain("/Encrypt", Encoding.Latin1.GetString(plain), StringComparison.Ordinal);
         Assert.Contains(StandardSecurityHandler.CatalogEntry, Encoding.Latin1.GetString(encrypted), StringComparison.Ordinal);
@@ -254,7 +252,7 @@ public sealed class WriterEncryptionTests
     }
 
     /// <summary>Two pages: a hyperlink, a section link to a named destination on page 2, an SVG, and non-ASCII metadata.</summary>
-    private static Document Sample() => Document.Create(container => container.Page(page =>
+    private static Document Sample(DocumentOperation.Encryption256Bit? encryption = null) => Document.Create(container => container.Page(page =>
     {
         page.Size(PageSizes.A5);
         page.Margin(30);
@@ -284,7 +282,12 @@ public sealed class WriterEncryptionTests
         Author = "Zoë Ångström",
         Subject = "(unbalanced \\ subject",
         TimeProvider = new FixedClock(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero)),
-    });
+    })
+    .WithSettings(new DocumentSettings { Encryption = encryption });
+
+    /// <summary>The public settings matching <see cref="Passwords"/>.</summary>
+    private static DocumentOperation.Encryption256Bit Encryption(string user = "u", RandomNumberGenerator? randomness = null) =>
+        new() { UserPassword = user, OwnerPassword = "o", Randomness = randomness };
 
     private static string Rewritten(string body) =>
         Encoding.Latin1.GetString(ObjectStrings.Rewrite(Encoding.Latin1.GetBytes(body), bytes => bytes));
