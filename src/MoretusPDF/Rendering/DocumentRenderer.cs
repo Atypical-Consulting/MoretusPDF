@@ -72,7 +72,12 @@ internal static class DocumentRenderer
     /// </summary>
     public static byte[] Generate(IDocument document)
     {
-        PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
+        DocumentSettings settings = document.GetSettings() ?? DocumentSettings.Default;
+        PdfAConformance? conformance = Conformance(settings);
+        DocumentMetadata metadata = document.GetMetadata();
+
+        // Checked before Compose, so a settings mistake fails before any layout work. Written by the next step (#83).
+        _ = AttachmentValidator.Check(settings, metadata, conformance?.Part);
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)
@@ -103,7 +108,7 @@ internal static class DocumentRenderer
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance);
+                return Write(pages, context.Sections, resources, metadata, conformance);
             }
 
             total = pages.Count;

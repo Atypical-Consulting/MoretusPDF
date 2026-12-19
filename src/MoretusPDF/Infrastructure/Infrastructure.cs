@@ -118,6 +118,15 @@ public sealed class DocumentMetadata
     /// creation date.
     /// </summary>
     public DateTimeOffset? ModifiedDate { get; set; }
+
+    /// <summary>
+    /// Extra XMP properties (MoretusPDF only): one or more <c>rdf:Description</c> elements, appended verbatim to the
+    /// XMP packet of a PDF/A document, for example a Factur-X extension schema and its <c>fx:</c> values. Prefixes
+    /// other than <c>rdf:</c> must be declared in the fragment. Without PDF/A no XMP packet is written, so setting it
+    /// then throws <see cref="InvalidOperationException"/>; a malformed fragment, or one whose top-level elements are
+    /// not <c>rdf:Description</c>, throws <see cref="InvalidDataException"/>. Both are checked before the document is composed.
+    /// </summary>
+    public string? XmpExtension { get; set; }
 }
 
 /// <summary>A page size in points.</summary>
