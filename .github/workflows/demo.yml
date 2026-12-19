@@ -42,6 +42,45 @@ jobs:
       - run: dotnet build demo/MoretusPDF.Demo.slnx -c Release
       - run: dotnet test --solution demo/MoretusPDF.Demo.slnx -c Release --no-build
 
+      # The tests check the Factur-X invoice's structure; Mustang, the reference ZUGFeRD/Factur-X validator, checks the
+      # rest: PDF/A-3b (veraPDF inside), the XML schema and the EN 16931 and Factur-X business rules. The jar is pinned
+      # by version and checksum. Its exit code alone does not prove the file valid, so every <summary> of the report
+      # (the PDF part, the XML part and the overall one) must say "valid".
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Validate the Factur-X invoice (Mustang)
+        env:
+          MUSTANG_VERSION: 2.27.0
+          MUSTANG_SHA256: 731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70
+        run: |
+          dir="$RUNNER_TEMP/mustang"
+          mkdir -p "$dir"
+          jar="$dir/Mustang-CLI-$MUSTANG_VERSION.jar"
+          curl -fsSL --retry 3 -o "$jar" "https://github.com/ZUGFeRD/mustangproject/releases/download/core-$MUSTANG_VERSION/Mustang-CLI-$MUSTANG_VERSION.jar"
+          echo "$MUSTANG_SHA256  $jar" | sha256sum -c -
+          invoice="$MORETUS_TEST_OUTPUT/facturx-basic.pdf"
+          test -f "$invoice" || { echo "::error::the demo tests did not write $invoice"; exit 1; }
+          report="$dir/mustang.xml"
+          status=0
+          java -jar "$jar" --no-notices --disable-file-logging --action validate --source "$invoice" > "$report" || status=$?
+          summaries=$(grep -o '<summary status="[^"]*"' "$report" || true)
+          if [ "$status" -ne 0 ] || [ -z "$summaries" ] || grep -qv '"valid"$' <<< "$summaries"; then
+            echo "::error::Mustang does not find facturx-basic.pdf a valid Factur-X invoice (exit code $status, summaries: $(tr '\n' ' ' <<< "$summaries")); see the mustang-report artifact"
+            exit 1
+          fi
+          echo "Mustang: facturx-basic.pdf is a valid Factur-X invoice ($(grep -c '<summary status="valid"' "$report") summaries valid)"
+
+      - name: Upload the Mustang report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mustang-report
+          path: ${{ runner.temp }}/mustang/mustang.xml
+          if-no-files-found: ignore
+
       # SourceBranch names the branch in the site's footer ("main · <commit>"); a pull request gives its head branch.
       # Passed through env, never interpolated into the script: a branch name is untrusted input.
       - name: Publish

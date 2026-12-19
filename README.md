@@ -208,7 +208,7 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 
 [MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. It has three tools:
 
-- **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo and a PDF/A-2b option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
+- **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo, a PDF/A-2b option and a Factur-X (EN 16931, BASIC profile) option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 

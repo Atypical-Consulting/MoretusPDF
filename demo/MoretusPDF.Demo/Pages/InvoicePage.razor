@@ -77,7 +77,9 @@
 else
 {
     InvoiceCulture culture = InvoiceCulture.For(_invoice.Language);
-    InvoiceTotals totals = InvoiceTotals.Compute(_invoice);
+    @* Factur-X rounds each line before summing (EN 16931): the totals shown are the ones the PDF prints. *@
+    InvoiceTotals totals = InvoiceTotals.Compute(_invoice, roundLines: _invoice.FacturX);
+    IReadOnlyList<string> facturXProblems = FacturXProblems;
 
     <div class="mt-6 grid items-start gap-8 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         @* ---------- The form ---------- *@
@@ -92,7 +94,8 @@ else
                     <FormText Label="Address" @bind-Value="_invoice.Issuer.AddressLines" @bind-Value:after="Changed" Lines="3"
                               HelperText="One line per address line." Class="sm:col-span-2" AutoComplete="street-address" />
                     <FormText Label="VAT number" @bind-Value="_invoice.Issuer.VatNumber" @bind-Value:after="Changed" Placeholder="BE0123456789" Spellcheck="false" />
-                    <div class="hidden sm:block"></div>
+                    <FormText Label="Country" @bind-Value="_invoice.Issuer.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
+                              HelperText="Two-letter code (ISO 3166), e.g. BE." Spellcheck="false" AutoComplete="country" />
                     <FormText Label="IBAN" @bind-Value="_invoice.Issuer.Iban" @bind-Value:after="Changed" Placeholder="BE68 5390 0754 7034" Spellcheck="false" />
                     <FormText Label="BIC" @bind-Value="_invoice.Issuer.Bic" @bind-Value:after="Changed" Placeholder="GKCCBEBB" Spellcheck="false" />
                 </div>
@@ -107,6 +110,8 @@ else
                               ErrorText="@EmailError(_invoice.Client.Email)" />
                     <FormText Label="Address" @bind-Value="_invoice.Client.AddressLines" @bind-Value:after="Changed" Lines="3" Class="sm:col-span-2" />
                     <FormText Label="VAT number" @bind-Value="_invoice.Client.VatNumber" @bind-Value:after="Changed" Spellcheck="false" />
+                    <FormText Label="Country" @bind-Value="_invoice.Client.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
+                              HelperText="Two-letter code (ISO 3166), e.g. BE." Spellcheck="false" />
                 </div>
             </fieldset>
 
@@ -340,10 +345,20 @@ else
                 </div>
 
                 <div class="mt-5 border-t border-base-300 pt-4">
-                    <Switch Label="Archival PDF (PDF/A-2b)" Color="Color.Primary" @bind-Value="_invoice.Archival" @bind-Value:after="Changed"
+                    @* A Factur-X invoice is always PDF/A-3b: the switch then reads as on and cannot be turned off. *@
+                    <Switch Label="@(_invoice.FacturX ? "PDF/A-3b (required by Factur-X)" : "Archival PDF (PDF/A-2b)")" Color="Color.Primary"
+                            Value="@(_invoice.Archival || _invoice.FacturX)" ValueChanged="SetArchival" Disabled="_invoice.FacturX"
                             aria-describedby="archival-help" name="archival" />
                     <p id="archival-help" class="mt-1 pl-14 text-xs text-base-content/60">
                         For long-term storage: fonts and colour profile are embedded, and characters the fonts lack (such as emoji) are refused.
+                    </p>
+                </div>
+                <div class="mt-4">
+                    <Switch Label="Factur-X (EN 16931)" Color="Color.Primary" @bind-Value="_invoice.FacturX" @bind-Value:after="Changed"
+                            aria-describedby="facturx-help" name="facturx" />
+                    <p id="facturx-help" class="mt-1 pl-14 text-xs text-base-content/60">
+                        An e-invoice: the invoice data is embedded as XML (BASIC profile) that accounting software reads without retyping.
+                        It needs your VAT number and both country codes.
                     </p>
                 </div>
             </fieldset>
@@ -367,7 +382,8 @@ else
                     }
                     <FontLoadingHint />
                     <ContinueWithMenu From="invoice" File="@(_result is null || IsStale || _generationError is not null ? null : new WorkFile(PdfFileName, _result.Pdf, ToolCatalog.Pdf))" />
-                    <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady)">
+                    <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadPdfAsync" disabled="@(!Fonts.IsReady || facturXProblems.Count > 0)"
+                            aria-describedby="@(facturXProblems.Count > 0 ? "facturx-problems" : null)">
                         @if (_downloadAfter)
                         {
                             <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
@@ -380,6 +396,22 @@ else
                     </button>
                 </div>
             </div>
+
+            @if (facturXProblems.Count > 0)
+            {
+                @* The PDF still previews; only the download waits for a complete e-invoice. *@
+                <div id="facturx-problems">
+                    <ProblemAlert Warning="true" Title="Not a valid Factur-X invoice yet"
+                                  Message="The download is available once these are fixed, or with Factur-X turned off.">
+                        <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+                            @foreach (string problem in facturXProblems)
+                            {
+                                <li>@problem</li>
+                            }
+                        </ul>
+                    </ProblemAlert>
+                </div>
+            }
 
             @if (_generationError is not null)
             {
@@ -482,6 +514,9 @@ else
             : [.. Currencies, _invoice.Currency];
 
     private bool IsStale => _result is null || _resultVersion != _version;
+
+    /// <summary>What keeps the invoice from being a valid Factur-X invoice; empty when Factur-X is off or complete.</summary>
+    private IReadOnlyList<string> FacturXProblems => _invoice.FacturX ? FacturXInvoice.Problems(_invoice) : [];
 
     private bool DueBeforeIssue => _invoice.DueDate < _invoice.IssueDate;
 
@@ -644,6 +679,13 @@ else
             _storageWarning = warning;
             StateHasChanged();
         }
+    }
+
+    // The archival switch shows "on" while Factur-X is on (it is then disabled), so it binds by hand.
+    private void SetArchival(bool archival)
+    {
+        _invoice.Archival = archival;
+        Changed();
     }
 
     private static bool Blank(string? value) => string.IsNullOrWhiteSpace(value);
@@ -1122,6 +1164,13 @@ else
             _generationErrorTitle = "The logo cannot be drawn";
             _generationError = $"{exception.Message} Remove it or upload another file.";
         }
+        catch (DocumentDrawingException exception) when (_invoice.FacturX)
+        {
+            AppLog.GenerationFailed(Logger, exception, "invoice");
+            _generationErrorTitle = "This invoice cannot be a Factur-X PDF (PDF/A-3b)";
+            _generationError = "Factur-X is PDF/A-3b, which needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Factur-X off.";
+            _generationDetail = exception.Message;
+        }
         catch (DocumentDrawingException exception) when (_invoice.Archival)
         {
             AppLog.GenerationFailed(Logger, exception, "invoice");
@@ -1162,7 +1211,8 @@ else
 
     private async Task DownloadCurrentAsync()
     {
-        if (_result is not null && !IsStale && _generationError is null)
+        // A download asked for before an edit that left the Factur-X invoice incomplete is dropped, like the button.
+        if (_result is not null && !IsStale && _generationError is null && FacturXProblems.Count == 0)
         {
             await Interop.DownloadAsync(PdfFileName, _result.Pdf);
         }

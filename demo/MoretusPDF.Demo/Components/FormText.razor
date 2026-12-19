@@ -2,7 +2,7 @@
    Errors win over hints; both are announced through the field's aria-describedby. *@
 <TextField Label="@Label" Value="@Value" ValueChanged="OnValueChanged" Lines="Lines" InputType="InputType"
            Placeholder="@Placeholder" HelperText="@HelperText" Error="@(ErrorText is not null)" ErrorText="@ErrorText"
-           Class="@Class" autocomplete="@AutoComplete" spellcheck="@Spellcheck" />
+           Class="@Class" autocomplete="@AutoComplete" spellcheck="@Spellcheck" maxlength="@MaxLength" />
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
@@ -25,6 +25,9 @@
     [Parameter] public string AutoComplete { get; set; } = "off";
 
     [Parameter] public string? Spellcheck { get; set; }
+
+    /// <summary>The most characters the field takes; no limit when null.</summary>
+    [Parameter] public int? MaxLength { get; set; }
 
     [Parameter] public string? Class { get; set; }
 
