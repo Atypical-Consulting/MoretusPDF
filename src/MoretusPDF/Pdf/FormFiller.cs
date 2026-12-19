@@ -130,21 +130,9 @@ internal sealed class FormFiller
     /// <summary>Refuses a document certified with no changes allowed (<c>/Perms /DocMDP</c> with <c>/P 1</c>).</summary>
     private void CheckCertification()
     {
-        if (form.Resolve(form.Catalog.Data.GetValueOrDefault("Perms")) is not DictionaryToken permissions
-            || form.Resolve(permissions.Data.GetValueOrDefault("DocMDP")) is not DictionaryToken signature
-            || form.Resolve(signature.Data.GetValueOrDefault("Reference")) is not ArrayToken references)
+        if (form.ForbidsChanges())
         {
-            return;
-        }
-
-        foreach (DictionaryToken reference in references.Data.Select(form.Resolve).OfType<DictionaryToken>())
-        {
-            if (form.Resolve(reference.Data.GetValueOrDefault("TransformMethod")) is NameToken { Data: "DocMDP" }
-                && form.Resolve(reference.Data.GetValueOrDefault("TransformParams")) is DictionaryToken parameters
-                && form.Resolve(parameters.Data.GetValueOrDefault("P")) is NumericToken { Long: 1 })
-            {
-                throw new NotSupportedException("The document is certified with no changes allowed (/DocMDP with /P 1), so its form cannot be filled.");
-            }
+            throw new NotSupportedException("The document is certified with no changes allowed (/DocMDP with /P 1), so its form cannot be filled.");
         }
     }
 
