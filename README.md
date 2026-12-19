@@ -15,6 +15,7 @@ The library is named after Jan Moretus, the printer who took over Christophe Pla
 - **Images.** PNG (every colour type and bit depth, interlaced, 16-bit) and JPEG (embedded unchanged), shared and deduplicated by content. `#AARRGGBB` colours are drawn with real transparency.
 - **SVG as vectors.** Logos, icons and charts in SVG are drawn as PDF paths, not rasterised: paths, basic shapes, strokes, gradients, patterns, transforms, `use`, clip paths, `<text>`/`<tspan>` (with the registered fonts) and `<style>` sheets. Each drawing is written once per document, however many pages show it.
 - **Existing PDFs.** Merge external PDFs (keeping bookmarks, layers and named destinations), skipping and reporting unreadable ones, or draw a page of another PDF as **vector graphics**, for example under each generated page to fill in an official form.
+- **Form fields.** Add text fields, check boxes, radio buttons, combo boxes and list boxes to a generated document, and fill (or flatten) the fields of an existing PDF form through an incremental update that keeps the original bytes.
 - **Verified.** Every PDF the test suite generates goes through PdfPig in strict mode, a byte-level structure check and, in CI, `qpdf --check`. Pages are compared with rendered goldens, and seeded fuzzers generate thousands of random layouts and merges.
 
 ## Example
@@ -127,7 +128,7 @@ MergeResult result = PdfMerger.Merge(generatedPdf,
 bool ok = PdfMerger.IsReadable(bytes, out string? reason);   // same filter as Merge
 ```
 
-Pages can be chosen, reordered, repeated and rotated, and the information dictionary changed, without losing links, annotations or form fields:
+Pages can be chosen, reordered, repeated and rotated, and the information dictionary changed, without losing links or annotations. Form widgets are kept as annotations, but the form itself (`/AcroForm`) is not, so fill or flatten a form with `PdfForm.Fill` before merging it:
 
 ```csharp
 MergeResult result = PdfMerger.Merge(scanPdf,
@@ -203,6 +204,37 @@ DocumentOperation.LoadFile("report.pdf").Encrypt(encryption).Save("report-protec
 
 The file is AES-256 encrypted (standard security handler, revision 6), with every string and stream encrypted and the permissions written to `/P`. Salts and IVs are derived from the content and the permissions, with the passwords entering the file key only through the slow revision 6 hash, so the output stays deterministic and the clear salts never shortcut a password guess; set `Randomness = RandomNumberGenerator.Create()` for fresh ones. `PdfMerger.Merge` encrypts its result with `MergeOptions.Encryption` and reads encrypted sources with `MergeDocument.Password` and `MergeOptions.BasePassword`. Encryption cannot be combined with PDF/A, which forbids it. Where the platform has no AES (browser WebAssembly), a managed AES implementation takes over and gives the same bytes; it is table-based, not constant-time.
 
+### Form fields
+
+A field fills the width it is given; its height is one line of its font plus padding unless `Height` sets it. The font comes from the inherited text style:
+
+```csharp
+column.Item().TextField("applicant.name").Value("Jane Doe").MaxLength(60).Required();
+column.Item().TextField("applicant.address").Multiline().FontSize(10);
+column.Item().Row(row =>
+{
+    row.ConstantItem(12).CheckBox("consent").Checked();
+    row.ConstantItem(12).RadioButton("plan", "basic").Selected();
+    row.ConstantItem(12).RadioButton("plan", "premium");
+});
+column.Item().ComboBox("country", ["Belgium", "France", "Netherlands"]).Value("Belgium");
+column.Item().Height(48).ListBox("language", ["EN", "FR", "NL"]).Value("FR").ReadOnly();
+```
+
+The appearances are always generated, so the values print and PDF/A works without `NeedAppearances`. Read and fill the fields of an existing PDF, a generated one or a third-party form, with `PdfForm` (`MoretusPDF.Operations`):
+
+```csharp
+IReadOnlyList<FormField> fields = PdfForm.GetFields(pdf);   // Name, Type, Value, Options, IsReadOnly, IsRequired, IsMultiline, MaxLength, PageNumber
+byte[] filled = PdfForm.Fill(pdf, new Dictionary<string, string>
+{
+    ["applicant.name"] = "Zoë Ñúñez",
+    ["consent"] = "Off",
+    ["plan"] = "premium",
+}, new FormFillOptions { FontFamily = "Roboto" });
+```
+
+`Fill` keeps the original file as an exact prefix and appends an incremental update with the new values and appearances; it removes `NeedAppearances` and `/XFA`. Without `FontFamily`, each field draws with its own `/DA` font, which must be a simple font that can encode the value; with it, any character the registered fonts have prints, and the font is embedded in the update. `Flatten = true` draws every visible field into its page and removes the form. Unknown names (all listed), read-only fields, push buttons, signatures and invalid values throw `ArgumentException`; encrypted files, certified files that allow no change, a signed signature field to flatten, and a value the field's font cannot encode throw `NotSupportedException`. A password field shows asterisks. Filling the same input twice gives the same bytes.
+
 ## Supported API
 
 | Area | Members |
@@ -221,7 +253,8 @@ The file is AES-256 encrypted (standard security handler, revision 6), with ever
 | Colours | `Colors` (full Material palette), `Color` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter takes `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB` |
 | Helpers | `PageSizes` (A, B, C series, envelopes, US and ARCH sizes), `PageSize.Landscape()`/`Portrait()`, `Unit`, `Fonts` (family name constants; the family must still be registered) |
 | Encryption | `DocumentSettings.Encryption`, `DocumentOperation.LoadFile`/`FromBinaryData` (with a password for encrypted sources), `Encrypt(new DocumentOperation.Encryption256Bit { UserPassword, OwnerPassword, Allow* })`, `Save(path)`/`Save()`; AES-256 (revision 6), deterministic unless `Randomness` is set |
-| Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`, `Encryption`, `BasePassword`; `MergeDocument.Password`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride` |
+| Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`, `Encryption`, `BasePassword`; `MergeDocument.Password`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride`; `PdfForm.GetFields`, `PdfForm.Fill` with `FormFillOptions` (`FontFamily`, `Flatten`), `FormField`, `FormFieldType` (MoretusPDF only) |
+| Forms | `TextField(name)` (`Value`, `Multiline`, `MaxLength`, `AlignLeft`/`AlignCenter`/`AlignRight`), `CheckBox(name)` (`Checked`, `ExportValue`), `RadioButton(group, value)` (`Selected`), `ComboBox(name, options)` (`Value`, `Editable`), `ListBox(name, options)` (`Value`); all with `ReadOnly`, `Required`, `Tooltip`, `FontSize`, `FontColor` (MoretusPDF only) |
 | PDF/A and attachments | `DocumentSettings.PDFA_Conformance` (`PDFA_2B`, `PDFA_3B`, `PDFA_3U`); `DocumentSettings.Attachments` and `DocumentMetadata.XmpExtension` (MoretusPDF only); `DocumentOperation.LoadFile`/`FromBinaryData`, `AddAttachment`, `Save(path)`/`Save()`; `DocumentOperation.DocumentAttachment` (`FilePath` or `Content`, `Key`, `AttachmentName`, `MimeType`, `Description`, dates, `Relationship`, `Replace`) and `DocumentAttachmentRelationship` |
 | Compatibility | `Settings` (accepted and ignored, except `CheckIfAllTextGlyphsAreAvailable`/`ThrowOnMissingTextGlyphs`; `UseEnvironmentFonts`/`UseSystemFonts`, `EnableDebugging`/`EnableDetailedLayoutErrors`), `LicenseType`, `DocumentSettings.Default`; `DocumentLayoutException`, `DocumentComposeException` and `DocumentDrawingException` in `MoretusPDF.Drawing.Exceptions` |
 
@@ -233,6 +266,7 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 
 - **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo, a PDF/A-2b option and a Factur-X (EN 16931, BASIC profile) option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
+- **Fill PDF forms**: list the fields of a dropped PDF form or of a sample registration form, fill them (text, check boxes, radio buttons, lists) and download the result, filled or flattened. Typed characters outside Latin-1 render, because the demo's font is embedded in the update.
 - **Protect**: add an open password, an owner password and restrictions (printing, copying, comments, forms, editing, pages) to a PDF with AES-256. The file is encrypted in the browser, and the C# panel reads the passwords from environment variables instead of showing them.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 
@@ -295,6 +329,11 @@ Existing PDFs:
 - Files that need a user password are skipped unless the password is given (`MergeDocument.Password`, `MergeOptions.BasePassword`).
 - The merge result keeps the base document's information dictionary and attachments (embedded files and `/AF`), but not its XMP metadata packet, so it is not PDF/A; the same goes for `DocumentOperation`. Attachments of the appended documents are not kept. Bookmarks and named destinations come from the base document only; links inside an external document are kept and point at its copied pages.
 - Rotation is limited to quarter turns added to `/Rotate`; page content, boxes and annotations are never rewritten.
+- `PdfMerger` and `DocumentOperation` do not carry `/AcroForm`: the widgets stay as annotations but stop being fields. Fill or flatten a form before merging it.
+
+Forms:
+- A character outside Windows-1252 typed into a field in a viewer depends on that viewer's font substitution: the generated form font is WinAnsi. Values set through `PdfForm.Fill` with `FormFillOptions.FontFamily` always render exactly.
+- `PdfForm.Fill` sets one value per list box (no multiple selection), and fills no push button or signature field. No JavaScript actions or calculations, no XFA (removed on fill), no comb or rich-text fields; encrypted files are refused (decrypt them first).
 
 Output:
 - PDF/A-2b, PDF/A-3b and PDF/A-3u (`DocumentSettings.PDFA_Conformance`, deterministic, validated with veraPDF); attachments without PDF/A or with PDF/A-3, not with PDF/A-2b; no other PDF/A level, no PDF/UA, no encryption together with PDF/A, no encryption other than AES-256 (no RC4, AES-128 or certificate security), no images or SVG output; only PDF.

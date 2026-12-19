@@ -166,4 +166,41 @@ public sealed class IntegrationReadmeTests
         Assert.True(merged.TryGetBookmarks(out UglyToad.PdfPig.Outline.Bookmarks? bookmarks));
         Assert.Contains(bookmarks.GetNodes(), node => node.Title == "Charts");
     }
+
+    [Fact]
+    public void The_form_field_snippets_behave_as_documented()
+    {
+        byte[] pdf = Placed.Page(content => content.Column(column =>
+        {
+            column.Item().TextField("applicant.name").Value("Jane Doe").MaxLength(60).Required();
+            column.Item().TextField("applicant.address").Multiline().FontSize(10);
+            column.Item().Row(row =>
+            {
+                row.ConstantItem(12).CheckBox("consent").Checked();
+                row.ConstantItem(12).RadioButton("plan", "basic").Selected();
+                row.ConstantItem(12).RadioButton("plan", "premium");
+            });
+            column.Item().ComboBox("country", ["Belgium", "France", "Netherlands"]).Value("Belgium");
+            column.Item().Height(48).ListBox("language", ["EN", "FR", "NL"]).Value("FR").ReadOnly();
+        }));
+        Assets.Save("integration-readme-form.pdf", pdf);
+
+        IReadOnlyList<FormField> fields = PdfForm.GetFields(pdf);
+        Assert.Equal(["applicant.name", "applicant.address", "consent", "plan", "country", "language"], fields.Select(field => field.Name));
+        Assert.True(fields.Single(field => field.Name == "language").IsReadOnly);
+
+        byte[] filled = PdfForm.Fill(pdf, new Dictionary<string, string>
+        {
+            ["applicant.name"] = "Zoë Ñúñez",
+            ["consent"] = "Off",
+            ["plan"] = "premium",
+        }, new FormFillOptions { FontFamily = "Roboto" });
+        Assets.Save("integration-readme-form-filled.pdf", filled);
+
+        Assert.True(filled.AsSpan().StartsWith(pdf));
+        Dictionary<string, string?> values = PdfForm.GetFields(filled).ToDictionary(field => field.Name, field => field.Value);
+        Assert.Equal("Zoë Ñúñez", values["applicant.name"]);
+        Assert.Equal("Off", values["consent"]);
+        Assert.Equal("premium", values["plan"]);
+    }
 }
