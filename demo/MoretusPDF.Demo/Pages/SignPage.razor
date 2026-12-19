@@ -1,0 +1,420 @@
+@page "/sign"
+@page "/fr/sign"
+@page "/nl/sign"
+@using System.Globalization
+@using MoretusPDF.Demo.Documents.Tools
+@implements IAsyncDisposable
+@inject PdfInterop Interop
+@inject Workspace Workspace
+@inject HttpClient Http
+@inject IJSRuntime Js
+@inject Locale Locale
+@inject IStringLocalizer<SignPage> L
+
+<SiteHead Route="SiteRoutes.Sign" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Sign.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Sign.For(Locale.Language).Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    @* ---------- The file and its signatures ---------- *@
+    <div class="min-w-0 space-y-6">
+        <div class="alert alert-soft alert-warning flex items-start gap-3 text-left" role="note" id="sign-trust">
+            <UiIcon Name="warning" Class="mt-0.5 size-5 shrink-0" />
+            <p class="text-sm"><strong>@L["Trust.Strong"]</strong> @L["Trust.After"]</p>
+        </div>
+
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="MaxFileBytes"
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
+                      Icon="lock" OnFilesAdded="files => LoadAsync(files, sample: false)" />
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="sign-sample" type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="LoadSampleAsync" disabled="@_busy">
+                <UiIcon Name="sparkle" />
+                @L["Sample"]
+            </button>
+            <span class="badge badge-soft badge-warning badge-sm">@L["SelfSigned"]</span>
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <div id="sign-error">
+                    <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
+            }
+        </div>
+
+        @if (_inspection is { Signatures.Count: > 0 } inspection)
+        {
+            <section id="sign-results" class="scroll-mt-20 space-y-4" aria-labelledby="results-heading" tabindex="-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="results-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
+                    <span id="sign-count" class="text-sm text-base-content/60 tabular-nums">
+                        @(inspection.Signatures.Count == 1 ? L["Count.One"] : L["Count.Many", inspection.Signatures.Count])
+                    </span>
+                </div>
+                @if (_isSample)
+                {
+                    <p id="sign-sample-note" class="text-sm text-base-content/70">@L["Sample.Note"]</p>
+                }
+
+                @foreach ((PdfSignature signature, int index) in inspection.Signatures.Select((signature, index) => (signature, index)))
+                {
+                    WebCryptoResult result = _webCrypto.GetValueOrDefault(index, WebCryptoResult.NotChecked);
+                    string headingId = $"sign-card-heading-{index}";
+                    <article id="@($"sign-card-{index}")" class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5"
+                             aria-labelledby="@headingId" data-field="@signature.FieldName"
+                             data-digest="@Attribute(signature.Digest)" data-webcrypto="@Attribute(result.State)">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <h3 id="@headingId" class="min-w-0 break-all text-base font-semibold">@L["Card.Heading", signature.FieldName]</h3>
+                            @Verdict(signature, result)
+                        </div>
+
+                        @if (signature.Fault != SignatureFault.None)
+                        {
+                            <p class="flex items-start gap-2 text-sm text-error">
+                                <UiIcon Name="alert" Class="mt-0.5 size-4 shrink-0" />
+                                <span>@(signature.Fault == SignatureFault.ByteRange ? L["Fault.ByteRange"] : L["Fault.Cms"]) <span class="text-base-content/60">@signature.FaultMessage</span></span>
+                            </p>
+                        }
+
+                        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+                            @if (signature.Signer is { } signer)
+                            {
+                                <dt class="font-medium">@L["Row.Signer"]</dt>
+                                <dd class="min-w-0 break-words">
+                                    <span class="font-medium">@(signer.CommonName ?? signer.Subject)</span>
+                                    @if (signer.CommonName is not null)
+                                    {
+                                        <span class="block text-xs text-base-content/60">@signer.Subject</span>
+                                    }
+                                </dd>
+                                <dt class="font-medium">@L["Row.Issuer"]</dt>
+                                <dd class="min-w-0 break-words">
+                                    @signer.Issuer
+                                    @if (signer.IsSelfIssued)
+                                    {
+                                        <span class="badge badge-soft badge-warning badge-xs ms-1">@L["SelfSigned"]</span>
+                                    }
+                                </dd>
+                                <dt class="font-medium">@L["Row.Validity"]</dt>
+                                <dd class="min-w-0">
+                                    @L["Validity", When(signer.NotBefore), When(signer.NotAfter)]
+                                    @if (signature.SigningTime is { } time && (time < signer.NotBefore || time > signer.NotAfter))
+                                    {
+                                        <span class="block text-xs text-warning">@L["Validity.Outside"]</span>
+                                    }
+                                </dd>
+                                <dt class="font-medium">@L["Row.Serial"]</dt>
+                                <dd class="min-w-0 break-all font-mono text-xs leading-5">@signer.SerialNumber</dd>
+                                <dt class="font-medium">@L["Row.Key"]</dt>
+                                <dd class="min-w-0 break-words">@signer.KeyAlgorithm · @(signature.SignatureAlgorithm ?? "?")</dd>
+                            }
+                            else if (signature.Name is not null)
+                            {
+                                <dt class="font-medium">@L["Row.Signer"]</dt>
+                                <dd class="min-w-0 break-words">@signature.Name</dd>
+                            }
+                            <dt class="font-medium">@L["Row.Time"]</dt>
+                            <dd class="min-w-0">
+                                @(signature.SigningTime is { } signed ? When(signed) : L["Time.None"])
+                                <span class="block text-xs text-base-content/60">@L["Time.Claimed"]</span>
+                            </dd>
+                            @if (signature.Reason is not null)
+                            {
+                                <dt class="font-medium">@L["Row.Reason"]</dt>
+                                <dd class="min-w-0 break-words">@signature.Reason</dd>
+                            }
+                            @if (signature.Location is not null)
+                            {
+                                <dt class="font-medium">@L["Row.Location"]</dt>
+                                <dd class="min-w-0 break-words">@signature.Location</dd>
+                            }
+                            @if (signature.ContactInfo is not null)
+                            {
+                                <dt class="font-medium">@L["Row.Contact"]</dt>
+                                <dd class="min-w-0 break-words">@signature.ContactInfo</dd>
+                            }
+                            <dt class="font-medium">@L["Row.Format"]</dt>
+                            <dd class="min-w-0 break-all font-mono text-xs leading-5">@(signature.SubFilter ?? "?")</dd>
+                            @if (signature.ByteRange.Count == 4)
+                            {
+                                <dt class="font-medium">@L["Row.Range"]</dt>
+                                <dd id="@($"sign-range-{index}")" class="min-w-0">
+                                    @(signature.CoversWholeFile ? L["Range.Whole"] : L["Range.After", Locale.Bytes(signature.BytesAfter)])
+                                </dd>
+                            }
+                        </dl>
+
+                        @if (signature.Fault == SignatureFault.None)
+                        {
+                            <ul class="space-y-1.5 border-t border-base-300 pt-3 text-sm">
+                                <li id="@($"sign-digest-{index}")" class="flex items-start gap-2">
+                                    @Mark(signature.Digest)
+                                    <span>
+                                        @(signature.Digest switch
+                                        {
+                                            SignatureCheck.Valid => L["Digest.Valid", signature.DigestAlgorithm ?? "?"],
+                                            SignatureCheck.Invalid => L["Digest.Invalid", signature.DigestAlgorithm ?? "?"],
+                                            _ => L["Digest.NotChecked", signature.DigestAlgorithm ?? "?"],
+                                        })
+                                    </span>
+                                </li>
+                                <li id="@($"sign-certificate-{index}")" class="flex items-start gap-2">
+                                    @Mark(signature.CertificateHash)
+                                    <span>
+                                        @(signature.CertificateHash switch
+                                        {
+                                            SignatureCheck.Valid => L["Certificate.Valid"],
+                                            SignatureCheck.Invalid => L["Certificate.Invalid"],
+                                            _ => L["Certificate.NotChecked"],
+                                        })
+                                    </span>
+                                </li>
+                                <li id="@($"sign-webcrypto-{index}")" class="flex items-start gap-2">
+                                    @if (result.State == WebCryptoState.Pending)
+                                    {
+                                        <span class="loading loading-spinner loading-xs mt-0.5 shrink-0" aria-hidden="true"></span>
+                                    }
+                                    else
+                                    {
+                                        @Mark(result.State switch
+                                        {
+                                            WebCryptoState.Valid => SignatureCheck.Valid,
+                                            WebCryptoState.Invalid => SignatureCheck.Invalid,
+                                            _ => SignatureCheck.NotChecked,
+                                        })
+                                    }
+                                    <span>
+                                        @(result.State switch
+                                        {
+                                            WebCryptoState.Pending => L["WebCrypto.Pending"],
+                                            WebCryptoState.Valid => L["WebCrypto.Valid", signature.WebCrypto?.Algorithm ?? "?"],
+                                            WebCryptoState.Invalid => L["WebCrypto.Invalid"],
+                                            WebCryptoState.Error => L["WebCrypto.Error", result.Error ?? "?"],
+                                            _ => L["WebCrypto.NotChecked", signature.SignatureAlgorithm ?? "?"],
+                                        })
+                                    </span>
+                                </li>
+                            </ul>
+                        }
+                    </article>
+                }
+            </section>
+        }
+    </div>
+
+    @* ---------- Signing, on a server ---------- *@
+    <section class="min-w-0 space-y-4 lg:sticky lg:top-20" aria-labelledby="server-heading">
+        <h2 id="server-heading" class="text-lg font-semibold">@L["Server.Heading"]</h2>
+        <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="sign-browser-note">
+            <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
+            <div class="space-y-1 text-sm">
+                <p>@L["Server.Why"]</p>
+                <p>@L["Server.How"]</p>
+            </div>
+        </div>
+        <CodePanel Source="@SignSample.Code" FileName="SignPdf.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" />
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "sign";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    /// <summary>Where Web Crypto stands on one signature's value.</summary>
+    private enum WebCryptoState
+    {
+        NotChecked,
+        Pending,
+        Valid,
+        Invalid,
+        Error,
+    }
+
+    private sealed record WebCryptoResult(WebCryptoState State, string? Error = null)
+    {
+        public static WebCryptoResult NotChecked { get; } = new(WebCryptoState.NotChecked);
+    }
+
+    private readonly Dictionary<int, WebCryptoResult> _webCrypto = [];
+    private SignatureInspection? _inspection;
+    private string _fileName = string.Empty;
+    private string? _error;
+    private bool _isSample;
+    private bool _busy;
+    private int _generation;
+    private IJSObjectReference? _module;
+
+    protected override Task OnInitializedAsync() => LoadAsync(Workspace.Receive(ToolId), sample: false);
+
+    private async Task LoadSampleAsync()
+    {
+        _error = null;
+        byte[] sample;
+        try
+        {
+            sample = await Http.GetByteArrayAsync(new Uri(SignSample.Path, UriKind.Relative));
+        }
+        catch (HttpRequestException)
+        {
+            _error = L["Error.Sample"];
+            return;
+        }
+
+        await LoadAsync([new WorkFile(SignSample.FileName, sample, ToolCatalog.Pdf)], sample: true);
+    }
+
+    /// <summary>Reads the signatures of the first file, then checks each signature value with Web Crypto.</summary>
+    private async Task LoadAsync(IReadOnlyList<WorkFile> files, bool sample)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        WorkFile file = files[0];
+        int generation = ++_generation;
+        _inspection = null;
+        _webCrypto.Clear();
+        _error = null;
+        _isSample = sample;
+        _fileName = file.Name;
+        if (file.Bytes.LongLength > MaxFileBytes)
+        {
+            _error = L["TooLarge", file.Name, Locale.Bytes(MaxFileBytes)];
+            return;
+        }
+
+        _busy = true;
+        await Task.Delay(1); // Blazor renders the busy state at this await; the reading then holds the only WebAssembly thread
+        SignatureInspection inspection;
+        try
+        {
+            inspection = SignatureInspector.Inspect(file.Bytes);
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        _inspection = inspection;
+        _error = inspection.Problem switch
+        {
+            SignatureProblem.NoSignatures => L["Error.NoSignatures", file.Name].Value,
+            SignatureProblem.Unreadable => L["Error.Unreadable", file.Name, inspection.Message ?? string.Empty].Value,
+            _ => null,
+        };
+        for (int index = 0; index < inspection.Signatures.Count; index++)
+        {
+            if (inspection.Signatures[index].WebCrypto is not null)
+            {
+                _webCrypto[index] = new WebCryptoResult(WebCryptoState.Pending);
+            }
+        }
+
+        StateHasChanged();
+        if (inspection.Signatures.Count > 0)
+        {
+            await Interop.RevealAsync("sign-results");
+        }
+
+        await CheckValuesAsync(inspection, generation);
+    }
+
+    /// <summary>Hands each signature value to js/sigverify.js (Web Crypto), one after the other.</summary>
+    private async Task CheckValuesAsync(SignatureInspection inspection, int generation)
+    {
+        for (int index = 0; index < inspection.Signatures.Count; index++)
+        {
+            if (inspection.Signatures[index].WebCrypto is not { } input)
+            {
+                continue;
+            }
+
+            WebCryptoResult result;
+            try
+            {
+                _module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/sigverify.js");
+                bool valid = await _module.InvokeAsync<bool>("verify", input.Algorithm, input.Hash, input.NamedCurve, input.PublicKey, input.Signature, input.SignedData);
+                result = new WebCryptoResult(valid ? WebCryptoState.Valid : WebCryptoState.Invalid);
+            }
+            catch (JSException exception)
+            {
+                result = new WebCryptoResult(WebCryptoState.Error, exception.Message);
+            }
+
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            _webCrypto[index] = result;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>A date and time in UTC: the date in the page's language, the time as 24-hour HH:mm.</summary>
+    private string When(DateTimeOffset value) =>
+        $"{Locale.Date(DateOnly.FromDateTime(value.UtcDateTime))} {value.UtcDateTime.ToString("HH:mm", CultureInfo.InvariantCulture)} UTC";
+
+    private static string Attribute(SignatureCheck check) => check switch
+    {
+        SignatureCheck.Valid => "valid",
+        SignatureCheck.Invalid => "invalid",
+        _ => "not-checked",
+    };
+
+    private static string Attribute(WebCryptoState state) => state switch
+    {
+        WebCryptoState.Pending => "pending",
+        WebCryptoState.Valid => "valid",
+        WebCryptoState.Invalid => "invalid",
+        WebCryptoState.Error => "error",
+        _ => "not-checked",
+    };
+
+    /// <summary>A check's icon: a tick, a cross or a warning sign.</summary>
+    private static RenderFragment Mark(SignatureCheck check) => check switch
+    {
+        SignatureCheck.Valid =>@<UiIcon Name="check" Class="mt-0.5 size-4 shrink-0 text-success" />,
+        SignatureCheck.Invalid =>@<UiIcon Name="x" Class="mt-0.5 size-4 shrink-0 text-error" />,
+        _ =>@<UiIcon Name="warning" Class="mt-0.5 size-4 shrink-0 text-warning" />,
+    };
+
+    /// <summary>The card's badge: valid only when the digest and the value both verify and nothing failed.</summary>
+    private RenderFragment Verdict(PdfSignature signature, WebCryptoResult result)
+    {
+        bool failed = signature.Digest == SignatureCheck.Invalid || signature.CertificateHash == SignatureCheck.Invalid || result.State == WebCryptoState.Invalid;
+        bool valid = !failed && signature.Fault == SignatureFault.None && signature.Digest == SignatureCheck.Valid && result.State == WebCryptoState.Valid;
+        (string css, string text) = failed ? ("badge-error", L["Verdict.Invalid"].Value)
+            : valid ? ("badge-success", L["Verdict.Valid"].Value)
+            : result.State == WebCryptoState.Pending ? ("badge-ghost", L["Verdict.Checking"].Value)
+            : ("badge-warning", L["Verdict.Unchecked"].Value);
+        return @<span class="@($"badge badge-soft {css}")">@text</span>;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _generation++;
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The page or the runtime is already gone: nothing is left to release.
+        }
+    }
+}

@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Trust.Strong" xml:space="preserve">
+    <value>The certificate chain and revocation are not checked:</value>
+    <comment>In bold; a space and Trust.After follow.</comment>
+  </data>
+  <data name="Trust.After" xml:space="preserve">
+    <value>a valid signature does not mean a trusted signer. It shows that the signed bytes are unchanged and match the key in the certificate, not that anyone vouches for whoever holds that key.</value>
+    <comment>After Trust.Strong and a space.</comment>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a signed PDF here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose a signed PDF to check</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Check the sample</value>
+  </data>
+  <data name="SelfSigned" xml:space="preserve">
+    <value>self-signed</value>
+    <comment>A badge next to the sample button and the issuer of a self-signed certificate.</comment>
+  </data>
+  <data name="Sample.Note" xml:space="preserve">
+    <value>The sample is signed with a throwaway self-signed certificate made for this demo: its signature verifies, but nobody vouches for the signer.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>No signature to check</value>
+  </data>
+  <data name="Error.NoSignatures" xml:space="preserve">
+    <value>{0} has no digital signature: none of its signature fields is signed.</value>
+    <comment>{0} the file name.</comment>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0} cannot be read as a PDF: {1}</value>
+    <comment>{0} the file name; {1} the reason, in English.</comment>
+  </data>
+  <data name="Error.Sample" xml:space="preserve">
+    <value>The sample could not be downloaded. Check the connection, then try again.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is larger than {1}.</value>
+    <comment>{0} the file name; {1} the size limit.</comment>
+  </data>
+  <data name="Count.One" xml:space="preserve">
+    <value>1 signature</value>
+    <comment>keep: the same word in French.</comment>
+  </data>
+  <data name="Count.Many" xml:space="preserve">
+    <value>{0} signatures</value>
+    <comment>{0} the number of signatures, two or more. keep: the same word in French.</comment>
+  </data>
+  <data name="Card.Heading" xml:space="preserve">
+    <value>Field {0}</value>
+    <comment>{0} the signature field's name.</comment>
+  </data>
+  <data name="Fault.ByteRange" xml:space="preserve">
+    <value>The signed range cannot be read:</value>
+    <comment>The reader's message, in English, follows.</comment>
+  </data>
+  <data name="Fault.Cms" xml:space="preserve">
+    <value>The signature data cannot be read:</value>
+    <comment>The reader's message, in English, follows.</comment>
+  </data>
+  <data name="Row.Signer" xml:space="preserve">
+    <value>Signer</value>
+  </data>
+  <data name="Row.Issuer" xml:space="preserve">
+    <value>Issued by</value>
+  </data>
+  <data name="Row.Validity" xml:space="preserve">
+    <value>Certificate validity</value>
+  </data>
+  <data name="Validity" xml:space="preserve">
+    <value>{0} to {1}</value>
+    <comment>{0} and {1} a date and time.</comment>
+  </data>
+  <data name="Validity.Outside" xml:space="preserve">
+    <value>The signing time is outside this period.</value>
+  </data>
+  <data name="Row.Serial" xml:space="preserve">
+    <value>Serial number</value>
+  </data>
+  <data name="Row.Key" xml:space="preserve">
+    <value>Key and algorithm</value>
+  </data>
+  <data name="Row.Time" xml:space="preserve">
+    <value>Signing time</value>
+  </data>
+  <data name="Time.None" xml:space="preserve">
+    <value>Not given</value>
+  </data>
+  <data name="Time.Claimed" xml:space="preserve">
+    <value>Claimed by the signer (/M), not a trusted time stamp.</value>
+  </data>
+  <data name="Row.Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Row.Location" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="Row.Contact" xml:space="preserve">
+    <value>Contact</value>
+  </data>
+  <data name="Row.Format" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Row.Range" xml:space="preserve">
+    <value>Signed range</value>
+  </data>
+  <data name="Range.Whole" xml:space="preserve">
+    <value>The whole file, except the signature value itself.</value>
+  </data>
+  <data name="Range.After" xml:space="preserve">
+    <value>Not the whole file: {0} were added after this signature (later changes, such as a form fill or another signature).</value>
+    <comment>{0} a size, such as 12 kB.</comment>
+  </data>
+  <data name="Digest.Valid" xml:space="preserve">
+    <value>Document digest: the signed bytes are unchanged (their {0} matches the signed message digest).</value>
+    <comment>{0} the hash algorithm, such as SHA-256.</comment>
+  </data>
+  <data name="Digest.Invalid" xml:space="preserve">
+    <value>Document digest: the signed bytes were changed (their {0} does not match the signed message digest).</value>
+    <comment>{0} the hash algorithm, such as SHA-256.</comment>
+  </data>
+  <data name="Digest.NotChecked" xml:space="preserve">
+    <value>Document digest: not checked ({0} is not supported, or the signature has no message digest).</value>
+    <comment>{0} the hash algorithm or its OID.</comment>
+  </data>
+  <data name="Certificate.Valid" xml:space="preserve">
+    <value>Certificate reference: the signed attributes name this certificate (signing-certificate-v2).</value>
+  </data>
+  <data name="Certificate.Invalid" xml:space="preserve">
+    <value>Certificate reference: the signed attributes name another certificate.</value>
+  </data>
+  <data name="Certificate.NotChecked" xml:space="preserve">
+    <value>Certificate reference: not checked (no signing-certificate-v2 attribute).</value>
+  </data>
+  <data name="WebCrypto.Pending" xml:space="preserve">
+    <value>Signature value: checking with Web Crypto…</value>
+  </data>
+  <data name="WebCrypto.Valid" xml:space="preserve">
+    <value>Signature value: valid. Web Crypto verified it ({0}) with the certificate's public key.</value>
+    <comment>{0} the Web Crypto algorithm, such as ECDSA.</comment>
+  </data>
+  <data name="WebCrypto.Invalid" xml:space="preserve">
+    <value>Signature value: invalid. It does not match the certificate's public key.</value>
+  </data>
+  <data name="WebCrypto.Error" xml:space="preserve">
+    <value>Signature value: Web Crypto could not check it. {0}</value>
+    <comment>{0} the browser's message, in English.</comment>
+  </data>
+  <data name="WebCrypto.NotChecked" xml:space="preserve">
+    <value>Signature value: not checked ({0} is not an algorithm this page can check).</value>
+    <comment>{0} the signature algorithm or its OID.</comment>
+  </data>
+  <data name="Verdict.Valid" xml:space="preserve">
+    <value>Valid signature</value>
+  </data>
+  <data name="Verdict.Invalid" xml:space="preserve">
+    <value>Invalid signature</value>
+  </data>
+  <data name="Verdict.Checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="Verdict.Unchecked" xml:space="preserve">
+    <value>Not fully checked</value>
+  </data>
+  <data name="Server.Heading" xml:space="preserve">
+    <value>Sign on a server</value>
+  </data>
+  <data name="Server.Why" xml:space="preserve">
+    <value>Signing needs RSA, ECDsa and X509Certificate2, which .NET does not support in the browser: this page verifies signatures but cannot sign.</value>
+  </data>
+  <data name="Server.How" xml:space="preserve">
+    <value>Run this code on a server or a desktop: SignatureField adds an empty field to the document, and PdfSigner.Sign signs into it with a PAdES B-B signature, appended as an incremental update.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code that adds a signature field to a PDF and signs it</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the signing code</value>
+  </data>
+</root>

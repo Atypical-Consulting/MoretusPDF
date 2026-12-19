@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Trust.Strong" xml:space="preserve">
+    <value>De certificaatketen en de intrekking worden niet gecontroleerd:</value>
+  </data>
+  <data name="Trust.After" xml:space="preserve">
+    <value>een geldige handtekening betekent niet dat de ondertekenaar te vertrouwen is. Ze toont dat de ondertekende bytes niet veranderd zijn en bij de sleutel in het certificaat passen, niet dat iemand instaat voor wie die sleutel heeft.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een ondertekende PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies een ondertekende PDF om te controleren</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Het voorbeeld controleren</value>
+  </data>
+  <data name="SelfSigned" xml:space="preserve">
+    <value>zelfondertekend</value>
+  </data>
+  <data name="Sample.Note" xml:space="preserve">
+    <value>Het voorbeeld is ondertekend met een zelfondertekend wegwerpcertificaat dat voor deze demo gemaakt is: de handtekening klopt, maar niemand staat in voor de ondertekenaar.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Geen handtekening om te controleren</value>
+  </data>
+  <data name="Error.NoSignatures" xml:space="preserve">
+    <value>{0} heeft geen digitale handtekening: geen van de handtekeningvelden is ondertekend.</value>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0} kan niet als PDF gelezen worden: {1}</value>
+  </data>
+  <data name="Error.Sample" xml:space="preserve">
+    <value>Het voorbeeld kon niet gedownload worden. Controleer de verbinding en probeer het opnieuw.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is groter dan {1}.</value>
+  </data>
+  <data name="Count.One" xml:space="preserve">
+    <value>1 handtekening</value>
+  </data>
+  <data name="Count.Many" xml:space="preserve">
+    <value>{0} handtekeningen</value>
+  </data>
+  <data name="Card.Heading" xml:space="preserve">
+    <value>Veld {0}</value>
+  </data>
+  <data name="Fault.ByteRange" xml:space="preserve">
+    <value>Het ondertekende bereik is onleesbaar:</value>
+  </data>
+  <data name="Fault.Cms" xml:space="preserve">
+    <value>De handtekeninggegevens zijn onleesbaar:</value>
+  </data>
+  <data name="Row.Signer" xml:space="preserve">
+    <value>Ondertekenaar</value>
+  </data>
+  <data name="Row.Issuer" xml:space="preserve">
+    <value>Uitgegeven door</value>
+  </data>
+  <data name="Row.Validity" xml:space="preserve">
+    <value>Geldigheid van het certificaat</value>
+  </data>
+  <data name="Validity" xml:space="preserve">
+    <value>{0} tot {1}</value>
+  </data>
+  <data name="Validity.Outside" xml:space="preserve">
+    <value>Het tijdstip van ondertekening valt buiten deze periode.</value>
+  </data>
+  <data name="Row.Serial" xml:space="preserve">
+    <value>Serienummer</value>
+  </data>
+  <data name="Row.Key" xml:space="preserve">
+    <value>Sleutel en algoritme</value>
+  </data>
+  <data name="Row.Time" xml:space="preserve">
+    <value>Tijdstip van ondertekening</value>
+  </data>
+  <data name="Time.None" xml:space="preserve">
+    <value>Niet opgegeven</value>
+  </data>
+  <data name="Time.Claimed" xml:space="preserve">
+    <value>Opgegeven door de ondertekenaar (/M), geen betrouwbaar tijdstempel.</value>
+  </data>
+  <data name="Row.Reason" xml:space="preserve">
+    <value>Reden</value>
+  </data>
+  <data name="Row.Location" xml:space="preserve">
+    <value>Plaats</value>
+  </data>
+  <data name="Row.Contact" xml:space="preserve">
+    <value>Contactgegevens</value>
+  </data>
+  <data name="Row.Format" xml:space="preserve">
+    <value>Handtekeningformaat</value>
+  </data>
+  <data name="Row.Range" xml:space="preserve">
+    <value>Ondertekend bereik</value>
+  </data>
+  <data name="Range.Whole" xml:space="preserve">
+    <value>Het hele bestand, behalve de handtekeningwaarde zelf.</value>
+  </data>
+  <data name="Range.After" xml:space="preserve">
+    <value>Niet het hele bestand: na deze handtekening is {0} toegevoegd (latere wijzigingen, zoals een ingevuld formulier of een andere handtekening).</value>
+  </data>
+  <data name="Digest.Valid" xml:space="preserve">
+    <value>Hash van het document: de ondertekende bytes zijn ongewijzigd (hun {0} komt overeen met de ondertekende hash).</value>
+  </data>
+  <data name="Digest.Invalid" xml:space="preserve">
+    <value>Hash van het document: de ondertekende bytes zijn gewijzigd (hun {0} komt niet overeen met de ondertekende hash).</value>
+  </data>
+  <data name="Digest.NotChecked" xml:space="preserve">
+    <value>Hash van het document: niet gecontroleerd ({0} wordt niet ondersteund, of de handtekening heeft geen hash).</value>
+  </data>
+  <data name="Certificate.Valid" xml:space="preserve">
+    <value>Certificaatverwijzing: de ondertekende attributen noemen dit certificaat (signing-certificate-v2).</value>
+  </data>
+  <data name="Certificate.Invalid" xml:space="preserve">
+    <value>Certificaatverwijzing: de ondertekende attributen noemen een ander certificaat.</value>
+  </data>
+  <data name="Certificate.NotChecked" xml:space="preserve">
+    <value>Certificaatverwijzing: niet gecontroleerd (geen signing-certificate-v2-attribuut).</value>
+  </data>
+  <data name="WebCrypto.Pending" xml:space="preserve">
+    <value>Handtekeningwaarde: wordt gecontroleerd met Web Crypto…</value>
+  </data>
+  <data name="WebCrypto.Valid" xml:space="preserve">
+    <value>Handtekeningwaarde: geldig. Web Crypto heeft ze gecontroleerd ({0}) met de publieke sleutel van het certificaat.</value>
+  </data>
+  <data name="WebCrypto.Invalid" xml:space="preserve">
+    <value>Handtekeningwaarde: ongeldig. Ze past niet bij de publieke sleutel van het certificaat.</value>
+  </data>
+  <data name="WebCrypto.Error" xml:space="preserve">
+    <value>Handtekeningwaarde: Web Crypto kon ze niet controleren. {0}</value>
+  </data>
+  <data name="WebCrypto.NotChecked" xml:space="preserve">
+    <value>Handtekeningwaarde: niet gecontroleerd ({0} is geen algoritme dat deze pagina kan controleren).</value>
+  </data>
+  <data name="Verdict.Valid" xml:space="preserve">
+    <value>Geldige handtekening</value>
+  </data>
+  <data name="Verdict.Invalid" xml:space="preserve">
+    <value>Ongeldige handtekening</value>
+  </data>
+  <data name="Verdict.Checking" xml:space="preserve">
+    <value>Bezig met controleren…</value>
+  </data>
+  <data name="Verdict.Unchecked" xml:space="preserve">
+    <value>Niet volledig gecontroleerd</value>
+  </data>
+  <data name="Server.Heading" xml:space="preserve">
+    <value>Ondertekenen op een server</value>
+  </data>
+  <data name="Server.Why" xml:space="preserve">
+    <value>Ondertekenen vraagt RSA, ECDsa en X509Certificate2, die .NET in de browser niet ondersteunt: deze pagina controleert handtekeningen, maar kan niet ondertekenen.</value>
+  </data>
+  <data name="Server.How" xml:space="preserve">
+    <value>Voer deze code uit op een server of een desktop: SignatureField voegt een leeg veld toe aan het document en PdfSigner.Sign ondertekent daarin met een PAdES B-B-handtekening, toegevoegd als incrementele update.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die een handtekeningveld aan een PDF toevoegt en hem ondertekent</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De ondertekeningscode kopiëren</value>
+  </data>
+</root>

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Trust.Strong" xml:space="preserve">
+    <value>La chaîne de certification et la révocation ne sont pas vérifiées :</value>
+  </data>
+  <data name="Trust.After" xml:space="preserve">
+    <value>une signature valide ne garantit pas un signataire de confiance. Elle montre que les octets signés n'ont pas changé et correspondent à la clé du certificat, pas que quelqu'un se porte garant du détenteur de cette clé.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un PDF signé ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir un PDF signé à vérifier</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Vérifier l'exemple</value>
+  </data>
+  <data name="SelfSigned" xml:space="preserve">
+    <value>autosigné</value>
+  </data>
+  <data name="Sample.Note" xml:space="preserve">
+    <value>L'exemple est signé avec un certificat autosigné jetable, créé pour cette démo : sa signature est valide, mais personne ne se porte garant du signataire.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Aucune signature à vérifier</value>
+  </data>
+  <data name="Error.NoSignatures" xml:space="preserve">
+    <value>{0} ne porte aucune signature numérique : aucun de ses champs de signature n'est signé.</value>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0} ne peut pas être lu comme un PDF : {1}</value>
+  </data>
+  <data name="Error.Sample" xml:space="preserve">
+    <value>Impossible de télécharger l'exemple. Vérifiez la connexion, puis réessayez.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} dépasse {1}.</value>
+  </data>
+  <data name="Count.One" xml:space="preserve">
+    <value>1 signature</value>
+    <comment>keep: the same word in French.</comment>
+  </data>
+  <data name="Count.Many" xml:space="preserve">
+    <value>{0} signatures</value>
+    <comment>{0} the number of signatures, two or more. keep: the same word in French.</comment>
+  </data>
+  <data name="Card.Heading" xml:space="preserve">
+    <value>Champ {0}</value>
+  </data>
+  <data name="Fault.ByteRange" xml:space="preserve">
+    <value>La plage signée est illisible :</value>
+  </data>
+  <data name="Fault.Cms" xml:space="preserve">
+    <value>Les données de signature sont illisibles :</value>
+  </data>
+  <data name="Row.Signer" xml:space="preserve">
+    <value>Signataire</value>
+  </data>
+  <data name="Row.Issuer" xml:space="preserve">
+    <value>Émis par</value>
+  </data>
+  <data name="Row.Validity" xml:space="preserve">
+    <value>Validité du certificat</value>
+  </data>
+  <data name="Validity" xml:space="preserve">
+    <value>Du {0} au {1}</value>
+  </data>
+  <data name="Validity.Outside" xml:space="preserve">
+    <value>L'heure de signature tombe en dehors de cette période.</value>
+  </data>
+  <data name="Row.Serial" xml:space="preserve">
+    <value>Numéro de série</value>
+  </data>
+  <data name="Row.Key" xml:space="preserve">
+    <value>Clé et algorithme</value>
+  </data>
+  <data name="Row.Time" xml:space="preserve">
+    <value>Date de signature</value>
+  </data>
+  <data name="Time.None" xml:space="preserve">
+    <value>Non indiquée</value>
+  </data>
+  <data name="Time.Claimed" xml:space="preserve">
+    <value>Déclarée par le signataire (/M), ce n'est pas un horodatage de confiance.</value>
+  </data>
+  <data name="Row.Reason" xml:space="preserve">
+    <value>Motif</value>
+  </data>
+  <data name="Row.Location" xml:space="preserve">
+    <value>Lieu</value>
+  </data>
+  <data name="Row.Contact" xml:space="preserve">
+    <value>Coordonnées</value>
+  </data>
+  <data name="Row.Format" xml:space="preserve">
+    <value>Format de signature</value>
+  </data>
+  <data name="Row.Range" xml:space="preserve">
+    <value>Plage signée</value>
+  </data>
+  <data name="Range.Whole" xml:space="preserve">
+    <value>Tout le fichier, sauf la valeur de la signature elle-même.</value>
+  </data>
+  <data name="Range.After" xml:space="preserve">
+    <value>Pas tout le fichier : {0} ont été ajoutés après cette signature (des modifications ultérieures, comme un formulaire rempli ou une autre signature).</value>
+  </data>
+  <data name="Digest.Valid" xml:space="preserve">
+    <value>Empreinte du document : les octets signés n'ont pas changé (leur {0} correspond à l'empreinte signée).</value>
+  </data>
+  <data name="Digest.Invalid" xml:space="preserve">
+    <value>Empreinte du document : les octets signés ont été modifiés (leur {0} ne correspond pas à l'empreinte signée).</value>
+  </data>
+  <data name="Digest.NotChecked" xml:space="preserve">
+    <value>Empreinte du document : non vérifiée ({0} n'est pas pris en charge, ou la signature n'a pas d'empreinte).</value>
+  </data>
+  <data name="Certificate.Valid" xml:space="preserve">
+    <value>Référence du certificat : les attributs signés désignent bien ce certificat (signing-certificate-v2).</value>
+  </data>
+  <data name="Certificate.Invalid" xml:space="preserve">
+    <value>Référence du certificat : les attributs signés désignent un autre certificat.</value>
+  </data>
+  <data name="Certificate.NotChecked" xml:space="preserve">
+    <value>Référence du certificat : non vérifiée (pas d'attribut signing-certificate-v2).</value>
+  </data>
+  <data name="WebCrypto.Pending" xml:space="preserve">
+    <value>Valeur de la signature : vérification avec Web Crypto…</value>
+  </data>
+  <data name="WebCrypto.Valid" xml:space="preserve">
+    <value>Valeur de la signature : valide. Web Crypto l'a vérifiée ({0}) avec la clé publique du certificat.</value>
+  </data>
+  <data name="WebCrypto.Invalid" xml:space="preserve">
+    <value>Valeur de la signature : invalide. Elle ne correspond pas à la clé publique du certificat.</value>
+  </data>
+  <data name="WebCrypto.Error" xml:space="preserve">
+    <value>Valeur de la signature : Web Crypto n'a pas pu la vérifier. {0}</value>
+  </data>
+  <data name="WebCrypto.NotChecked" xml:space="preserve">
+    <value>Valeur de la signature : non vérifiée ({0} n'est pas un algorithme que cette page sait vérifier).</value>
+  </data>
+  <data name="Verdict.Valid" xml:space="preserve">
+    <value>Signature valide</value>
+  </data>
+  <data name="Verdict.Invalid" xml:space="preserve">
+    <value>Signature invalide</value>
+  </data>
+  <data name="Verdict.Checking" xml:space="preserve">
+    <value>Vérification…</value>
+  </data>
+  <data name="Verdict.Unchecked" xml:space="preserve">
+    <value>Vérification incomplète</value>
+  </data>
+  <data name="Server.Heading" xml:space="preserve">
+    <value>Signer sur un serveur</value>
+  </data>
+  <data name="Server.Why" xml:space="preserve">
+    <value>Pour signer, il faut RSA, ECDsa et X509Certificate2, que .NET ne prend pas en charge dans le navigateur : cette page vérifie les signatures, mais ne peut pas signer.</value>
+  </data>
+  <data name="Server.How" xml:space="preserve">
+    <value>Exécutez ce code sur un serveur ou un poste de travail : SignatureField ajoute un champ vide au document, puis PdfSigner.Sign y appose une signature PAdES B-B, ajoutée en mise à jour incrémentielle.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# qui ajoute un champ de signature à un PDF et le signe</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code de signature</value>
+  </data>
+</root>
