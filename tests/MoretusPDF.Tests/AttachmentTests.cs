@@ -197,6 +197,27 @@ public sealed class AttachmentTests
         Assert.Contains("PDFA_3B", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(PDFA_Conformance.PDFA_3B)]
+    [InlineData(PDFA_Conformance.PDFA_3U)]
+    public void Attachments_and_an_extension_are_accepted_under_PDFA_3(PDFA_Conformance conformance)
+    {
+        StrongBox<bool> composed = new();
+        byte[] pdf = Build([new() { Key = "data.xml", Content = Xml, MimeType = "text/xml" }], composed, conformance, ValidExtension).GeneratePdf();
+
+        Assert.True(composed.Value);
+        PdfValidation.Validate(pdf);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part>", Encoding.UTF8.GetString(pdf), StringComparison.Ordinal);
+        Assert.Contains(ValidExtension, Encoding.UTF8.GetString(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_malformed_xmp_extension_is_refused_under_PDFA_3B_too()
+    {
+        InvalidDataException error = Refused<InvalidDataException>([new() { Key = "data.xml", Content = Xml }], PDFA_Conformance.PDFA_3B, "<rdf:Description>");
+        Assert.Contains("DocumentMetadata.XmpExtension", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_xmp_extension_without_PDFA_is_refused()
     {

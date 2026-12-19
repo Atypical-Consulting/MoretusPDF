@@ -120,7 +120,9 @@ internal static class DocumentRenderer
     {
         PDFA_Conformance.None => null,
         PDFA_Conformance.PDFA_2B => new PdfAConformance(2, "B"),
-        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b only (PDFA_Conformance.PDFA_2B)."),
+        PDFA_Conformance.PDFA_3B => new PdfAConformance(3, "B"),
+        PDFA_Conformance.PDFA_3U => new PdfAConformance(3, "U"),
+        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b, PDF/A-3b and PDF/A-3u only (PDFA_Conformance.PDFA_2B, PDFA_3B or PDFA_3U)."),
     };
 
     private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
@@ -276,7 +278,7 @@ internal static class DocumentRenderer
         return $"<< /Names [{names.ToString().TrimStart()}] >>";
     }
 
-    /// <summary>Throws for what PDF/A-2b cannot hold, before any byte is returned.</summary>
+    /// <summary>Throws for what PDF/A (2b, 3b and 3u alike) cannot hold, before any byte is returned.</summary>
     private static void RefuseNonConforming(DocumentResources resources)
     {
         if (resources.UsesNotdef)
