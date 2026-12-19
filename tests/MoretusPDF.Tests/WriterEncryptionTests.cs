@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using MoretusPDF.Fluent;
 using MoretusPDF.Helpers;
 using MoretusPDF.Infrastructure;
@@ -16,7 +17,7 @@ namespace MoretusPDF.Tests;
 /// storage that writes /Length after encryption (and the unencrypted bytes unchanged), and whole documents
 /// encrypted through DocumentSettings.Encryption and MergeOptions.Encryption, checked with qpdf and PdfPig.
 /// </summary>
-public sealed class WriterEncryptionTests
+public sealed partial class WriterEncryptionTests
 {
     private static readonly EncryptionOptions Passwords = new() { UserPassword = "u", OwnerPassword = "o" };
 
@@ -251,6 +252,20 @@ public sealed class WriterEncryptionTests
         Assert.Equal(Pdf.PageTexts(plain), [.. document.GetPages().Select(page => page.Text)]);
     }
 
+    [Fact]
+    public void Unencrypted_imported_streams_keep_the_importer_length_spelling()
+    {
+        byte[] source = Sample().GeneratePdf();
+        byte[] merged = PdfMerger.Merge(source, [new MergeGroup(null, [source], "Again")], new MergeOptions()).Pdf;
+        string pdf = Encoding.Latin1.GetString(merged);
+
+        // The importer closes an imported stream dictionary with " >>" after /Length, so a change of that spelling fails here.
+        Assert.Matches(ImportedStream(), pdf);
+        Assert.True(ImportedStream().Count(pdf) >= Pdf.PageTexts(merged).Count, "every imported page brings at least its content stream");
+        Assert.DoesNotContain("/Encrypt", pdf, StringComparison.Ordinal);
+        PdfValidation.Validate(merged);
+    }
+
     /// <summary>Two pages: a hyperlink, a section link to a named destination on page 2, an SVG, and non-ASCII metadata.</summary>
     private static Document Sample(DocumentOperation.Encryption256Bit? encryption = null) => Document.Create(container => container.Page(page =>
     {
@@ -305,4 +320,8 @@ public sealed class WriterEncryptionTests
             }
         }
     }
+
+    /// <summary>An unencrypted stream copied by the importer: its dictionary ends with "/Length n >>" (a space before ">>").</summary>
+    [GeneratedRegex(@"/Length \d+ >>\nstream\n")]
+    private static partial Regex ImportedStream();
 }

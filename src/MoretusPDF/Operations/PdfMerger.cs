@@ -139,6 +139,9 @@ public static class PdfMerger
 {
     private const string BaseDocument = "base document";
 
+    /// <summary>Where the password of an encrypted base document comes from, named in the error when it is missing or wrong.</summary>
+    private const string PasswordSources = "MergeOptions.BasePassword, or the DocumentOperation password";
+
     /// <summary>
     /// Appends groups of external PDFs after <paramref name="basePdf"/>. The result keeps the base
     /// document's information dictionary, bookmarks and named destinations, and adds one bookmark
@@ -250,8 +253,10 @@ public static class PdfMerger
             }
             catch (PdfDocumentEncryptedException exception) when (role == BaseDocument)
             {
-                string state = password is null ? "no MergeOptions.BasePassword was given" : "MergeOptions.BasePassword is wrong";
-                throw new InvalidDataException($"The {role} cannot be read: it is encrypted and {state} (the password that opens it is needed).", exception);
+                string state = password is null
+                    ? $"no password was given ({PasswordSources})"
+                    : $"the password given ({PasswordSources}) is wrong";
+                throw new InvalidDataException($"The {role} cannot be read: it is encrypted and {state}.", exception);
             }
             catch (Exception exception) when (IsReadFailure(exception))
             {

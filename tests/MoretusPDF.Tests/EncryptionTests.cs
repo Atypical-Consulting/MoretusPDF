@@ -19,6 +19,12 @@ public sealed partial class EncryptionTests
 {
     private const string Encrypted = "The document is encrypted and requires a password.";
 
+    private const string MissingPassword =
+        "The base document cannot be read: it is encrypted and no password was given (MergeOptions.BasePassword, or the DocumentOperation password).";
+
+    private const string WrongPassword =
+        "The base document cannot be read: it is encrypted and the password given (MergeOptions.BasePassword, or the DocumentOperation password) is wrong.";
+
     [Fact]
     public void A_generated_document_needs_a_password_and_opens_with_either_one()
     {
@@ -204,11 +210,11 @@ public sealed partial class EncryptionTests
         Assert.Equal(Pdf.PageTexts(Report().GeneratePdf()), Pdf.PageTexts(opened));
 
         InvalidDataException wrong = Assert.Throws<InvalidDataException>(() => PdfMerger.Merge(secret, [], new MergeOptions { BasePassword = "wrong" }));
-        Assert.Contains("MergeOptions.BasePassword is wrong", wrong.Message, StringComparison.Ordinal);
+        Assert.Contains(WrongPassword, wrong.Message, StringComparison.Ordinal);
         Assert.IsType<PdfDocumentEncryptedException>(wrong.InnerException);
 
         InvalidDataException missing = Assert.Throws<InvalidDataException>(() => PdfMerger.Merge(secret, []));
-        Assert.Contains("no MergeOptions.BasePassword was given", missing.Message, StringComparison.Ordinal);
+        Assert.Contains(MissingPassword, missing.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -221,7 +227,55 @@ public sealed partial class EncryptionTests
 
         byte[] decrypted = CheckEncrypted("encryption-operation.pdf", encrypted);
         Assert.Equal(Pdf.PageTexts(plain), Pdf.PageTexts(decrypted));
-        Assert.Equal(PdfMerger.Merge(plain, []).Pdf, DocumentOperation.FromBinaryData(plain).Save());
+    }
+
+    [Fact]
+    public void DocumentOperation_save_keeps_the_information_dictionary_but_not_the_xmp_packet()
+    {
+        byte[] source = Report(conformance: PDFA_Conformance.PDFA_2B)
+            .WithMetadata(new DocumentMetadata
+            {
+                Title = "Archived report",
+                Author = "Christophe Plantin",
+                TimeProvider = new FixedClock(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero)),
+            })
+            .GeneratePdf();
+        using (PdfDocument original = PdfDocument.Open(source))
+        {
+            Assert.True(original.TryGetXmpMetadata(out _));
+        }
+
+        byte[] saved = DocumentOperation.FromBinaryData(source).Save();
+        Assets.Save("encryption-operation-saved.pdf", saved);
+
+        using PdfDocument document = PdfDocument.Open(saved, new ParsingOptions { UseLenientParsing = false });
+        Assert.Equal("Archived report", document.Information.Title);
+        Assert.Equal("Christophe Plantin", document.Information.Author);
+        Assert.False(document.TryGetXmpMetadata(out _));
+        Assert.DoesNotContain("/Metadata", Encoding.Latin1.GetString(saved), StringComparison.Ordinal);
+        Assert.DoesNotContain("/Encrypt", Encoding.Latin1.GetString(saved), StringComparison.Ordinal);
+        Assert.Equal(Pdf.PageTexts(source), Pdf.PageTexts(saved));
+    }
+
+    [Fact]
+    public void Unencrypted_metadata_is_declared_in_the_encryption_dictionary()
+    {
+        byte[] pdf = Report(new() { UserPassword = "u", EncryptMetadata = false }).GeneratePdf();
+        string text = Encoding.Latin1.GetString(pdf);
+
+        // Generated documents carry XMP only for PDF/A, which cannot be encrypted: no metadata stream to keep in clear.
+        Assert.Contains("/EncryptMetadata false", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/EncryptMetadata true", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Type /Metadata", text, StringComparison.Ordinal);
+
+        byte[] decrypted = Assets.SaveEncrypted("encryption-metadata-in-clear.pdf", pdf, "u");
+        string path = Path.Combine(Assets.OutputDirectory, "encryption-metadata-in-clear.pdf");
+        PdfValidation.QpdfCheck(path, "u");
+        string shown = PdfValidation.QpdfShowEncryption(path, "u");
+        Assert.Contains("R = 6", shown, StringComparison.Ordinal);
+        Assert.Contains("stream encryption method: AESv3", shown, StringComparison.Ordinal);
+        Assert.Equal(Pdf.PageTexts(Report().GeneratePdf()), Pdf.PageTexts(decrypted));
+        Assert.Contains("/EncryptMetadata true", Encoding.Latin1.GetString(Report(new() { UserPassword = "u" }).GeneratePdf()), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -261,8 +315,11 @@ public sealed partial class EncryptionTests
         byte[] reencrypted = DocumentOperation.FromBinaryData(secret, "owner").Encrypt(new() { UserPassword = "u", OwnerPassword = "o" }).Save();
         CheckEncrypted("encryption-operation-reencrypted.pdf", reencrypted);
 
-        Assert.Throws<InvalidDataException>(() => DocumentOperation.FromBinaryData(secret).Save());
-        Assert.Throws<InvalidDataException>(() => DocumentOperation.FromBinaryData(secret, "wrong").Save());
+        InvalidDataException missing = Assert.Throws<InvalidDataException>(() => DocumentOperation.FromBinaryData(secret).Save());
+        Assert.Contains(MissingPassword, missing.Message, StringComparison.Ordinal);
+        InvalidDataException wrong = Assert.Throws<InvalidDataException>(() => DocumentOperation.FromBinaryData(secret, "wrong").Save());
+        Assert.Contains(WrongPassword, wrong.Message, StringComparison.Ordinal);
+        Assert.IsType<PdfDocumentEncryptedException>(wrong.InnerException);
         Assert.Throws<InvalidDataException>(() => DocumentOperation.FromBinaryData("not a pdf"u8.ToArray()).Save());
     }
 
