@@ -49,6 +49,8 @@ public static class SiteRoutes
 
     public static SiteRoute Organize { get; } = Read("/organize");
 
+    public static SiteRoute Labels { get; } = Read("/labels");
+
     private static SiteRoute Read(string route) => new(
         RouteValues["SiteRoute.Title:" + route],
         RouteValues["SiteRoute.Description:" + route],
