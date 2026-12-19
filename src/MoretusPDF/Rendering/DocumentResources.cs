@@ -216,13 +216,33 @@ internal sealed class DocumentResources
         $" /Type /XObject /Subtype /Form /BBox [{Num(form.Left)} {Num(form.Bottom)} {Num(form.Right)} {Num(form.Top)}] /Group << /Type /Group /S /Transparency{(form.Luminosity ? " /CS /DeviceRGB" : string.Empty)} >>{resources}");
 
     /// <summary>Writes every resource object and returns the shared /Resources dictionary.</summary>
-    public string Write(PdfWriter writer)
+    public string Write(PdfWriter writer) => Write(writer, writer);
+
+    /// <summary>
+    /// Writes the fonts, images and graphics states into any object sink, such as an incremental
+    /// update (the appearances of filled form fields), and returns their /Resources dictionary.
+    /// Imported pages and SVG drawings are copied with the numbering of a whole new document, so
+    /// resources that hold one are refused.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An imported page or an SVG drawing was drawn with these resources.</exception>
+    public string WriteStandalone(IPdfObjectSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        if (forms.Count > 0 || svgs.Count > 0)
+        {
+            throw new InvalidOperationException("Imported pages and SVG drawings can only be written into a new document.");
+        }
+
+        return Write(sink, writer: null);
+    }
+
+    private string Write(IPdfObjectSink sink, PdfWriter? writer)
     {
         StringBuilder fontEntries = new();
         Dictionary<OpenTypeFont, int> fontIds = [];
         foreach ((OpenTypeFont font, FontUsage usage) in fonts)
         {
-            fontIds.Add(font, usage.Write(writer));
+            fontIds.Add(font, usage.Write(sink));
             fontEntries.Append(CultureInfo.InvariantCulture, $" /{usage.Name} {fontIds[font]} 0 R");
         }
 
@@ -230,17 +250,17 @@ internal sealed class DocumentResources
         Dictionary<string, int> written = [];
         foreach ((ImageData image, string name) in images.Values)
         {
-            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(writer, written)} 0 R");
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {image.Write(sink, written)} 0 R");
         }
 
         if (forms.Count > 0)
         {
-            WriteImportedForms(writer, xobjects);
+            WriteImportedForms(writer!, xobjects);
         }
 
         foreach ((Svg.SvgDrawing drawing, string name) in svgs.Values)
         {
-            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {WriteSvg(writer, drawing, fontIds)} 0 R");
+            xobjects.Append(CultureInfo.InvariantCulture, $" /{name} {WriteSvg(writer!, drawing, fontIds)} 0 R");
         }
 
         StringBuilder states = new();
@@ -325,7 +345,7 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
         return code;
     }
 
-    public int Write(PdfWriter writer)
+    public int Write(IPdfObjectSink writer)
     {
         double scale = 1000.0 / font.UnitsPerEm;
         int flags = 32 | (font.Italic ? 64 : 0);
@@ -368,7 +388,7 @@ internal sealed class FontUsage(OpenTypeFont font, string name)
     /// The encoding CMap used when some glyph has more than one code: each code to its glyph id as
     /// CID (horizontal writing, like Identity-H).
     /// </summary>
-    private int EncodingCMap(PdfWriter writer)
+    private int EncodingCMap(IPdfObjectSink writer)
     {
         string cmapName = $"MoretusPDF-{Name}-H";
         StringBuilder cmap = new($"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> def\n/CMapName /{cmapName} def\n/CMapType 1 def\n/WMode 0 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");

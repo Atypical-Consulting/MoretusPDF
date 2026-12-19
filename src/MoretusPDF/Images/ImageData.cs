@@ -285,7 +285,7 @@ internal sealed class ImageData
     }
 
     /// <summary>Writes the image XObject; <paramref name="written"/> maps content hashes to objects already written, so identical soft masks are shared.</summary>
-    public int Write(PdfWriter writer, Dictionary<string, int> written)
+    public int Write(IPdfObjectSink writer, Dictionary<string, int> written)
     {
         if (written.TryGetValue(ContentHash, out int existing))
         {

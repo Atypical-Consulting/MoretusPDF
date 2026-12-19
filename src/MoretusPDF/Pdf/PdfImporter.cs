@@ -893,21 +893,6 @@ internal sealed class PdfImporter : IDisposable
 
                 output.Append(CultureInfo.InvariantCulture, $"{id} 0 R");
                 break;
-            case NameToken name:
-                output.Append(Name(name.Data));
-                break;
-            case NumericToken number:
-                output.Append(number.HasDecimalPlaces ? Num(number.Double) : number.Long.ToString(CultureInfo.InvariantCulture));
-                break;
-            case BooleanToken boolean:
-                output.Append(boolean.Data ? "true" : "false");
-                break;
-            case StringToken text:
-                output.Append('<').Append(Convert.ToHexString(text.GetBytes())).Append('>');
-                break;
-            case HexToken hex:
-                output.Append('<').Append(Convert.ToHexString(hex.Bytes)).Append('>');
-                break;
             case ArrayToken array:
                 output.Append('[');
                 foreach (IToken item in array.Data.Where(item => !OnDroppedPage(item)))
@@ -937,7 +922,11 @@ internal sealed class PdfImporter : IDisposable
                 output.Append(" >>");
                 break;
             default:
-                output.Append("null");
+                if (!PdfTokens.TryWriteScalar(token, output))
+                {
+                    output.Append("null");
+                }
+
                 break;
         }
     }
