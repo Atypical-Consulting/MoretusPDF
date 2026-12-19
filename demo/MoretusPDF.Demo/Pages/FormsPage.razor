@@ -1,0 +1,300 @@
+@page "/forms"
+@page "/fr/forms"
+@page "/nl/forms"
+@using MoretusPDF.Demo.Documents.Tools
+@using MoretusPDF.Operations
+@implements IDisposable
+@inject PdfInterop Interop
+@inject FontStatus Fonts
+@inject Workspace Workspace
+@inject Locale Locale
+@inject IStringLocalizer<FormsPage> L
+
+<SiteHead Route="SiteRoutes.Forms" />
+
+<div class="max-w-2xl">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Forms.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Forms.For(Locale.Language).Lead</p>
+</div>
+
+<div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
+    <div class="min-w-0 space-y-6">
+        <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0"
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
+                      Icon="form" OnFilesAdded="files => { Load(files); }" />
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="forms-sample" type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="LoadSample" disabled="@(!Fonts.IsReady)">
+                <UiIcon Name="sparkle" />
+                @L["Sample"]
+            </button>
+            <FontLoadingHint />
+        </div>
+
+        <div aria-live="polite" class="space-y-3">
+            @if (_error is not null)
+            {
+                <div id="forms-error">
+                    <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
+                </div>
+            }
+        </div>
+
+        @if (_original is not null && _fields.Count > 0)
+        {
+            <section id="forms-form" class="scroll-mt-20 space-y-4 rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="form-heading" tabindex="-1">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="form-heading" class="min-w-0 break-all text-lg font-semibold">@_fileName</h2>
+                    <span id="forms-count" class="text-sm text-base-content/60 tabular-nums">@L["Count", _fields.Count]</span>
+                </div>
+
+                <form @onsubmit="FillAsync" class="space-y-4">
+                    @foreach ((FormField field, int index) in _fields.Select((field, index) => (field, index)))
+                    {
+                        string id = $"forms-field-{index}";
+                        bool disabled = !FormFiller.IsFillable(field);
+                        string value = Value(field);
+                        <div class="space-y-1" data-field="@field.Name">
+                            @if (field.Type == FormFieldType.CheckBox)
+                            {
+                                <label for="@id" class="flex items-center gap-2 text-sm">
+                                    <input id="@id" type="checkbox" class="checkbox checkbox-sm checkbox-primary" disabled="@disabled"
+                                           checked="@(value != "Off")"
+                                           @onchange="e => Toggle(field, e.Value is true)" />
+                                    <span class="font-medium">@field.Name</span>
+                                    @Marks(field)
+                                </label>
+                            }
+                            else if (field.Type == FormFieldType.RadioGroup)
+                            {
+                                <fieldset class="space-y-1" disabled="@disabled">
+                                    <legend class="flex items-center gap-2 text-sm font-medium">@field.Name @Marks(field)</legend>
+                                    <div class="flex flex-wrap gap-x-4 gap-y-1">
+                                        @foreach (string option in field.Options.Append("Off"))
+                                        {
+                                            string optionId = $"{id}-{option}";
+                                            <label for="@optionId" class="flex items-center gap-1.5 text-sm">
+                                                <input id="@optionId" type="radio" class="radio radio-sm radio-primary" name="@id" value="@option"
+                                                       checked="@(value == option)" @onchange="() => Set(field, option)" />
+                                                @(option == "Off" ? L["None"] : option)
+                                            </label>
+                                        }
+                                    </div>
+                                </fieldset>
+                            }
+                            else
+                            {
+                                <label for="@id" class="flex items-center gap-2 text-sm font-medium">
+                                    @field.Name
+                                    @Marks(field)
+                                </label>
+                                @if (field.Type is FormFieldType.ComboBox or FormFieldType.ListBox && field.Options.Count > 0)
+                                {
+                                    <select id="@id" class="select select-sm w-full" disabled="@disabled" @onchange="e => Set(field, e.Value?.ToString() ?? string.Empty)">
+                                        @if (!field.Options.Contains(value))
+                                        {
+                                            <option value="@value" selected>@(value.Length == 0 ? L["Choose"] : value)</option>
+                                        }
+                                        @foreach (string option in field.Options)
+                                        {
+                                            <option value="@option" selected="@(value == option)">@option</option>
+                                        }
+                                    </select>
+                                }
+                                else if (field.IsMultiline)
+                                {
+                                    <textarea id="@id" class="textarea textarea-sm w-full" rows="3" disabled="@disabled" maxlength="@field.MaxLength"
+                                              value="@value" @oninput="e => Set(field, e.Value?.ToString() ?? string.Empty)"></textarea>
+                                }
+                                else
+                                {
+                                    <input id="@id" type="text" class="input input-sm w-full" disabled="@disabled" maxlength="@field.MaxLength"
+                                           value="@value" @oninput="e => Set(field, e.Value?.ToString() ?? string.Empty)" />
+                                }
+                            }
+                        </div>
+                    }
+
+                    <label for="forms-flatten" class="flex items-start gap-2 text-sm">
+                        <input id="forms-flatten" type="checkbox" class="toggle toggle-sm toggle-primary mt-0.5" checked="@_flatten"
+                               @onchange="e => Edit(() => _flatten = e.Value is true)" />
+                        <span><span class="font-medium">@L["Flatten"]</span> <span class="text-base-content/60">@L["Flatten.Help"]</span></span>
+                    </label>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button id="forms-run" type="submit" class="btn btn-sm btn-primary gap-1.5" disabled="@_busy">
+                            <UiIcon Name="form" />
+                            @L["Run"]
+                        </button>
+                    </div>
+                </form>
+
+                <div id="forms-result" aria-live="polite" class="space-y-3">
+                    @if (_result is not null)
+                    {
+                        <p class="flex items-start gap-2 text-sm">
+                            <UiIcon Name="check" Class="mt-0.5 size-4 shrink-0 text-success" />
+                            <span id="forms-summary">@(_resultFlattened ? L["Done.Flattened", _changed] : L["Done.Filled", _changed])</span>
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync">
+                                <UiIcon Name="download" />
+                                @L["Download", ResultName]
+                            </button>
+                            <ContinueWithMenu From="@ToolId" File="@(_busy ? null : new WorkFile(ResultName, _result, ToolCatalog.Pdf))" />
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <CodePanel Source="@Code" FileName="FillForm.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" />
+        }
+    </div>
+
+    <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
+        <h2 id="preview-heading" class="text-lg font-semibold">@L["Preview"]</h2>
+        <PdfPreview Pdf="@(_result ?? _original)" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Busy"]"
+                    HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-14rem)]">
+            <EmptyContent>
+                <UiIcon Name="form" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
+                <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
+            </EmptyContent>
+        </PdfPreview>
+    </section>
+</div>
+
+@code {
+    private const string ToolId = "forms";
+    private const long MaxFileBytes = 25L * 1024 * 1024;
+
+    private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+    private IReadOnlyList<FormField> _fields = [];
+    private byte[]? _original;
+    private byte[]? _result;
+    private string _fileName = string.Empty;
+    private string? _error;
+    private bool _flatten;
+    private bool _resultFlattened;
+    private int _changed;
+    private bool _busy;
+    private bool _revealAfterRender;
+
+    private string ResultName => $"{Path.GetFileNameWithoutExtension(_fileName)}-{(_resultFlattened ? "flattened" : "filled")}.pdf";
+
+    private string Code => FormFiller.Code(FormFiller.Changes(_fields, _values), _flatten);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_revealAfterRender)
+        {
+            _revealAfterRender = false;
+            await Interop.RevealAsync("forms-form");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Fonts.Changed += OnFontsChanged;
+        Load(Workspace.Receive(ToolId));
+    }
+
+    private void OnFontsChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Fonts.Changed -= OnFontsChanged;
+
+    /// <summary>The "required" and "read-only" badges of a field.</summary>
+    private RenderFragment Marks(FormField field) =>@<span class="flex gap-1">
+        @if (field.IsRequired)
+        {
+            <span class="badge badge-ghost badge-xs">@L["Required"]</span>
+        }
+        @if (!FormFiller.IsFillable(field))
+        {
+            <span class="badge badge-ghost badge-xs">@L["ReadOnly"]</span>
+        }
+    </span>;
+
+    private string Value(FormField field) => _values.TryGetValue(field.Name, out string? value) ? value : field.Value ?? FormFiller.Empty(field);
+
+    private void Set(FormField field, string value) => Edit(() => _values[field.Name] = value);
+
+    /// <summary>Checks a check box (its first on state) or clears it (<c>Off</c>).</summary>
+    private void Toggle(FormField field, bool on) => Set(field, on ? field.Options.FirstOrDefault() ?? "Yes" : "Off");
+
+    private void LoadSample() => Load([new WorkFile(FormSample.FileName, FormSample.Create(), ToolCatalog.Pdf)]);
+
+    /// <summary>Opens the first of the files and reads its fields: this page holds one PDF at a time.</summary>
+    private void Load(IReadOnlyList<WorkFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        WorkFile file = files[0];
+        _result = null;
+        _error = null;
+        _values.Clear();
+        _fields = [];
+        _original = null;
+        if (file.Bytes.LongLength > MaxFileBytes)
+        {
+            _error = L["TooLarge", file.Name, Locale.Bytes(MaxFileBytes)];
+            return;
+        }
+
+        FormRead read = FormFiller.Read(file.Bytes);
+        _error = read.Problem switch
+        {
+            FormProblem.NoFields => L["Error.NoFields", file.Name].Value,
+            FormProblem.Encrypted => L["Error.Encrypted", file.Name].Value,
+            FormProblem.Unreadable => L["Error.Unreadable", file.Name, read.Message ?? string.Empty].Value,
+            _ => null,
+        };
+        _fileName = file.Name;
+        _original = file.Bytes;
+        _fields = read.Fields;
+        _revealAfterRender = _fields.Count > 0;
+    }
+
+    /// <summary>A change makes the shown result stale: it goes until the next fill.</summary>
+    private void Edit(Action change)
+    {
+        change();
+        _result = null;
+    }
+
+    private async Task FillAsync()
+    {
+        _error = null;
+        _busy = true;
+        await Task.Delay(1); // Blazor renders the busy state at this await; the fill then holds the only WebAssembly thread
+        try
+        {
+            Dictionary<string, string> changes = FormFiller.Changes(_fields, _values);
+            _result = FormFiller.Fill(_original!, changes, _flatten);
+            _resultFlattened = _flatten;
+            _changed = changes.Count;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or InvalidDataException)
+        {
+            // A value the field refuses, or a file the library will not change: shown with the library's message.
+            _result = null;
+            _error = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await Interop.RevealAsync(_result is null ? "forms-error" : "forms-result");
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_result is not null)
+        {
+            await Interop.DownloadAsync(ResultName, _result);
+        }
+    }
+}

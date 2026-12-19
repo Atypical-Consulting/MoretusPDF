@@ -196,7 +196,7 @@ function normalize(text) {
     // the routes walk the English ones; the "languages" checks walk the others.
     allRoutes = locs.map(loc => loc.slice(siteUrl.length));
     routes = allRoutes.filter(route => !languages.some(language => route.startsWith(`${language}/`)));
-    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'gallery'];
+    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'forms', 'gallery'];
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
       && JSON.stringify(routes) === JSON.stringify(english)
       && JSON.stringify(allRoutes) === JSON.stringify([...english, ...languages.flatMap(language => english.map(route => `${language}/${route}`))])
@@ -405,7 +405,8 @@ function normalize(text) {
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, Protect PDF, then Gallery
+    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, Protect PDF, Fill PDF forms, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -782,6 +783,43 @@ function normalize(text) {
     await page.screenshot({ path: path.join(shots, 'protect-mobile.png'), fullPage: true });
   });
 
+  // Forms: the sample registration form, a typed value with characters outside Latin-1, flattened, then the download.
+  await step('forms', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${base}/MoretusPDF/forms`);
+    await page.locator('#forms-sample:not([disabled])').waitFor({ timeout: 60000 });
+    await page.locator('#forms-sample').click();
+    await page.locator('#forms-form').waitFor({ timeout: 30000 });
+    check('forms lists the eight fields of the sample', /^8 fields$/.test((await page.locator('#forms-count').innerText()).trim()));
+    check('forms disables the read-only reference field', await page.locator('[data-field="reference"] input').isDisabled());
+    await page.locator('[data-field="attendee.name"] input').fill('Zo\u00eb \u0141\u00f3d\u017a');
+    await page.locator('[data-field="ticket"] input[value="vip"]').check();
+    await page.locator('[data-field="consent"] input').check();
+    await page.locator('#forms-flatten').check();
+    await page.locator('#forms-run').click();
+    await page.locator('#forms-summary').waitFor({ timeout: 60000 });
+    check('forms flattens the filled form', /^Flattened: 3 values changed/.test(await page.locator('#forms-summary').innerText()));
+    const shown = await page.locator('pre code, code').allInnerTexts();
+    check('forms shows the C# with the typed values', shown.some(text => text.includes('PdfForm.Fill(pdf') && text.includes('["ticket"] = "vip"') && text.includes('Flatten = true')), shown.join(' ').slice(0, 200));
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'forms.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-flattened\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-flattened\.pdf/i }).click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    const text = fs.readFileSync(file).toString('latin1');
+    check('forms downloads the original file followed by an incremental update', text.startsWith('%PDF-') && (text.match(/startxref/g) || []).length === 2 && /\/Prev\s+\d+/.test(text), download.suggestedFilename());
+    await page.locator('[data-field="attendee.country"] select').selectOption('France');
+    check('forms drops the earlier result once a value changes', (await page.locator('#forms-summary').count()) === 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (forms)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'forms-mobile.png'), fullPage: true });
+  });
+
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
   await step('images to pdf', async () => {
     const lazyBefore = lazy.length;
@@ -1101,7 +1139,7 @@ function normalize(text) {
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 8 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 9 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF', 'Fill PDF forms'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a PDF form here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose a PDF form to fill</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try the sample form</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>This form cannot be filled</value>
+  </data>
+  <data name="Error.NoFields" xml:space="preserve">
+    <value>{0} has no form fields to fill.</value>
+    <comment>{0} the file name.</comment>
+  </data>
+  <data name="Error.Encrypted" xml:space="preserve">
+    <value>{0} is encrypted: remove its password first, then fill it.</value>
+    <comment>{0} the file name.</comment>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0} cannot be read: {1}</value>
+    <comment>{0} the file name; {1} the reason, in English.</comment>
+  </data>
+  <data name="Count" xml:space="preserve">
+    <value>{0} fields</value>
+    <comment>{0} the number of fields.</comment>
+  </data>
+  <data name="Required" xml:space="preserve">
+    <value>required</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>read-only</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+    <comment>A radio group with no button selected.</comment>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Choose…</value>
+  </data>
+  <data name="Flatten" xml:space="preserve">
+    <value>Flatten</value>
+  </data>
+  <data name="Flatten.Help" xml:space="preserve">
+    <value>Draw the values into the pages and remove the fields, so nobody can change them.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Fill the form</value>
+  </data>
+  <data name="Done.Filled" xml:space="preserve">
+    <value>Filled: {0} values changed. The original file is kept, followed by the changes.</value>
+    <comment>{0} the number of values changed.</comment>
+  </data>
+  <data name="Done.Flattened" xml:space="preserve">
+    <value>Flattened: {0} values changed, and every field is now page content.</value>
+    <comment>{0} the number of values changed.</comment>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download {0}</value>
+    <comment>{0} the file name.</comment>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code that fills a PDF form</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the fill code</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF preview</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Filling…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Drop a PDF form: fill its fields, then download it filled or flattened.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is larger than {1}.</value>
+    <comment>{0} the file name; {1} the size limit.</comment>
+  </data>
+</root>
