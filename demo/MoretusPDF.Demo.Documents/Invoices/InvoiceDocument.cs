@@ -46,17 +46,40 @@ public sealed class InvoiceDocument : IDocument
         CreationDate = invoice.IssueDate == default
             ? null
             : new DateTimeOffset(invoice.IssueDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+        XmpExtension = invoice.FacturX ? FacturXMetadata.Xmp : null,
     };
 
-    public DocumentSettings GetSettings() => new()
-    {
-        PDFA_Conformance = invoice.Archival ? PDFA_Conformance.PDFA_2B : PDFA_Conformance.None,
-    };
+    /// <summary>
+    /// PDF/A-2b for <see cref="Invoice.Archival"/>. For <see cref="Invoice.FacturX"/>, PDF/A-3b with the
+    /// <see cref="FacturXInvoice"/> XML embedded as <c>factur-x.xml</c>, the XML being the alternative (machine-readable)
+    /// representation of the printed invoice. Its <c>/Params</c> dates are the document's, i.e. the issue date.
+    /// </summary>
+    public DocumentSettings GetSettings() => invoice.FacturX
+        ? new()
+        {
+            PDFA_Conformance = PDFA_Conformance.PDFA_3B,
+            Attachments =
+            {
+                new DocumentOperation.DocumentAttachment
+                {
+                    Key = FacturXMetadata.DocumentFileName,
+                    Content = FacturXInvoice.Build(invoice),
+                    MimeType = "text/xml",
+                    Description = "Factur-X invoice",
+                    Relationship = DocumentOperation.DocumentAttachmentRelationship.Alternative,
+                },
+            },
+        }
+        : new()
+        {
+            PDFA_Conformance = invoice.Archival ? PDFA_Conformance.PDFA_2B : PDFA_Conformance.None,
+        };
 
     public void Compose(IDocumentContainer container)
     {
         ArgumentNullException.ThrowIfNull(container);
-        InvoiceTotals totals = InvoiceTotals.Compute(invoice);
+        // A Factur-X invoice prints the EN 16931 totals (rounded lines), the very amounts of its XML.
+        InvoiceTotals totals = InvoiceTotals.Compute(invoice, roundLines: invoice.FacturX);
 
         container.Page(page =>
         {

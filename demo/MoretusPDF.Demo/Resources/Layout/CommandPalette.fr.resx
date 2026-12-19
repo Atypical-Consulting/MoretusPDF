@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Search.Label" xml:space="preserve">
+    <value>Rechercher un outil</value>
+  </data>
+  <data name="Search.Title" xml:space="preserve">
+    <value>Rechercher un outil ({0})</value>
+  </data>
+  <data name="Search.Button" xml:space="preserve">
+    <value>Rechercher</value>
+  </data>
+  <data name="Search.Placeholder" xml:space="preserve">
+    <value>Rechercher un outil, p. ex. fusionner, facture, exemples</value>
+  </data>
+  <data name="Results.Label" xml:space="preserve">
+    <value>Outils</value>
+  </data>
+  <data name="Key.Escape" xml:space="preserve">
+    <value>Échap</value>
+  </data>
+  <data name="Key.Enter" xml:space="preserve">
+    <value>Entrée</value>
+  </data>
+  <data name="NoMatch" xml:space="preserve">
+    <value>Aucun outil ne correspond à « {0} ».</value>
+  </data>
+  <data name="Count.One" xml:space="preserve">
+    <value>1 outil</value>
+  </data>
+  <data name="Count.Other" xml:space="preserve">
+    <value>{0} outils</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
+</root>

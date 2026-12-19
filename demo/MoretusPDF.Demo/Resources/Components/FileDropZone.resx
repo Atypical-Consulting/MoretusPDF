@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Drop files here</value>
+  </data>
+  <data name="Button" xml:space="preserve">
+    <value>Choose files</value>
+  </data>
+  <data name="Or" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="Added.One" xml:space="preserve">
+    <value>Added {0}.</value>
+  </data>
+  <data name="Added.Other" xml:space="preserve">
+    <value>Added {0}.</value>
+  </data>
+  <data name="Rejected.One" xml:space="preserve">
+    <value>One file was not added</value>
+  </data>
+  <data name="Rejected.Other" xml:space="preserve">
+    <value>{0} files were not added</value>
+  </data>
+  <data name="WrongType" xml:space="preserve">
+    <value>{0} is not a {1} file.</value>
+  </data>
+  <data name="WrongType.Any" xml:space="preserve">
+    <value>{0} is not a supported file.</value>
+  </data>
+  <data name="TooBig" xml:space="preserve">
+    <value>{0} is {1}: the limit is {2} per file.</value>
+  </data>
+  <data name="LeftOut.One" xml:space="preserve">
+    <value>{0} more file was left out: up to {1} files at once.</value>
+  </data>
+  <data name="LeftOut.Other" xml:space="preserve">
+    <value>{0} more files were left out: up to {1} files at once.</value>
+  </data>
+  <data name="Unreadable" xml:space="preserve">
+    <value>{0} could not be read by the browser.</value>
+  </data>
+  <data name="Hint.Many" xml:space="preserve">
+    <value>Up to {0} files, {1} each.</value>
+  </data>
+  <data name="Hint.One" xml:space="preserve">
+    <value>Up to {0}.</value>
+  </data>
+</root>

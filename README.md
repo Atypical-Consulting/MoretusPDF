@@ -150,6 +150,59 @@ A selected page that a document does not have skips that document with a reason 
 
 `Merge` reads real-world files through PdfPig: object streams, cross-reference streams, incremental updates and files encrypted with an owner password only. It repairs what qpdf and PDFium also repair (a stream `/Length` that is wrong or points to a missing object, a missing trailer) and judges damaged compressed content the way viewers draw it. A file that needs a user password, has a broken page tree, or has no readable content on a page is skipped and reported.
 
+### PDF/A-3b with an attached file
+
+```csharp
+byte[] pdf = Document.Create(container => container.Page(page => page.Content().Text("Invoice 2026-042")))
+    .WithSettings(new DocumentSettings
+    {
+        PDFA_Conformance = PDFA_Conformance.PDFA_3B,   // or PDFA_3U; PDFA_2B allows no attachments
+        Attachments =
+        {
+            new()
+            {
+                Key = "invoice.xml",
+                Content = invoiceXml,                  // or FilePath = "invoice.xml"
+                MimeType = "text/xml",
+                Description = "Invoice data",
+                Relationship = DocumentOperation.DocumentAttachmentRelationship.Data,
+            },
+        },
+    })
+    .WithMetadata(new DocumentMetadata { Title = "Invoice 2026-042", TimeProvider = timeProvider })
+    .GeneratePdf();
+// DocumentMetadata.XmpExtension adds custom XMP to a PDF/A document, such as the Factur-X extension schema.
+
+// Attaching to an existing PDF (QuestPDF's route) keeps its own attachments, but the result is not PDF/A:
+byte[] withLog = DocumentOperation.FromBinaryData(existingPdf)
+    .AddAttachment(new() { FilePath = "build.log", MimeType = "text/plain" })
+    .Save();
+```
+
+The attachment dates come from the attachment, else from the document's dates, never from the clock or the file system, so the output stays deterministic. Attachments can be combined with [password protection](#password-protection) (not with PDF/A, which forbids encryption): they are encrypted like the rest of the file, and `DocumentOperation.LoadFile(path, password)` keeps the attachments of an encrypted source.
+
+### Password protection
+
+Encrypt a document as it is generated, or encrypt an existing PDF with QuestPDF's `DocumentOperation`:
+
+```csharp
+var encryption = new DocumentOperation.Encryption256Bit
+{
+    UserPassword = Environment.GetEnvironmentVariable("PDF_USER_PASSWORD") ?? "",   // needed to open the file
+    OwnerPassword = Environment.GetEnvironmentVariable("PDF_OWNER_PASSWORD") ?? "", // needed to lift the restrictions
+    AllowPrinting = false,
+    AllowContentExtraction = false,
+};
+
+Document.Create(container => { /* ... */ })
+    .WithSettings(new DocumentSettings { Encryption = encryption })
+    .GeneratePdf("invoice.pdf");
+
+DocumentOperation.LoadFile("report.pdf").Encrypt(encryption).Save("report-protected.pdf");
+```
+
+The file is AES-256 encrypted (standard security handler, revision 6), with every string and stream encrypted and the permissions written to `/P`. Salts and IVs are derived from the content and the permissions, with the passwords entering the file key only through the slow revision 6 hash, so the output stays deterministic and the clear salts never shortcut a password guess; set `Randomness = RandomNumberGenerator.Create()` for fresh ones. `PdfMerger.Merge` encrypts its result with `MergeOptions.Encryption` and reads encrypted sources with `MergeDocument.Password` and `MergeOptions.BasePassword`. Encryption cannot be combined with PDF/A, which forbids it. Where the platform has no AES (browser WebAssembly), a managed AES implementation takes over and gives the same bytes; it is table-based, not constant-time.
+
 ## Supported API
 
 | Area | Members |
@@ -167,17 +220,20 @@ A selected page that a document does not have skips that document with a reason 
 | Graphics | `Image(byte[] \| Stream \| string path \| Image)` with `FitWidth`, `FitHeight`, `FitArea`, `FitUnproportionally` (`UseOriginalImage`, `WithRasterDpi`, `WithCompressionQuality` accepted for compatibility); shared `Image.FromBinaryData/FromFile/FromStream`; `LineHorizontal`, `LineVertical` (`LineColor`); `PdfPage`; `Svg(string markup or path \| SvgImage)` with `FitWidth`, `FitHeight`, `FitArea`, shared `SvgImage.FromFile/FromText` |
 | Colours | `Colors` (full Material palette), `Color` (`FromRGB`, `FromARGB`, `FromHex`, `WithAlpha`); every colour parameter takes `#RGB`, `#ARGB`, `#RRGGBB` or `#AARRGGBB` |
 | Helpers | `PageSizes` (A, B, C series, envelopes, US and ARCH sizes), `PageSize.Landscape()`/`Portrait()`, `Unit`, `Fonts` (family name constants; the family must still be registered) |
-| Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride` |
+| Encryption | `DocumentSettings.Encryption`, `DocumentOperation.LoadFile`/`FromBinaryData` (with a password for encrypted sources), `Encrypt(new DocumentOperation.Encryption256Bit { UserPassword, OwnerPassword, Allow* })`, `Save(path)`/`Save()`; AES-256 (revision 6), deterministic unless `Randomness` is set |
+| Existing PDFs | `PdfMerger.Merge` (with `MergeOptions`: `BasePages`, `BaseRotation`, `Info`, `Encryption`, `BasePassword`; `MergeDocument.Password`), `PdfMerger.IsReadable`, `MergeGroup.From`, `MergeDocument`, `PageSelection.Of`/`Parse`, `DocumentInfoOverride` |
+| PDF/A and attachments | `DocumentSettings.PDFA_Conformance` (`PDFA_2B`, `PDFA_3B`, `PDFA_3U`); `DocumentSettings.Attachments` and `DocumentMetadata.XmpExtension` (MoretusPDF only); `DocumentOperation.LoadFile`/`FromBinaryData`, `AddAttachment`, `Save(path)`/`Save()`; `DocumentOperation.DocumentAttachment` (`FilePath` or `Content`, `Key`, `AttachmentName`, `MimeType`, `Description`, dates, `Relationship`, `Replace`) and `DocumentAttachmentRelationship` |
 | Compatibility | `Settings` (accepted and ignored, except `CheckIfAllTextGlyphsAreAvailable`/`ThrowOnMissingTextGlyphs`; `UseEnvironmentFonts`/`UseSystemFonts`, `EnableDebugging`/`EnableDetailedLayoutErrors`), `LicenseType`, `DocumentSettings.Default`; `DocumentLayoutException`, `DocumentComposeException` and `DocumentDrawingException` in `MoretusPDF.Drawing.Exceptions` |
 
 Text is kerned the same way when it is measured and when it is drawn, so justified lines end exactly at the edge. A paragraph split over pages resumes at the exact character where it stopped and is laid out in linear time, however long it is. Links are written as `/Link` annotations with `/URI` actions on every page and line where the content appears, and follow translated, rotated, scaled and flipped content, whether `Hyperlink` is set inside or outside the transform.
 
 ## Demo app
 
-[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. It has three tools:
+[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. Its tools include:
 
-- **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo and a PDF/A-2b option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
+- **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo, a PDF/A-2b option and a Factur-X (EN 16931, BASIC profile) option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
+- **Protect**: add an open password, an owner password and restrictions (printing, copying, comments, forms, editing, pages) to a PDF with AES-256. The file is encrypted in the browser, and the C# panel reads the passwords from environment variables instead of showing them.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 
 Each tool reports the generation time, size, page count and SHA-256 prefix of the PDF. The demo references `src/MoretusPDF` directly, so it always shows the current `main`. It has its own solution, so it is not part of the library's build:
@@ -189,6 +245,18 @@ dotnet test --solution demo/MoretusPDF.Demo.slnx
 
 The first build downloads the standalone Tailwind CLI that DaisyBlazor uses to compile the CSS. Node is not needed. `.github/workflows/demo.yml` builds, tests and publishes the app on pull requests, and deploys it to GitHub Pages from `main`.
 `demo/docs/verify/verify.js` drives the published app with Playwright under `/MoretusPDF/` and takes the screenshots in `demo/docs/screenshots`.
+
+The interface is in English, French (`/fr/...`) and Dutch (`/nl/...`). The texts are resource files under `demo/MoretusPDF.Demo/Resources/`, one per component with a `.fr` and a `.nl` file next to it, and the route texts are in `Site/Site.targets` (English) and `Site/Site.i18n.targets` (French and Dutch).
+
+### Adding a tool
+
+A new tool needs these steps, in all three languages:
+
+1. An entry in `ToolCatalog` (`demo/MoretusPDF.Demo/Services/ToolCatalog.cs`), and its texts in `Resources/Services/ToolCatalog.resx`, `ToolCatalog.fr.resx` and `ToolCatalog.nl.resx` under the tool's key (its id in PascalCase): `Key.Title`, `Key.Description`, `Key.Action` and `Key.Keywords`.
+2. Its page in `Pages/`, with `@page "/x"`, `@page "/fr/x"` and `@page "/nl/x"`, `@inject IStringLocalizer<Page> L`, and its texts in `Resources/Pages/Page.resx`, `Page.fr.resx` and `Page.nl.resx`. If a translation is meant to stay the same as the English (a product name, a file format), mark it with the comment `keep`.
+3. Its route in `Site/Site.targets` (a `SiteRoute` with its title, description, heading and lead), its `SiteRouteText` items `fr:/x` and `nl:/x` in `Site/Site.i18n.targets`, and a property in `Site/SiteRoutes.cs` for the page's `SiteHead`.
+4. Its icon, as a case in `Components/UiIcon.razor`.
+5. Run the demo tests. `ToolCatalogTests`, `SiteRoutesTests` and `ResourceCompletenessTests` fail if any of these is missing.
 
 ## Performance
 
@@ -224,12 +292,12 @@ Layout and links:
 
 Existing PDFs:
 - A damaged compressed content stream is copied as far as it decodes, the way viewers draw it; a stream that does not decode at all is copied empty when the page's other content streams are readable. A page is skipped only when nothing on it decodes. PdfPig in strict mode may still refuse such a merged page, which lenient readers and viewers show.
-- Files that need a user password are skipped; MoretusPDF does not decrypt them.
-- The merge result keeps the base document's information dictionary but not its XMP metadata packet, so it is not PDF/A. Bookmarks and named destinations come from the base document only; links inside an external document are kept and point at its copied pages.
+- Files that need a user password are skipped unless the password is given (`MergeDocument.Password`, `MergeOptions.BasePassword`).
+- The merge result keeps the base document's information dictionary and attachments (embedded files and `/AF`), but not its XMP metadata packet, so it is not PDF/A; the same goes for `DocumentOperation`. Attachments of the appended documents are not kept. Bookmarks and named destinations come from the base document only; links inside an external document are kept and point at its copied pages.
 - Rotation is limited to quarter turns added to `/Rotate`; page content, boxes and annotations are never rewritten.
 
 Output:
-- PDF/A-2b only (`DocumentSettings.PDFA_Conformance = PDFA_Conformance.PDFA_2B`, deterministic, validated with veraPDF); no other PDF/A level, PDF/UA, encryption, attachments, images or SVG output; only PDF.
+- PDF/A-2b, PDF/A-3b and PDF/A-3u (`DocumentSettings.PDFA_Conformance`, deterministic, validated with veraPDF); attachments without PDF/A or with PDF/A-3, not with PDF/A-2b; no other PDF/A level, no PDF/UA, no encryption together with PDF/A, no encryption other than AES-256 (no RC4, AES-128 or certificate security), no images or SVG output; only PDF.
 
 ## Dependencies and licences
 

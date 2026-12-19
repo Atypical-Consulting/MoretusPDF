@@ -1,5 +1,6 @@
 @implements IAsyncDisposable
 @inject PdfInterop Interop
+@inject IStringLocalizer<PdfPreview> L
 
 @* Shows a PDF in an <iframe> through a blob URL. The box keeps its size whatever the state (empty, busy, ready),
    so nothing shifts when the first PDF arrives. Phones rarely render PDFs inside a frame: below md the frame
@@ -30,7 +31,7 @@
                 else
                 {
                     <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                    <p class="max-w-xs text-sm text-base-content/60">The PDF appears here.</p>
+                    <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
                 }
             </div>
         }
@@ -40,11 +41,11 @@
         <iframe src="@($"{_url}#navpanes=0&view=FitH")" title="@Title" class="hidden size-full bg-base-100 md:block"></iframe>
         <div class="flex size-full flex-col items-center justify-center gap-3 p-6 text-center md:hidden">
             <UiIcon Name="file" Class="size-10 text-primary" StrokeWidth="1.5" />
-            <p class="font-semibold">Your PDF is ready</p>
-            <p class="max-w-xs text-sm text-base-content/60">Phone browsers seldom show a PDF inside a page. Open it in the browser's viewer instead.</p>
+            <p class="font-semibold">@L["Ready"]</p>
+            <p class="max-w-xs text-sm text-base-content/60">@L["Phone"]</p>
             <a href="@_url" target="_blank" rel="noopener" class="btn btn-primary btn-sm gap-1.5">
                 <UiIcon Name="eye" />
-                Open preview
+                @L["OpenPreview"]
             </a>
         </div>
     }
@@ -54,7 +55,7 @@
         <div class="absolute inset-0 flex items-start justify-center bg-base-100/50 pt-6">
             <div role="status" class="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 px-4 py-2 text-sm shadow-sm">
                 <span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
-                @BusyLabel
+                @(BusyLabel ?? L["Busy"])
             </div>
         </div>
     }
@@ -63,7 +64,7 @@
 {
     <p class="mt-0.5 hidden text-right text-xs md:block">
         <a href="@_url" target="_blank" rel="noopener" class="link link-hover inline-flex items-center gap-1 py-1 text-base-content/70">
-            Open in a new tab
+            @L["NewTab"]
             <UiIcon Name="external" Class="size-3.5" />
         </a>
     </p>
@@ -82,7 +83,8 @@
 
     [Parameter] public bool Busy { get; set; }
 
-    [Parameter] public string BusyLabel { get; set; } = "Generating the PDF…";
+    /// <summary>What the busy badge says; by default "Generating the PDF…" in the page's language.</summary>
+    [Parameter] public string? BusyLabel { get; set; }
 
     [Parameter] public RenderFragment? EmptyContent { get; set; }
 

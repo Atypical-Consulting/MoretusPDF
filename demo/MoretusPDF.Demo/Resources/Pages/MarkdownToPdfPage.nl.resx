@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Images.Notice" xml:space="preserve">
+    <value>&lt;strong&gt;Afbeeldingen worden niet geladen.&lt;/strong&gt; Er verlaat niets je browser, dus een afbeelding zoals &lt;code&gt;![logo](https://…)&lt;/code&gt; wordt een tijdelijke aanduiding met de alt-tekst. Ingebedde HTML wordt als tekst getoond.</value>
+  </data>
+  <data name="Markdown.Label" xml:space="preserve">
+    <value>Markdown</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Markdown.Help" xml:space="preserve">
+    <value>Koppen, nadruk, links, lijsten, citaten, code, tabellen en lijnen.</value>
+  </data>
+  <data name="Markdown.Count" xml:space="preserve">
+    <value>{0} van {1} tekens</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Pagina-instellingen</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Paginaformaat</value>
+  </data>
+  <data name="Font.Label" xml:space="preserve">
+    <value>Lettertype</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>De PDF kon niet worden gemaakt</value>
+  </data>
+  <data name="Error.Text" xml:space="preserve">
+    <value>MoretusPDF kon deze tekst niet opmaken. Probeer het laatste wat je hebt toegevoegd weg te halen.</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>De lettertypen konden niet worden geladen</value>
+  </data>
+  <data name="Truncated.Title" xml:space="preserve">
+    <value>De tekst is erg lang</value>
+  </data>
+  <data name="Truncated.Text" xml:space="preserve">
+    <value>Alleen het eerste deel wordt opgemaakt: een PDF bevat hoogstens {0} tekens.</value>
+  </data>
+  <data name="Images.One" xml:space="preserve">
+    <value>1 afbeelding wordt getoond als tijdelijke aanduiding met de alt-tekst.</value>
+  </data>
+  <data name="Images.Other" xml:space="preserve">
+    <value>{0} afbeeldingen worden getoond als tijdelijke aanduiding met de alt-tekst.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF-voorbeeld</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Bezig met opmaken…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Typ wat Markdown: het document verschijnt hier.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Opgemaakt in</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Hetzelfde in C#</value>
+  </data>
+  <data name="Code.Lead" xml:space="preserve">
+    <value>Markdig ontleedt de tekst en elk blok wordt een MoretusPDF-element. Deze schets volgt het paginaformaat en het lettertype dat je koos; de tool zet citaten, tabellen en geneste lijsten op dezelfde manier om.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code voor de huidige instellingen</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De C#-code kopiëren</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Lettertypen ontbreken</value>
+  </data>
+  <data name="Status.Typesetting" xml:space="preserve">
+    <value>Opmaken</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Wachten</value>
+  </data>
+  <data name="Status.UpdatingSoon" xml:space="preserve">
+    <value>Wordt zo bijgewerkt</value>
+  </data>
+  <data name="Status.UpToDate" xml:space="preserve">
+    <value>Bijgewerkt</value>
+  </data>
+</root>

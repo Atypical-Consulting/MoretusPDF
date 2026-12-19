@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Button" xml:space="preserve">
+    <value>Verdergaan met…</value>
+  </data>
+  <data name="OpenIn" xml:space="preserve">
+    <value>Openen in</value>
+  </data>
+  <data name="NotSent" xml:space="preserve">
+    <value>Het bestand is niet doorgestuurd</value>
+  </data>
+  <data name="TooBig" xml:space="preserve">
+    <value>{0} is {1}: meer dan de {2} die deze pagina aan een ander hulpmiddel kan doorgeven. Download het in plaats daarvan.</value>
+  </data>
+</root>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Unknown.Title" xml:space="preserve">
+    <value>Er is geen voorbeeld met de naam ‘{0}’</value>
+  </data>
+  <data name="Unknown.Message" xml:space="preserve">
+    <value>Kies een van de voorbeelden hieronder.</value>
+  </data>
+  <data name="Nav.Label" xml:space="preserve">
+    <value>Voorbeelden</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>PDF downloaden</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Dit voorbeeld kon niet worden gemaakt</value>
+  </data>
+  <data name="Error.Font" xml:space="preserve">
+    <value>Een lettertype dat dit voorbeeld nodig heeft, kon niet worden gedownload. Controleer je verbinding en laad de pagina opnieuw. De code staat nog in het tabblad C#-broncode.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF is gestopt tijdens het maken van dit document. De code staat nog in het tabblad C#-broncode.</value>
+  </data>
+  <data name="Tabs.Label" xml:space="preserve">
+    <value>Weergaven van het voorbeeld</value>
+  </data>
+  <data name="Tab.Preview" xml:space="preserve">
+    <value>Voorvertoning</value>
+  </data>
+  <data name="Tab.Source" xml:space="preserve">
+    <value>C#-broncode</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorvertoning van {0}</value>
+  </data>
+  <data name="Source.Copy" xml:space="preserve">
+    <value>C#-broncode van het voorbeeld kopiëren</value>
+  </data>
+  <data name="Source.Label" xml:space="preserve">
+    <value>C#-broncode van {0}</value>
+  </data>
+  <data name="Sample.report-with-toc.Title" xml:space="preserve">
+    <value>Rapport met inhoudsopgave</value>
+  </data>
+  <data name="Sample.report-with-toc.Description" xml:space="preserve">
+    <value>Een rapport van vier hoofdstukken over de drukkerij Plantin. De inhoudsopgave is klikbaar en kent de pagina waarop elk hoofdstuk begint.</value>
+  </data>
+  <data name="Sample.report-with-toc.Feature" xml:space="preserve">
+    <value>Section · SectionLink · paginanummers</value>
+  </data>
+  <data name="Sample.newsletter.Title" xml:space="preserve">
+    <value>Nieuwsbrief in twee kolommen</value>
+  </data>
+  <data name="Sample.newsletter.Description" xml:space="preserve">
+    <value>Drie korte artikelen verdeeld over twee even hoge kolommen, onder een kop over de volle breedte.</value>
+  </data>
+  <data name="Sample.newsletter.Feature" xml:space="preserve">
+    <value>MultiColumn · BalanceHeight</value>
+  </data>
+  <data name="Sample.catalogue.Title" xml:space="preserve">
+    <value>Catalogus met een raster</value>
+  </data>
+  <data name="Sample.catalogue.Description" xml:space="preserve">
+    <value>Achttien theesoorten in een raster van twee kolommen over twee pagina's; de sectiekop staat op elke pagina opnieuw.</value>
+  </data>
+  <data name="Sample.catalogue.Feature" xml:space="preserve">
+    <value>Grid · Decoration (herhaalde kop)</value>
+  </data>
+  <data name="Sample.svg-vectors.Title" xml:space="preserve">
+    <value>SVG als vectoren getekend</value>
+  </data>
+  <data name="Sample.svg-vectors.Description" xml:space="preserve">
+    <value>Een logo, een staafdiagram en een lijndiagram, als SVG-opmaak in C# gebouwd en als PDF-vectoren getekend. Zoom zo ver in als je wilt.</value>
+  </data>
+  <data name="Sample.svg-vectors.Feature" xml:space="preserve">
+    <value>Svg(markup) · vectorafbeeldingen</value>
+  </data>
+  <data name="Sample.pdfa-letter.Title" xml:space="preserve">
+    <value>Archiefbrief (PDF/A-2b)</value>
+  </data>
+  <data name="Sample.pdfa-letter.Description" xml:space="preserve">
+    <value>Een zakelijke brief van één pagina, gemaakt als PDF/A-2b en klaar voor archivering op lange termijn.</value>
+  </data>
+  <data name="Sample.pdfa-letter.Feature" xml:space="preserve">
+    <value>DocumentSettings.PDFA_Conformance</value>
+  </data>
+  <data name="Sample.typography.Title" xml:space="preserve">
+    <value>Typografie</value>
+  </data>
+  <data name="Sample.typography.Description" xml:space="preserve">
+    <value>Kerningparen, uitgevulde tekst, de gewichten van Roboto en per teken terugvallen van Source Sans 3 op Roboto en omgekeerd.</value>
+  </data>
+  <data name="Sample.typography.Feature" xml:space="preserve">
+    <value>Kerning · Justify · FontFamily-fallback · gewichten</value>
+  </data>
+</root>

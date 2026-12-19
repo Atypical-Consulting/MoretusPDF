@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies een PDF om te inspecteren</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld</value>
+  </data>
+  <data name="Sample.Damaged" xml:space="preserve">
+    <value>Probeer met een beschadigd voorbeeld</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Dit bestand kan niet worden geïnspecteerd</value>
+  </data>
+  <data name="Error.TooBig" xml:space="preserve">
+    <value>{0} is groter dan {1}.</value>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0}: {1} Is het bestand alleen beschadigd, dan kan Herstellen hieronder het misschien nog herschrijven.</value>
+  </data>
+  <data name="Stat.Pages" xml:space="preserve">
+    <value>Pagina's</value>
+  </data>
+  <data name="Stat.Version" xml:space="preserve">
+    <value>PDF-versie</value>
+  </data>
+  <data name="Stat.Images" xml:space="preserve">
+    <value>Afbeeldingen</value>
+  </data>
+  <data name="PdfA.NotClaimed" xml:space="preserve">
+    <value>Niet geclaimd</value>
+  </data>
+  <data name="PdfA.Claim" xml:space="preserve">
+    <value>De XMP-metadata van het bestand claimen {0}. Deze pagina controleert die claim niet.</value>
+  </data>
+  <data name="Info.Heading" xml:space="preserve">
+    <value>Documentinformatie</value>
+  </data>
+  <data name="Info.Empty" xml:space="preserve">
+    <value>Er is geen Info-veld ingevuld.</value>
+  </data>
+  <data name="Fonts.Heading" xml:space="preserve">
+    <value>Lettertypen</value>
+  </data>
+  <data name="Fonts.Empty" xml:space="preserve">
+    <value>Er wordt geen lettertype voor tekst gebruikt.</value>
+  </data>
+  <data name="Sizes.Heading" xml:space="preserve">
+    <value>Paginaformaten</value>
+  </data>
+  <data name="Sizes.Item" xml:space="preserve">
+    <value>Pagina {0}: {1}</value>
+  </data>
+  <data name="Sizes.Rotated" xml:space="preserve">
+    <value>{0}, {1}° gedraaid</value>
+  </data>
+  <data name="Outline.Heading" xml:space="preserve">
+    <value>Bladwijzers</value>
+  </data>
+  <data name="Outline.Empty" xml:space="preserve">
+    <value>Dit bestand heeft geen bladwijzers.</value>
+  </data>
+  <data name="Outline.Page" xml:space="preserve">
+    <value>(pagina {0})</value>
+  </data>
+  <data name="Text.Heading" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="Text.Help" xml:space="preserve">
+    <value>Gelezen in de leesvolgorde van PdfPig, die zijn best doet: kolommen en tabellen kunnen in een andere volgorde verschijnen dan waarin je ze leest.</value>
+  </data>
+  <data name="Text.Extract" xml:space="preserve">
+    <value>Tekst extraheren</value>
+  </data>
+  <data name="Text.ExtractAgain" xml:space="preserve">
+    <value>Opnieuw extraheren</value>
+  </data>
+  <data name="Text.CopyAll" xml:space="preserve">
+    <value>Alles kopiëren</value>
+  </data>
+  <data name="Text.CopyAllAria" xml:space="preserve">
+    <value>De tekst van alle pagina's kopiëren</value>
+  </data>
+  <data name="Text.Download" xml:space="preserve">
+    <value>.txt downloaden</value>
+  </data>
+  <data name="Text.None" xml:space="preserve">
+    <value>Er is geen tekst gevonden. Een gescand bestand bevat afbeeldingen van tekst, die hier niet gelezen worden (geen OCR).</value>
+  </data>
+  <data name="Text.Page" xml:space="preserve">
+    <value>Pagina {0}</value>
+  </data>
+  <data name="Repair.Heading" xml:space="preserve">
+    <value>Herstellen</value>
+  </data>
+  <data name="Repair.Help" xml:space="preserve">
+    <value>Herschrijft het bestand via de samenvoeger van MoretusPDF, die soepel leest en een schone kruisverwijzingstabel schrijft. Pagina's, links, bladwijzers, benoemde bestemmingen, lagen en de Info-velden blijven behouden. Formuliervelden blijven zichtbaar maar zijn niet meer in te vullen, en de XMP-metadata, tags en eventuele beveiliging worden niet overgenomen.</value>
+  </data>
+  <data name="Repair.Busy" xml:space="preserve">
+    <value>Bezig met herstellen…</value>
+  </data>
+  <data name="Repair.Button" xml:space="preserve">
+    <value>Dit bestand herstellen</value>
+  </data>
+  <data name="Repair.FailedTitle" xml:space="preserve">
+    <value>Dit bestand kan niet worden hersteld</value>
+  </data>
+  <data name="Repair.Failure" xml:space="preserve">
+    <value>{0} Er kon niets uit worden gered.</value>
+  </data>
+  <data name="Repair.Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Repair.Pages.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Repair.Pages.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Repair.Pages.Unknown" xml:space="preserve">
+    <value>de pagina's</value>
+  </data>
+  <data name="Repair.Size" xml:space="preserve">
+    <value>van {0} naar {1}</value>
+  </data>
+  <data name="Repair.Invalid" xml:space="preserve">
+    <value>Het bestand is herschreven ({0}, {1}), maar een strikte lezer vindt er nog een probleem in. Misschien opent het wel in een viewer die minder streng is.</value>
+  </data>
+  <data name="Repair.WasValid" xml:space="preserve">
+    <value>Dit bestand doorstond de strikte controle al, dus er viel niets te herstellen. Het is toch herschreven ({0}, {1}), wat het kan normaliseren.</value>
+  </data>
+  <data name="Repair.Fixed" xml:space="preserve">
+    <value>Hersteld: een strikte lezer kon het origineel niet openen, maar opent het herschreven bestand wel ({0}, {1}).</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die een PDF herstelt</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De herstelcode kopiëren</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Preview.Repaired" xml:space="preserve">
+    <value>Hersteld bestand</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF-voorbeeld</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Bezig met lezen…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Sleep een PDF hierheen: wat erin zit, verschijnt hier en links.</value>
+  </data>
+</root>

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a PDF here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose a PDF to inspect</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try with a sample</value>
+  </data>
+  <data name="Sample.Damaged" xml:space="preserve">
+    <value>Try with a damaged sample</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>This file cannot be inspected</value>
+  </data>
+  <data name="Error.TooBig" xml:space="preserve">
+    <value>{0} is larger than {1}.</value>
+  </data>
+  <data name="Error.Unreadable" xml:space="preserve">
+    <value>{0}: {1} If the file is only damaged, Repair below may still rewrite it.</value>
+    <comment>{1} is the reader's own message, in English</comment>
+  </data>
+  <data name="Stat.Pages" xml:space="preserve">
+    <value>Pages</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Stat.Version" xml:space="preserve">
+    <value>PDF version</value>
+  </data>
+  <data name="Stat.Images" xml:space="preserve">
+    <value>Images</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="PdfA.NotClaimed" xml:space="preserve">
+    <value>Not claimed</value>
+  </data>
+  <data name="PdfA.Claim" xml:space="preserve">
+    <value>The file's XMP metadata claims {0}. This page does not validate that claim.</value>
+  </data>
+  <data name="Info.Heading" xml:space="preserve">
+    <value>Document information</value>
+  </data>
+  <data name="Info.Empty" xml:space="preserve">
+    <value>No Info field is set.</value>
+  </data>
+  <data name="Fonts.Heading" xml:space="preserve">
+    <value>Fonts</value>
+  </data>
+  <data name="Fonts.Empty" xml:space="preserve">
+    <value>No text font is used.</value>
+  </data>
+  <data name="Sizes.Heading" xml:space="preserve">
+    <value>Page sizes</value>
+  </data>
+  <data name="Sizes.Item" xml:space="preserve">
+    <value>Page {0}: {1}</value>
+  </data>
+  <data name="Sizes.Rotated" xml:space="preserve">
+    <value>{0}, rotated {1}°</value>
+  </data>
+  <data name="Outline.Heading" xml:space="preserve">
+    <value>Bookmarks</value>
+  </data>
+  <data name="Outline.Empty" xml:space="preserve">
+    <value>This file has no bookmark.</value>
+  </data>
+  <data name="Outline.Page" xml:space="preserve">
+    <value>(page {0})</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Text.Heading" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Text.Help" xml:space="preserve">
+    <value>Read in PdfPig's reading order, which is a best effort: columns and tables can come out in another order than you read them.</value>
+  </data>
+  <data name="Text.Extract" xml:space="preserve">
+    <value>Extract the text</value>
+  </data>
+  <data name="Text.ExtractAgain" xml:space="preserve">
+    <value>Extract again</value>
+  </data>
+  <data name="Text.CopyAll" xml:space="preserve">
+    <value>Copy all</value>
+  </data>
+  <data name="Text.CopyAllAria" xml:space="preserve">
+    <value>Copy the text of every page</value>
+  </data>
+  <data name="Text.Download" xml:space="preserve">
+    <value>Download .txt</value>
+  </data>
+  <data name="Text.None" xml:space="preserve">
+    <value>No text was found. A scanned file holds pictures of text, which is not read here (no OCR).</value>
+  </data>
+  <data name="Text.Page" xml:space="preserve">
+    <value>Page {0}</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Repair.Heading" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="Repair.Help" xml:space="preserve">
+    <value>Rewrites the file through MoretusPDF's merger, which reads leniently and writes a clean cross-reference table. Pages, links, bookmarks, named destinations, layers and the Info fields stay. Form fields stay visible but can no longer be filled in, and the XMP metadata, tags and any protection are not carried over.</value>
+  </data>
+  <data name="Repair.Busy" xml:space="preserve">
+    <value>Repairing…</value>
+  </data>
+  <data name="Repair.Button" xml:space="preserve">
+    <value>Repair this file</value>
+  </data>
+  <data name="Repair.FailedTitle" xml:space="preserve">
+    <value>This file cannot be repaired</value>
+  </data>
+  <data name="Repair.Failure" xml:space="preserve">
+    <value>{0} Nothing could be recovered from it.</value>
+    <comment>{0} is the repair's own message, in English</comment>
+  </data>
+  <data name="Repair.Download" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Repair.Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Repair.Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+    <comment>keep: the same word in French</comment>
+  </data>
+  <data name="Repair.Pages.Unknown" xml:space="preserve">
+    <value>its pages</value>
+  </data>
+  <data name="Repair.Size" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
+  <data name="Repair.Invalid" xml:space="preserve">
+    <value>The file was rewritten ({0}, {1}), but a strict reader still finds a problem in it. It may open in a viewer that is more forgiving.</value>
+  </data>
+  <data name="Repair.WasValid" xml:space="preserve">
+    <value>This file already passed the strict check, so nothing needed fixing. It was rewritten anyway ({0}, {1}), which can normalise it.</value>
+  </data>
+  <data name="Repair.Fixed" xml:space="preserve">
+    <value>Fixed: a strict reader could not open the original, and it opens the rewritten file ({0}, {1}).</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code that repairs a PDF</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the repair code</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Preview.Repaired" xml:space="preserve">
+    <value>Repaired file</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF preview</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Reading…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Drop a PDF: what it contains appears here and on the left.</value>
+  </data>
+</root>

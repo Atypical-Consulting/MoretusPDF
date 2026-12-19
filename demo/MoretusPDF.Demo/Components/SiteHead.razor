@@ -1,16 +1,33 @@
-@* A page's title and the head tags search engines and link previews read, kept in step on every in-app navigation.
-   The route's static entry point carries the same tags (written by the publish, Site/Site.targets); boot.js removes
-   those once the app runs, because HeadContent adds tags to the head rather than replacing them. *@
+@* A page's title and the head tags search engines and link previews read, in the page's language (Locale, from the
+   URL), kept in step on every in-app navigation: the route's text in that language, its canonical URL, its URL in
+   every language (hreflang) and its og:locale. The route's static entry point carries the same tags (written by the
+   publish, Site/GenerateSitePages.cs); boot.js removes those once the app runs, because HeadContent adds tags to the
+   head rather than replacing them. It also sets the document's lang, which 404.html (any unknown path) leaves English. *@
+@inject Locale Locale
+@inject IJSRuntime JS
+
 <PageTitle>@PageTitle</PageTitle>
 <HeadContent>
-    <meta name="description" content="@Route.Description" />
-    <link rel="canonical" href="@Route.Url" />
+    <meta name="description" content="@Localized.Description" />
+    <link rel="canonical" href="@Localized.Url" />
+    @foreach (SiteAlternate alternate in Localized.Alternates)
+    {
+        <link rel="alternate" hreflang="@alternate.HrefLang" href="@alternate.Url" />
+    }
+    <meta property="og:locale" content="@Localized.OpenGraphLocale" />
+    @foreach (string locale in Localized.AlternateOpenGraphLocales)
+    {
+        <meta property="og:locale:alternate" content="@locale" />
+    }
     <meta property="og:title" content="@PageTitle" />
-    <meta property="og:description" content="@Route.Description" />
-    <meta property="og:url" content="@Route.Url" />
+    <meta property="og:description" content="@Localized.Description" />
+    <meta property="og:url" content="@Localized.Url" />
 </HeadContent>
 
 @code {
+    private string? _documentLanguage;
+
+    /// <summary>The route, as a <see cref="SiteRoutes"/> property gives it (English); shown in the page's language.</summary>
     [Parameter, EditorRequired]
     public SiteRoute Route { get; set; } = null!;
 
@@ -18,5 +35,16 @@
     [Parameter]
     public string? Title { get; set; }
 
-    private string PageTitle => Title ?? Route.Title;
+    private SiteRoute Localized => Route.For(Locale.Language);
+
+    private string PageTitle => Title ?? Localized.Title;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Locale.Code != _documentLanguage)
+        {
+            _documentLanguage = Locale.Code;
+            await JS.InvokeVoidAsync("document.documentElement.setAttribute", "lang", _documentLanguage);
+        }
+    }
 }

@@ -1,16 +1,20 @@
 @page "/markdown-to-pdf"
+@page "/fr/markdown-to-pdf"
+@page "/nl/markdown-to-pdf"
 @using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Tools
 @implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<MarkdownToPdfPage> Logger
+@inject Locale Locale
+@inject IStringLocalizer<MarkdownToPdfPage> L
 
 <SiteHead Route="SiteRoutes.MarkdownToPdf" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MarkdownToPdf.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.MarkdownToPdf.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MarkdownToPdf.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.MarkdownToPdf.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
@@ -18,25 +22,22 @@
     <div class="min-w-0 space-y-6">
         <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="images-notice">
             <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
-            <p class="text-sm">
-                <strong>Images are not loaded.</strong> Nothing leaves your browser, so a picture such as <code>![logo](https://…)</code> becomes a
-                placeholder with its alt text. Embedded HTML is shown as text.
-            </p>
+            <p class="text-sm">@((MarkupString)L["Images.Notice"].Value)</p>
         </div>
 
         <section aria-labelledby="markdown-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="markdown-heading" class="text-lg font-semibold">
-                    <label for="markdown-input">Markdown</label>
+                    <label for="markdown-input">@L["Markdown.Label"]</label>
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample">
                         <UiIcon Name="sparkle" />
-                        Sample
+                        @L["Sample"]
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="Clear" disabled="@(_markdown.Length == 0)">
                         <UiIcon Name="trash" />
-                        Clear
+                        @L["Clear"]
                     </button>
                 </div>
             </div>
@@ -44,19 +45,19 @@
                       spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="markdown-help"
                       @bind="_markdown" @bind:event="oninput" @bind:after="Changed"></textarea>
             <p id="markdown-help" class="mt-1 flex flex-wrap justify-between gap-x-4 text-xs text-base-content/60">
-                <span>Headings, emphasis, links, lists, quotes, code, tables and rules.</span>
-                <span class="tabular-nums" data-testid="markdown-count">@Formatting.Count(_markdown.Length) of @Formatting.Count(MarkdownDocument.MaxCharacters) characters</span>
+                <span>@L["Markdown.Help"]</span>
+                <span class="tabular-nums" data-testid="markdown-count">@L["Markdown.Count", Locale.Integer(_markdown.Length), Locale.Integer(MarkdownDocument.MaxCharacters)]</span>
             </p>
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" class="text-base font-semibold">Page settings</h2>
+            <h2 id="settings-heading" class="text-base font-semibold">@L["Settings.Heading"]</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <Select T="MarkdownPageSize" Label="Page size" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
+                <Select T="MarkdownPageSize" Label="@L["PageSize.Label"]" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
                     <SelectItem Value="MarkdownPageSize.A4">A4</SelectItem>
                     <SelectItem Value="MarkdownPageSize.Letter">Letter</SelectItem>
                 </Select>
-                <Select T="string" Label="Font" @bind-Value="_options.FontFamily" @bind-Value:after="Changed" name="font">
+                <Select T="string" Label="@L["Font.Label"]" @bind-Value="_options.FontFamily" @bind-Value:after="Changed" name="font">
                     <SelectItem Value="DemoFonts.Roboto">Roboto</SelectItem>
                     <SelectItem Value="DemoFonts.SourceSans3">Source Sans 3</SelectItem>
                 </Select>
@@ -68,14 +69,14 @@
     <section id="markdown-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Preview</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Preview.Heading"]</h2>
                 <span class="badge badge-sm @StatusClass" data-testid="markdown-status">@StatusLabel</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || IsStale ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
                 <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null)">
                     <UiIcon Name="download" />
-                    Download @ResultName
+                    @L["Download", ResultName]
                 </button>
             </div>
         </div>
@@ -83,45 +84,44 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="The PDF could not be made" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_fontsFailed)
             {
-                <ProblemAlert Title="The fonts could not be loaded" Message="@Fonts.Error" Warning="true" />
+                <ProblemAlert Title="@L["Fonts.Title"]" Message="@Fonts.Error" Warning="true" />
             }
             @if (_outcome is { Truncated: true })
             {
-                <ProblemAlert Title="The text is very long" Warning="true">
-                    Only the first part is typeset: a PDF is made from at most @Formatting.Count(MarkdownDocument.MaxCharacters) characters.
+                <ProblemAlert Title="@L["Truncated.Title"]" Warning="true">
+                    @L["Truncated.Text", Locale.Integer(MarkdownDocument.MaxCharacters)]
                 </ProblemAlert>
             }
             @if (_outcome is { ImageCount: > 0 } images)
             {
                 <p class="flex items-center gap-2 text-sm text-base-content/70" data-testid="markdown-images">
                     <UiIcon Name="info" Class="size-4 shrink-0" />
-                    <span>@(images.ImageCount == 1 ? "1 image is" : $"{images.ImageCount} images are") shown as a placeholder with the alt text.</span>
+                    <span>@(images.ImageCount == 1 ? L["Images.One"] : L["Images.Other", Locale.Integer(images.ImageCount)])</span>
                 </p>
             }
         </div>
 
-        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Typesetting…"
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Preview.Busy"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
             <EmptyContent>
                 <UiIcon Name="file" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Type some Markdown: the document appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
             </EmptyContent>
         </PdfPreview>
-        <GenerationStats Result="_result" TimeLabel="Typeset in" />
+        <GenerationStats Result="_result" TimeLabel="@L["Stats.Time"]" />
     </section>
 </div>
 
 <section class="mt-10" aria-labelledby="code-heading">
-    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <h2 id="code-heading" class="text-lg font-semibold">@L["Code.Heading"]</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/70">
-        Markdig parses the text and each block becomes a MoretusPDF element. This sketch follows the page size and font you chose; the tool also
-        maps quotes, tables and nested lists the same way.
+        @L["Code.Lead"]
     </p>
-    <CodePanel Class="mt-3" Source="@_code" FileName="MarkdownToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+    <CodePanel Class="mt-3" Source="@_code" FileName="MarkdownToPdf.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" CodeClass="max-h-96 overflow-y-auto" />
 </section>
 
 @code {
@@ -147,7 +147,7 @@
 
     private bool IsStale => _resultVersion != _version;
 
-    private string StatusLabel => _fontsFailed ? "Fonts missing" : _busy ? "Typesetting" : _result is null ? "Waiting" : IsStale ? "Updating soon" : "Up to date";
+    private string StatusLabel => _fontsFailed ? L["Status.FontsMissing"] : _busy ? L["Status.Typesetting"] : _result is null ? L["Status.Waiting"] : IsStale ? L["Status.UpdatingSoon"] : L["Status.UpToDate"];
 
     private string StatusClass => _fontsFailed ? "badge-error badge-soft" : _result is not null && !IsStale && !_busy ? "badge-success badge-soft" : "badge-warning badge-soft";
 
@@ -297,7 +297,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, ToolId);
-            _error = "MoretusPDF could not typeset this text. Try removing the last thing you added.";
+            _error = L["Error.Text"];
         }
         finally
         {

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Hero.Private" xml:space="preserve">
+    <value>Alles draait hier in je browser: er wordt niets geüpload.</value>
+  </data>
+  <data name="Hero.PrivateDetail" xml:space="preserve">
+    <value>Je factuurgegevens en PDF's blijven op dit apparaat.</value>
+  </data>
+  <data name="Facts.Label" xml:space="preserve">
+    <value>Wat MoretusPDF biedt</value>
+  </data>
+  <data name="Fact.Fluent.Title" xml:space="preserve">
+    <value>Fluent API</value>
+  </data>
+  <data name="Fact.Fluent.Detail" xml:space="preserve">
+    <value>compatibel met QuestPDF-code</value>
+  </data>
+  <data name="Fact.Managed.Title" xml:space="preserve">
+    <value>Volledig managed</value>
+  </data>
+  <data name="Fact.Managed.Detail" xml:space="preserve">
+    <value>geen native bibliotheken mee te leveren</value>
+  </data>
+  <data name="Fact.Deterministic.Title" xml:space="preserve">
+    <value>Deterministisch</value>
+  </data>
+  <data name="Fact.Deterministic.Detail" xml:space="preserve">
+    <value>zelfde invoer, zelfde bytes</value>
+  </data>
+  <data name="Fact.PdfA.Title" xml:space="preserve">
+    <value>PDF/A-2b</value>
+  </data>
+  <data name="Fact.PdfA.Detail" xml:space="preserve">
+    <value>archiefformaat op verzoek</value>
+  </data>
+  <data name="Fact.Merging.Title" xml:space="preserve">
+    <value>Samenvoegen</value>
+  </data>
+  <data name="Fact.Merging.Detail" xml:space="preserve">
+    <value>met bladwijzers, beschadigde bestanden overgeslagen</value>
+  </data>
+  <data name="Fact.Licence.Title" xml:space="preserve">
+    <value>MIT-licentie</value>
+  </data>
+  <data name="Fact.Licence.Detail" xml:space="preserve">
+    <value>vrij voor elk gebruik</value>
+  </data>
+  <data name="Hero.Invoice" xml:space="preserve">
+    <value>Factuur maken</value>
+  </data>
+  <data name="Hero.Gallery" xml:space="preserve">
+    <value>Galerij bekijken</value>
+  </data>
+  <data name="Code.Label" xml:space="preserve">
+    <value>Voorbeeldcode in C#</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Voorbeeldcode kopiëren</value>
+  </data>
+  <data name="Run.Busy" xml:space="preserve">
+    <value>Bezig…</value>
+  </data>
+  <data name="Run.First" xml:space="preserve">
+    <value>Deze code uitvoeren</value>
+  </data>
+  <data name="Run.Again" xml:space="preserve">
+    <value>Opnieuw uitvoeren</value>
+  </data>
+  <data name="Run.Open" xml:space="preserve">
+    <value>PDF openen</value>
+  </data>
+  <data name="Run.Download" xml:space="preserve">
+    <value>Downloaden</value>
+  </data>
+  <data name="Run.Hint" xml:space="preserve">
+    <value>MoretusPDF draait in dit tabblad, zonder server.</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Het voorbeeld kon niet worden uitgevoerd</value>
+  </data>
+  <data name="Error.Message" xml:space="preserve">
+    <value>MoretusPDF kon het voorbeeld niet maken. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+  <data name="Tools.Heading" xml:space="preserve">
+    <value>Hulpmiddelen</value>
+  </data>
+  <data name="Tools.Lead" xml:space="preserve">
+    <value>Handig op zich, en een rondleiding langs wat de bibliotheek kan.</value>
+  </data>
+  <data name="Install.Heading" xml:space="preserve">
+    <value>Gebruik het in je project</value>
+  </data>
+  <data name="Install.Lead" xml:space="preserve">
+    <value>Eén pakket, geen native afhankelijkheden. Het draait overal waar .NET draait: servers, desktop, containers en de browser.</value>
+  </data>
+  <data name="Install.Copy" xml:space="preserve">
+    <value>Installatieopdracht kopiëren</value>
+  </data>
+</root>

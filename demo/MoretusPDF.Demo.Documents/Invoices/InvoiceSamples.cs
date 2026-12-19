@@ -29,6 +29,7 @@ public static class InvoiceSamples
             Email = "hello@vrijdagmarkt.example",
             Iban = "BE68 5390 0754 7034",
             Bic = "GKCCBEBB",
+            CountryCode = "BE",
         },
         Client = new Party
         {
@@ -36,6 +37,7 @@ public static class InvoiceSamples
             AddressLines = "Korenmarkt 7\n9000 Gent\nBelgium",
             VatNumber = "BE 0987.654.394",
             Email = "boekhouding@zeventorens.example",
+            CountryCode = "BE",
         },
         Number = "2026-0142",
         IssueDate = new DateOnly(2026, 12, 18),

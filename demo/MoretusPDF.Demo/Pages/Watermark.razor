@@ -1,4 +1,6 @@
 @page "/watermark"
+@page "/fr/watermark"
+@page "/nl/watermark"
 @using System.Globalization
 @using MoretusPDF.Demo.Documents.Overlay
 @using MoretusPDF.Demo.Documents.Tools
@@ -8,12 +10,14 @@
 @inject Workspace Workspace
 @inject IJSRuntime Js
 @inject ILogger<Watermark> Logger
+@inject Locale Locale
+@inject IStringLocalizer<Watermark> L
 
 <SiteHead Route="SiteRoutes.Watermark" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Watermark.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Watermark.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Watermark.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Watermark.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
@@ -22,18 +26,13 @@
         <div class="alert alert-soft alert-info flex items-start gap-3 text-left" role="note" id="stamp-notice">
             <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
             <div class="space-y-1 text-sm">
-                <p>
-                    A visual signature is only a picture: it is <strong>not a digital signature</strong> and proves nothing about who signed.
-                </p>
-                <p>
-                    The pages are redrawn to stamp them: their text, vectors and images are kept, but <strong>links, form fields and annotations of the
-                    source are not</strong>. Nothing is uploaded.
-                </p>
+                <p>@L["Notice.Signature.Before"] <strong>@L["Notice.Signature.Strong"]</strong> @L["Notice.Signature.After"]</p>
+                <p>@L["Notice.Redraw.Before"] <strong>@L["Notice.Redraw.Strong"]</strong>@L["Notice.Redraw.After"]</p>
             </div>
         </div>
 
         <FileDropZone Accept=".pdf,application/pdf" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="MaxFileBytes"
-                      Title="Drop a PDF here" ButtonLabel="Choose a PDF" AriaLabel="Choose the PDF to stamp" Name="pdf-file"
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="pdf-file"
                       OnFilesAdded="files => { SetSource(files.FirstOrDefault()); }" />
 
         <section aria-labelledby="source-heading">
@@ -43,42 +42,42 @@
                     <FontLoadingHint />
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="UseSample" disabled="@(!Fonts.IsReady)">
                         <UiIcon Name="sparkle" />
-                        Try with a sample PDF
+                        @L["Sample"]
                     </button>
                 </div>
             </div>
             @if (_source is null)
             {
-                <p class="mt-2 text-sm text-base-content/60">No PDF yet.</p>
+                <p class="mt-2 text-sm text-base-content/60">@L["NoSource"]</p>
             }
             else
             {
                 <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="source-info">
                     <span class="min-w-0 truncate font-medium" title="@_source.Name">@_source.Name</span>
-                    <span class="text-base-content/60">@Formatting.Bytes(_source.Size) · @_sourcePages @(_sourcePages == 1 ? "page" : "pages")</span>
+                    <span class="text-base-content/60">@Locale.Bytes(_source.Size) · @(_sourcePages == 1 ? L["Pages.One", Locale.Integer(_sourcePages)] : L["Pages.Other", Locale.Integer(_sourcePages)])</span>
                 </p>
             }
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" class="text-base font-semibold">Stamp</h2>
+            <h2 id="settings-heading" class="text-base font-semibold">@L["Settings"]</h2>
 
-            <div class="join mt-3 w-full" role="radiogroup" aria-label="What to do">
+            <div class="join mt-3 w-full" role="radiogroup" aria-label="@L["Mode.Group"]">
                 <button type="button" role="radio" aria-checked="@(_mode == Mode.Watermark)" id="mode-watermark"
                         class="btn join-item flex-1 @(_mode == Mode.Watermark ? "btn-primary" : "btn-outline")" @onclick="() => SetModeAsync(Mode.Watermark)">
-                    Watermark
+                    @L["Mode.Watermark"]
                 </button>
                 <button type="button" role="radio" aria-checked="@(_mode == Mode.Sign)" id="mode-sign"
                         class="btn join-item flex-1 @(_mode == Mode.Sign ? "btn-primary" : "btn-outline")" @onclick="() => SetModeAsync(Mode.Sign)">
-                    Sign
+                    @L["Mode.Sign"]
                 </button>
             </div>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-                    Pages
+                    @L["PagesLabel"]
                     <input id="pages" name="pages" type="text" class="input input-sm w-full @(PagesError is not null ? "input-error" : null)" autocomplete="off" spellcheck="false"
-                           placeholder="all, or 1-3,5" aria-invalid="@(PagesError is not null ? "true" : null)" aria-describedby="@(PagesError is not null ? "pages-error" : "pages-help")"
+                           placeholder="@L["Pages.Placeholder"]" aria-invalid="@(PagesError is not null ? "true" : null)" aria-describedby="@(PagesError is not null ? "pages-error" : "pages-help")"
                            value="@_pages" @oninput="e => { _pages = e.Value as string ?? string.Empty; Changed(); }" />
                     @if (PagesError is not null)
                     {
@@ -86,21 +85,21 @@
                     }
                     else
                     {
-                        <span id="pages-help" class="text-xs text-base-content/60">Use <code>all</code>, or page numbers and ranges such as <code>1-3,5</code>.</span>
+                        <span id="pages-help" class="text-xs text-base-content/60">@L["Pages.Help.Before"] <code>all</code>@L["Pages.Help.Middle"] <code>1-3,5</code>@L["Pages.Help.After"]</span>
                     }
                 </label>
             </div>
 
             @if (_mode == Mode.Watermark)
             {
-                <div class="join mt-4" role="radiogroup" aria-label="Watermark kind">
+                <div class="join mt-4" role="radiogroup" aria-label="@L["Kind.Group"]">
                     <button type="button" role="radio" aria-checked="@(_watermarkKind == StampKind.Text)" id="kind-text"
                             class="btn btn-sm join-item @(_watermarkKind == StampKind.Text ? "btn-neutral" : "btn-outline")" @onclick="() => SetWatermarkKind(StampKind.Text)">
-                        Text
+                        @L["Kind.Text"]
                     </button>
                     <button type="button" role="radio" aria-checked="@(_watermarkKind == StampKind.Image)" id="kind-image"
                             class="btn btn-sm join-item @(_watermarkKind == StampKind.Image ? "btn-neutral" : "btn-outline")" @onclick="() => SetWatermarkKind(StampKind.Image)">
-                        Image or SVG
+                        @L["Kind.Image"]
                     </button>
                 </div>
 
@@ -108,10 +107,10 @@
                 {
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div class="sm:col-span-2">
-                            <FormText Label="Text" @bind-Value="_text" @bind-Value:after="Changed" Placeholder="CONFIDENTIAL" ErrorText="@TextError" />
+                            <FormText Label="@L["Text"]" @bind-Value="_text" @bind-Value:after="Changed" Placeholder="@L["Text.Default"]" ErrorText="@TextError" />
                         </div>
                         <label class="flex flex-col gap-1 text-sm">
-                            Font size (points)
+                            @L["FontSize"]
                             <input id="font-size" name="font-size" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(SizeError is not null ? "input-error" : null)"
                                    aria-invalid="@(SizeError is not null ? "true" : null)" aria-describedby="@(SizeError is not null ? "font-size-error" : null)"
                                    value="@_sizeText" @oninput="e => { _sizeText = e.Value as string ?? string.Empty; Changed(); }" />
@@ -121,7 +120,7 @@
                             }
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
-                            Angle (degrees, counter-clockwise)
+                            @L["Angle"]
                             <input id="angle" name="angle" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(AngleError is not null ? "input-error" : null)"
                                    aria-invalid="@(AngleError is not null ? "true" : null)" aria-describedby="@(AngleError is not null ? "angle-error" : null)"
                                    value="@_angleText" @oninput="e => { _angleText = e.Value as string ?? string.Empty; Changed(); }" />
@@ -131,31 +130,31 @@
                             }
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
-                            Colour
+                            @L["Colour"]
                             <input id="color" name="color" type="color" class="input input-sm w-full p-1" value="@_color" @oninput="e => { _color = e.Value as string ?? _color; Changed(); }" />
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
-                            <span>Opacity: <span class="tabular-nums" id="opacity-value">@_opacityPercent%</span></span>
+                            <span>@L["Opacity"] <span class="tabular-nums" id="opacity-value">@_opacityPercent%</span></span>
                             <input id="opacity" name="opacity" type="range" min="5" max="100" step="5" class="range range-sm" value="@_opacityPercent"
                                    @oninput="e => { _opacityPercent = int.TryParse(e.Value as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out int percent) ? Math.Clamp(percent, 5, 100) : _opacityPercent; Changed(); }" />
                         </label>
                     </div>
                     <div class="mt-3">
-                        <Switch Label="Tile the text over the page" Color="Color.Primary" @bind-Value="_tiled" @bind-Value:after="Changed" aria-describedby="tile-help" name="tiled" />
-                        <p id="tile-help" class="mt-1 pl-14 text-xs text-base-content/60">Repeats the text in a grid of tiles that stay inside the page. Off, it is stamped once, in the centre.</p>
+                        <Switch Label="@L["Tile"]" Color="Color.Primary" @bind-Value="_tiled" @bind-Value:after="Changed" aria-describedby="tile-help" name="tiled" />
+                        <p id="tile-help" class="mt-1 pl-14 text-xs text-base-content/60">@L["Tile.Help"]</p>
                     </div>
                 }
                 else
                 {
                     <div class="mt-3 space-y-3">
                         <FileDropZone Accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" Multiple="false" MaxFiles="1" FileCount="0" MaxFileBytes="ImageMaxBytes"
-                                      Title="Drop a PNG, JPEG or SVG here" ButtonLabel="Choose an image" AriaLabel="Choose the image to stamp" Name="stamp-image" Icon="image"
+                                      Title="@L["Image.Drop.Title"]" ButtonLabel="@L["Image.Drop.Button"]" AriaLabel="@L["Image.Drop.Aria"]" Name="stamp-image" Icon="image"
                                       OnFilesAdded="files => { SetImage(files.FirstOrDefault()); }" />
                         @if (_image is not null)
                         {
                             <p class="text-sm" data-testid="stamp-image-info">
                                 <span class="font-medium">@_image.Name</span>
-                                <span class="text-base-content/60"> · @Formatting.Bytes(_image.Size)</span>
+                                <span class="text-base-content/60"> · @Locale.Bytes(_image.Size)</span>
                             </p>
                         }
                     </div>
@@ -167,31 +166,31 @@
             }
             else
             {
-                <div class="join mt-4" role="radiogroup" aria-label="Signature kind">
+                <div class="join mt-4" role="radiogroup" aria-label="@L["SignKind.Group"]">
                     <button type="button" role="radio" aria-checked="@(_signKind == StampKind.Image)" id="kind-draw"
                             class="btn btn-sm join-item @(_signKind == StampKind.Image ? "btn-neutral" : "btn-outline")" @onclick="() => SetSignKind(StampKind.Image)">
-                        Draw
+                        @L["SignKind.Draw"]
                     </button>
                     <button type="button" role="radio" aria-checked="@(_signKind == StampKind.TypedSignature)" id="kind-type"
                             class="btn btn-sm join-item @(_signKind == StampKind.TypedSignature ? "btn-neutral" : "btn-outline")" @onclick="() => SetSignKind(StampKind.TypedSignature)">
-                        Type
+                        @L["SignKind.Type"]
                     </button>
                 </div>
 
                 @* The pad stays in the page (hidden when typing) so that a drawing survives a switch. *@
                 <div class="mt-3 space-y-2" hidden="@(_signKind != StampKind.Image)">
-                    <canvas @ref="_pad" id="signature-pad" role="img" aria-label="Signature pad: draw your signature with a mouse, a pen or a finger"
+                    <canvas @ref="_pad" id="signature-pad" role="img" aria-label="@L["Pad.Aria"]"
                             class="block h-44 w-full cursor-crosshair rounded-box border border-dashed border-base-content/30 bg-base-100 sm:h-52"></canvas>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" class="btn btn-sm min-h-11 gap-1.5 sm:min-h-0" id="pad-undo" @onclick="UndoPadAsync" disabled="@(_strokes == 0)">
                             <UiIcon Name="rotate-left" />
-                            Undo
+                            @L["Undo"]
                         </button>
                         <button type="button" class="btn btn-sm min-h-11 gap-1.5 sm:min-h-0" id="pad-clear" @onclick="ClearPadAsync" disabled="@(_strokes == 0)">
                             <UiIcon Name="trash" />
-                            Clear
+                            @L["Clear"]
                         </button>
-                        <p class="text-xs text-base-content/60" id="pad-help" role="status">@(_strokes == 0 ? "Draw your signature above." : $"{_strokes} {(_strokes == 1 ? "stroke" : "strokes")}.")</p>
+                        <p class="text-xs text-base-content/60" id="pad-help" role="status">@(_strokes == 0 ? L["Pad.Empty"] : _strokes == 1 ? L["Strokes.One", Locale.Integer(_strokes)] : L["Strokes.Other", Locale.Integer(_strokes)])</p>
                     </div>
                 </div>
 
@@ -199,10 +198,10 @@
                 {
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div class="sm:col-span-2">
-                            <FormText Label="Your signature" @bind-Value="_signature" @bind-Value:after="Changed" Placeholder="Jane Doe" ErrorText="@SignatureError" />
+                            <FormText Label="@L["Signature"]" @bind-Value="_signature" @bind-Value:after="Changed" Placeholder="@L["Signature.Placeholder"]" ErrorText="@SignatureError" />
                         </div>
                         <label class="flex flex-col gap-1 text-sm">
-                            Font size (points)
+                            @L["FontSize"]
                             <input id="signature-size" name="signature-size" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(SignatureSizeError is not null ? "input-error" : null)"
                                    aria-invalid="@(SignatureSizeError is not null ? "true" : null)" aria-describedby="@(SignatureSizeError is not null ? "signature-size-error" : null)"
                                    value="@_signatureSizeText" @oninput="e => { _signatureSizeText = e.Value as string ?? string.Empty; Changed(); }" />
@@ -212,12 +211,12 @@
                             }
                         </label>
                         <label class="flex flex-col gap-1 text-sm">
-                            Ink
+                            @L["Ink"]
                             <input id="signature-color" name="signature-color" type="color" class="input input-sm w-full p-1" value="@_signatureColor"
                                    @oninput="e => { _signatureColor = e.Value as string ?? _signatureColor; Changed(); }" />
                         </label>
                     </div>
-                    <p class="mt-3 rounded-box bg-base-200 px-4 py-3 text-center text-3xl italic" style="color: @_signatureColor" aria-hidden="true" id="signature-preview">@(string.IsNullOrWhiteSpace(_signature) ? "Your signature" : _signature)</p>
+                    <p class="mt-3 rounded-box bg-base-200 px-4 py-3 text-center text-3xl italic" style="color: @_signatureColor" aria-hidden="true" id="signature-preview">@(string.IsNullOrWhiteSpace(_signature) ? L["Signature"] : _signature)</p>
                 }
 
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -234,21 +233,21 @@
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                        <span>Stamping…</span>
+                        <span>@L["Busy"]</span>
                     }
                     else
                     {
                         <UiIcon Name="stamp" />
-                        <span>@(_mode == Mode.Sign ? "Add the signature" : "Add the watermark")</span>
+                        <span>@(_mode == Mode.Sign ? L["Apply.Sign"] : L["Apply.Watermark"])</span>
                     }
                 </button>
-                <p id="stamp-help" class="text-xs text-base-content/60">@(Blocker ?? "The stamp is drawn over the selected pages.")</p>
+                <p id="stamp-help" class="text-xs text-base-content/60">@(Blocker ?? L["Help.Ready"])</p>
             </div>
         </section>
 
         <section aria-labelledby="code-heading">
-            <h2 id="code-heading" class="mb-2 text-lg font-semibold">The C# behind it</h2>
-            <CodePanel Source="@CodeSource" FileName="StampPages.cs" AriaLabel="C# code that stamps the pages" CopyLabel="Copy the stamping code" CodeClass="max-h-96" />
+            <h2 id="code-heading" class="mb-2 text-lg font-semibold">@L["Code.Heading"]</h2>
+            <CodePanel Source="@CodeSource" FileName="StampPages.cs" AriaLabel="@L["Code.Aria"]" CopyLabel="@L["Code.Copy"]" CodeClass="max-h-96" />
         </section>
     </div>
 
@@ -256,17 +255,17 @@
     <section id="watermark-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Result"]</h2>
                 @if (_result is not null && _resultVersion != _version)
                 {
-                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: stamp again</span>
+                    <span class="badge badge-sm badge-warning badge-soft">@L["Stale"]</span>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(OutputName, _result.Pdf, ToolCatalog.Pdf))" />
                 <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
                     <UiIcon Name="download" />
-                    Download
+                    @L["Download"]
                 </button>
             </div>
         </div>
@@ -279,18 +278,18 @@
             {
                 <p class="flex items-center gap-2 text-sm">
                     <UiIcon Name="check" Class="size-4 text-success" />
-                    <span>Stamped @_stamped @(_stamped == 1 ? "page" : "pages") of @_result.PageCount: @OutputName</span>
+                    <span>@(_stamped == 1 ? L["Summary.One", Locale.Integer(_stamped), Locale.Integer(_result.PageCount), OutputName] : L["Summary.Other", Locale.Integer(_stamped), Locale.Integer(_result.PageCount), OutputName])</span>
                 </p>
             }
         </div>
-        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="Stamped PDF preview" BusyLabel="Stamping…"
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Busy"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
             <EmptyContent>
                 <UiIcon Name="stamp" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Add a PDF, set the stamp and press the button: the result appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Empty"]</p>
             </EmptyContent>
         </PdfPreview>
-        <GenerationStats Result="_result" TimeLabel="Stamped in" />
+        <GenerationStats Result="_result" TimeLabel="@L["Time"]" />
     </section>
 </div>
 
@@ -311,7 +310,7 @@
     private WorkFile? _source;
     private int _sourcePages;
     private string _pages = "all";
-    private string _text = "CONFIDENTIAL";
+    private string _text = string.Empty;
     private string _sizeText = "72";
     private string _angleText = "45";
     private string _color = "#808080";
@@ -328,7 +327,7 @@
     private int _resultVersion;
     private int _stamped;
     private GenerationResult? _result;
-    private string _errorTitle = "Nothing could be stamped";
+    private string _errorTitle = string.Empty;
     private string? _error;
 
     // The signature pad (js/signaturepad.js), loaded when the Sign mode is first shown.
@@ -364,17 +363,17 @@
         }
     }
 
-    private string? TextError => _text.Length > StampOptions.MaxTextLength ? "Use at most 100 characters." : null;
+    private string? TextError => _text.Length > StampOptions.MaxTextLength ? L["Error.TextLength"].Value : null;
 
-    private string? SignatureError => _signature.Length > StampOptions.MaxTextLength ? "Use at most 100 characters." : null;
+    private string? SignatureError => _signature.Length > StampOptions.MaxTextLength ? L["Error.TextLength"].Value : null;
 
-    private string? SizeError => Number(_sizeText) is float size && size is >= StampOptions.MinFontSize and <= StampOptions.MaxFontSize ? null : "Enter a size from 6 to 300 points.";
+    private string? SizeError => Number(_sizeText) is float size && size is >= StampOptions.MinFontSize and <= StampOptions.MaxFontSize ? null : L["Error.Size"].Value;
 
-    private string? SignatureSizeError => Number(_signatureSizeText) is float size && size is >= StampOptions.MinFontSize and <= 120 ? null : "Enter a size from 6 to 120 points.";
+    private string? SignatureSizeError => Number(_signatureSizeText) is float size && size is >= StampOptions.MinFontSize and <= 120 ? null : L["Error.SignatureSize"].Value;
 
-    private string? AngleError => Number(_angleText) is float angle && Math.Abs(angle) <= 360 ? null : "Enter an angle from -360 to 360 degrees.";
+    private string? AngleError => Number(_angleText) is float angle && Math.Abs(angle) <= 360 ? null : L["Error.Angle"].Value;
 
-    private string? WidthError => Number(_widthText) is float width && width is >= StampOptions.MinWidth and <= StampOptions.MaxWidth ? null : "Enter a width from 20 to 600 points.";
+    private string? WidthError => Number(_widthText) is float width && width is >= StampOptions.MinWidth and <= StampOptions.MaxWidth ? null : L["Error.Width"].Value;
 
     private static float? Number(string text) =>
         float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) && float.IsFinite(value) ? value : null;
@@ -386,19 +385,19 @@
         {
             if (_source is null)
             {
-                return "Add a PDF to stamp.";
+                return L["Blocker.NoSource"];
             }
 
             if (PagesError is not null)
             {
-                return "Fix the pages first.";
+                return L["Blocker.Pages"];
             }
 
             return _mode == Mode.Watermark
                 ? WatermarkBlocker
                 : _signKind == StampKind.Image
-                    ? (_strokes == 0 ? "Draw your signature first." : WidthError is not null ? "Fix the width first." : null)
-                    : (string.IsNullOrWhiteSpace(_signature) ? "Type your signature first." : SignatureError is not null || SignatureSizeError is not null ? "Fix the highlighted field first." : null);
+                    ? (_strokes == 0 ? L["Blocker.Draw"].Value : WidthError is not null ? L["Blocker.Width"].Value : null)
+                    : (string.IsNullOrWhiteSpace(_signature) ? L["Blocker.Type"].Value : SignatureError is not null || SignatureSizeError is not null ? L["Help.FixField"].Value : null);
         }
     }
 
@@ -408,11 +407,11 @@
         {
             if (_watermarkKind == StampKind.Image)
             {
-                return _image is null ? "Choose an image first." : WidthError is not null ? "Fix the width first." : null;
+                return _image is null ? L["Blocker.Image"].Value : WidthError is not null ? L["Blocker.Width"].Value : null;
             }
 
-            return string.IsNullOrWhiteSpace(_text) ? "Type the watermark text first."
-                : TextError is not null || SizeError is not null || AngleError is not null ? "Fix the highlighted field first." : null;
+            return string.IsNullOrWhiteSpace(_text) ? L["Blocker.Text"].Value
+                : TextError is not null || SizeError is not null || AngleError is not null ? L["Help.FixField"].Value : null;
         }
     }
 
@@ -466,6 +465,8 @@
     // A result another tool sent here ("Continue with..."): it is the PDF to stamp, no download needed.
     protected override void OnInitialized()
     {
+        // The default watermark is sample text in the interface language; it is printed in the PDF and the visitor edits it.
+        _text = L["Text.Default"];
         Fonts.Changed += OnFontsChanged;
         SetSource(Workspace.Receive(ToolId).FirstOrDefault());
     }
@@ -550,8 +551,8 @@
             AppLog.GenerationFailed(Logger, exception, "stamp (read)");
             _source = null;
             _result = null;
-            _errorTitle = "This file cannot be read";
-            _error = $"{file.Name}: {exception.Message} It may be damaged or protected by a password.";
+            _errorTitle = L["Error.Title.Read"];
+            _error = L["Error.Read", file.Name, exception.Message];
         }
 
         Changed();
@@ -568,8 +569,8 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "sample file");
-            _errorTitle = "Nothing could be stamped";
-            _error = "The sample PDF could not be generated. Reload the page and try again.";
+            _errorTitle = L["Error.Title.Default"];
+            _error = L["Error.SampleFailed"];
         }
     }
 
@@ -591,8 +592,8 @@
             {
                 AppLog.GenerationFailed(Logger, exception, "signature pad");
                 _padRequested = false;
-                _errorTitle = "The signature pad did not start";
-                _error = "Reload the page, or type your signature instead.";
+                _errorTitle = L["Error.Title.Pad"];
+                _error = L["Error.Pad"];
                 StateHasChanged();
             }
         }
@@ -641,8 +642,8 @@
                 png = _padHandle is null ? null : await _padHandle.InvokeAsync<byte[]?>("toPng");
                 if (png is null)
                 {
-                    _errorTitle = "Nothing to sign with";
-                    _error = "The pad is empty: draw your signature first.";
+                    _errorTitle = L["Error.Title.Empty"];
+                    _error = L["Error.Empty"];
                     _busy = false;
                     return;
                 }
@@ -651,8 +652,8 @@
         catch (JSException exception)
         {
             AppLog.GenerationFailed(Logger, exception, "signature pad (read)");
-            _errorTitle = "The signature could not be read";
-            _error = "The signature pad did not answer. Clear it and draw again.";
+            _errorTitle = L["Error.Title.PadRead"];
+            _error = L["Error.PadRead"];
             _busy = false;
             return;
         }
@@ -671,7 +672,7 @@
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or NotSupportedException)
         {
             AppLog.GenerationFailed(Logger, exception, "stamp");
-            _errorTitle = "This could not be stamped";
+            _errorTitle = L["Error.Title.Stamp"];
             _error = exception.Message;
             _result = null;
         }
@@ -680,8 +681,8 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "stamp");
-            _errorTitle = "Nothing could be stamped";
-            _error = "MoretusPDF could not stamp this PDF. Try another file.";
+            _errorTitle = L["Error.Title.Default"];
+            _error = L["Error.Failed"];
             _result = null;
         }
         finally

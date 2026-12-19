@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Category.Create" xml:space="preserve">
+    <value>Create</value>
+    <comment>dynamic: built from the category id</comment>
+  </data>
+  <data name="Category.Organize" xml:space="preserve">
+    <value>Organize</value>
+    <comment>dynamic: built from the category id</comment>
+  </data>
+  <data name="Category.Edit" xml:space="preserve">
+    <value>Edit</value>
+    <comment>dynamic: built from the category id</comment>
+  </data>
+  <data name="Category.Learn" xml:space="preserve">
+    <value>Learn</value>
+    <comment>dynamic: built from the category id</comment>
+  </data>
+  <data name="Invoice.Title" xml:space="preserve">
+    <value>Invoice</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Invoice.Description" xml:space="preserve">
+    <value>Fill in a form and watch the PDF update as you type. VAT per rate, three languages, your logo. The draft stays in this browser.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Invoice.Action" xml:space="preserve">
+    <value>Create an invoice</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Invoice.Keywords" xml:space="preserve">
+    <value>bill,receipt,quote,vat,form,logo,billing</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="ImagesToPdf.Title" xml:space="preserve">
+    <value>Images to PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="ImagesToPdf.Description" xml:space="preserve">
+    <value>Turn PNG, JPEG and SVG files into one PDF, one image per page. Choose the page size, margin and fit; SVG stays vector.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="ImagesToPdf.Action" xml:space="preserve">
+    <value>Convert images</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="ImagesToPdf.Keywords" xml:space="preserve">
+    <value>photo,picture,scan,png,jpeg,jpg,svg,convert,vector,logo</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="CsvToPdf.Title" xml:space="preserve">
+    <value>CSV to PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="CsvToPdf.Description" xml:space="preserve">
+    <value>Turn pasted or dropped CSV into a clean PDF table: delimiter detected, numbers right-aligned, the header repeated on every page.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="CsvToPdf.Action" xml:space="preserve">
+    <value>Convert a CSV</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="CsvToPdf.Keywords" xml:space="preserve">
+    <value>table,spreadsheet,excel,data,tsv,comma,semicolon,rows,columns,convert</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Labels.Title" xml:space="preserve">
+    <value>Labels and QR codes</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Labels.Description" xml:space="preserve">
+    <value>Print address, product or shelf labels on A4 sheet stock, from a CSV or a list, with an optional QR code on each. Nothing is uploaded.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Labels.Action" xml:space="preserve">
+    <value>Make labels</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Labels.Keywords" xml:space="preserve">
+    <value>label,labels,qr,qr code,avery,herma,sticker,address,shelf,barcode,sheet,csv</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MailMerge.Title" xml:space="preserve">
+    <value>Mail merge</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MailMerge.Description" xml:space="preserve">
+    <value>Make personalised letters or certificates from a CSV: write the text with {column} fields and get one PDF, or a ZIP of one PDF per person.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MailMerge.Action" xml:space="preserve">
+    <value>Merge a CSV</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MailMerge.Keywords" xml:space="preserve">
+    <value>letters,certificates,invitations,personalise,template,batch,csv,zip,names,bulk,fields</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MarkdownToPdf.Title" xml:space="preserve">
+    <value>Markdown to PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MarkdownToPdf.Description" xml:space="preserve">
+    <value>Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MarkdownToPdf.Action" xml:space="preserve">
+    <value>Write Markdown</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="MarkdownToPdf.Keywords" xml:space="preserve">
+    <value>md,text,document,write,convert,readme,notes,table,heading,code</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Merge.Title" xml:space="preserve">
+    <value>Merge PDFs</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Merge.Description" xml:space="preserve">
+    <value>Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Merge.Action" xml:space="preserve">
+    <value>Merge files</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Merge.Keywords" xml:space="preserve">
+    <value>combine,join,append,concatenate,bookmarks,cover page</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Organize.Title" xml:space="preserve">
+    <value>Organize pages</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Organize.Description" xml:space="preserve">
+    <value>Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Organize.Action" xml:space="preserve">
+    <value>Organize pages</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Organize.Keywords" xml:space="preserve">
+    <value>reorder,rotate,delete,remove,extract,split,pages,sort,zip,thumbnails</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Inspect.Title" xml:space="preserve">
+    <value>Inspect PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Inspect.Description" xml:space="preserve">
+    <value>See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Inspect.Action" xml:space="preserve">
+    <value>Inspect a file</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Inspect.Keywords" xml:space="preserve">
+    <value>info,metadata,text,extract,repair,fix,damaged,fonts,properties,pdf/a</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageLayout.Title" xml:space="preserve">
+    <value>Page layout</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageLayout.Description" xml:space="preserve">
+    <value>Print-ready layouts: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. Vector pages stay sharp.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageLayout.Action" xml:space="preserve">
+    <value>Lay out pages</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageLayout.Keywords" xml:space="preserve">
+    <value>n-up,booklet,imposition,print,a4,letter,pages per sheet,fit,resize,paper</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Metadata.Title" xml:space="preserve">
+    <value>Metadata</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Metadata.Description" xml:space="preserve">
+    <value>Read a PDF's title, author, keywords and dates, edit them or strip them all. Pages, links and bookmarks are untouched.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Metadata.Action" xml:space="preserve">
+    <value>Edit metadata</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Metadata.Keywords" xml:space="preserve">
+    <value>author,title,keywords,properties,info,strip,privacy,xmp,producer,clean</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageNumbers.Title" xml:space="preserve">
+    <value>Page numbers</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageNumbers.Description" xml:space="preserve">
+    <value>Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageNumbers.Action" xml:space="preserve">
+    <value>Number pages</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="PageNumbers.Keywords" xml:space="preserve">
+    <value>pagination,header,footer,stamp,number pages,paginate</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Watermark.Title" xml:space="preserve">
+    <value>Watermark and sign</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Watermark.Description" xml:space="preserve">
+    <value>Stamp a text watermark, an image or a signature, drawn or typed, on the pages you choose. A visual signature, not a digital one.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Watermark.Action" xml:space="preserve">
+    <value>Watermark or sign</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Watermark.Keywords" xml:space="preserve">
+    <value>sign,signature,stamp,draft,confidential,logo,seal,image</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Title" xml:space="preserve">
+    <value>Protect PDF</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Description" xml:space="preserve">
+    <value>Add a password and restrictions to a PDF with AES-256. Nothing is uploaded: the file is encrypted in this browser.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Action" xml:space="preserve">
+    <value>Protect a file</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Protect.Keywords" xml:space="preserve">
+    <value>password,encrypt,lock,secure,aes,restrict,permissions,print,copy</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Gallery.Title" xml:space="preserve">
+    <value>Gallery</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Gallery.Description" xml:space="preserve">
+    <value>Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Gallery.Action" xml:space="preserve">
+    <value>See the samples</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+  <data name="Gallery.Keywords" xml:space="preserve">
+    <value>samples,examples,code,source,typography,svg,pdf/a,table of contents</value>
+    <comment>dynamic: built from the tool's key (ToolInfo.Key)</comment>
+  </data>
+</root>

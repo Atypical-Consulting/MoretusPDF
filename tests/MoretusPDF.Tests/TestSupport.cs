@@ -91,6 +91,25 @@ internal static class Assets
     /// and still ending in .pdf, because Ubuntu's AppArmor profile lets qpdf open only *.pdf files.
     /// </summary>
     public static string Pending(string path) => System.IO.Path.ChangeExtension(path, $"{Environment.ProcessId}.invalid.pdf");
+
+    /// <summary>
+    /// Saves an encrypted PDF and validates it: <c>qpdf --check</c> with <paramref name="password"/>, then the
+    /// <c>qpdf --decrypt</c> result through <see cref="PdfValidation"/> (saved as <c>name.decrypted.pdf</c>, so
+    /// qpdf checks it too). Returns the decrypted bytes. Without qpdf the test is skipped (fails when
+    /// MORETUS_REQUIRE_QPDF=1).
+    /// </summary>
+    public static byte[] SaveEncrypted(string name, byte[] pdf, string password)
+    {
+        Directory.CreateDirectory(OutputDirectory);
+        string path = System.IO.Path.Combine(OutputDirectory, name);
+        string pending = Pending(path);
+        File.WriteAllBytes(pending, pdf);
+        PdfValidation.QpdfCheck(pending, password);
+        byte[] decrypted = PdfValidation.QpdfDecrypt(pending, password);
+        MoveOver(pending, path);
+        Save(System.IO.Path.ChangeExtension(name, "decrypted.pdf"), decrypted);
+        return decrypted;
+    }
 }
 
 /// <summary>

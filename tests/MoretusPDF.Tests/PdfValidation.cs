@@ -723,6 +723,137 @@ internal static partial class PdfValidation
     /// <summary>The qpdf executable on PATH, or null.</summary>
     public static string? QpdfPath { get; } = FindOnPath(OperatingSystem.IsWindows() ? "qpdf.exe" : "qpdf");
 
+    /// <summary>
+    /// The attachment keys <c>qpdf --list-attachments</c> reports for the file at <paramref name="path"/>, in its order.
+    /// Without qpdf the test is skipped, or fails when MORETUS_REQUIRE_QPDF=1.
+    /// </summary>
+    public static IReadOnlyList<string> QpdfAttachmentKeys(string path, string? password = null)
+    {
+        byte[] stdout = RunQpdfTool(path, password, "--list-attachments");
+
+        // One "key -> obj,gen" line per attachment.
+        return [.. Encoding.UTF8.GetString(stdout)
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line[..line.LastIndexOf(" -> ", StringComparison.Ordinal)])];
+    }
+
+    /// <summary>
+    /// The decoded bytes of one attachment, as <c>qpdf --show-attachment=key</c> writes them. Without qpdf the test is
+    /// skipped, or fails when MORETUS_REQUIRE_QPDF=1.
+    /// </summary>
+    public static byte[] QpdfAttachment(string path, string key, string? password = null) => RunQpdfTool(path, password, $"--show-attachment={key}");
+
+    /// <summary>
+    /// Runs qpdf with one option (and the <paramref name="password"/> of an encrypted file, if any) on a .pdf file and
+    /// returns its raw standard output; a non-zero exit code fails the test.
+    /// </summary>
+    private static byte[] RunQpdfTool(string path, string? password, string option)
+    {
+        if (!path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("qpdf is only run on files ending in .pdf.", nameof(path));
+        }
+
+        if (QpdfPath is not string qpdf)
+        {
+            const string message = "qpdf is not on PATH";
+            if (Environment.GetEnvironmentVariable("MORETUS_REQUIRE_QPDF") == "1")
+            {
+                Assert.Fail($"{message} (MORETUS_REQUIRE_QPDF=1)");
+            }
+
+            Assert.Skip(message);
+            return [];
+        }
+
+        ProcessStartInfo start = new(qpdf) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        if (password is not null)
+        {
+            start.ArgumentList.Add($"--password={password}");
+        }
+
+        start.ArgumentList.Add(option);
+        start.ArgumentList.Add(path);
+        using Process process = Process.Start(start)!;
+        Task<byte[]> stdout = ReadAllBytesAsync(process.StandardOutput.BaseStream);
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
+        {
+            process.Kill();
+            Assert.Fail($"qpdf {option} timed out");
+        }
+
+        Assert.True(process.ExitCode == 0, $"qpdf {option} exit code {process.ExitCode}: {stderr.Result.Trim()}");
+        return stdout.Result;
+
+        static async Task<byte[]> ReadAllBytesAsync(Stream stream)
+        {
+            using MemoryStream buffer = new();
+            await stream.CopyToAsync(buffer).ConfigureAwait(false);
+            return buffer.ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Runs qpdf with <paramref name="arguments"/>: its exit code and its output (stdout, then stderr). Without qpdf
+    /// the test is skipped, or fails when MORETUS_REQUIRE_QPDF=1, as CI sets it.
+    /// </summary>
+    public static (int ExitCode, string Output) Qpdf(params string[] arguments)
+    {
+        if (QpdfPath is not string qpdf)
+        {
+            Assert.SkipWhen(Environment.GetEnvironmentVariable("MORETUS_REQUIRE_QPDF") != "1", "qpdf is not on PATH");
+            Assert.Fail("qpdf is required (MORETUS_REQUIRE_QPDF=1) but is not on PATH");
+            return default;
+        }
+
+        ProcessStartInfo start = new(qpdf) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (string argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using Process process = Process.Start(start)!;
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        Assert.True(process.WaitForExit(TimeSpan.FromMinutes(1)), "qpdf timed out");
+        return (process.ExitCode, stdout.Result + stderr.Result);
+    }
+
+    /// <summary><c>qpdf --check --password=…</c> on an encrypted file: fails on an error or a warning.</summary>
+    public static void QpdfCheck(string path, string password)
+    {
+        (int exitCode, string output) = Qpdf("--check", $"--password={password}", path);
+        Assert.True(exitCode == 0 && !output.Contains("WARNING", StringComparison.Ordinal), $"qpdf --check exit code {exitCode}: {output.Trim()}");
+    }
+
+    /// <summary>The exit code of <c>qpdf --requires-password</c>: 0 when a password is needed, 2 when not encrypted, 3 when encrypted without one.</summary>
+    public static int QpdfRequiresPassword(string path) => Qpdf("--requires-password", path).ExitCode;
+
+    /// <summary>The output of <c>qpdf --show-encryption --password=…</c>.</summary>
+    public static string QpdfShowEncryption(string path, string password)
+    {
+        (int exitCode, string output) = Qpdf("--show-encryption", $"--password={password}", path);
+        Assert.True(exitCode == 0, $"qpdf --show-encryption exit code {exitCode}: {output.Trim()}");
+        return output;
+    }
+
+    /// <summary>The bytes of <c>qpdf --decrypt --password=…</c>, written next to <paramref name="path"/> and then removed.</summary>
+    public static byte[] QpdfDecrypt(string path, string password)
+    {
+        string decrypted = System.IO.Path.ChangeExtension(path, $"{Environment.ProcessId}.{Guid.NewGuid():N}.decrypted.pdf");
+        try
+        {
+            (int exitCode, string output) = Qpdf("--decrypt", $"--password={password}", path, decrypted);
+            Assert.True(exitCode == 0, $"qpdf --decrypt exit code {exitCode}: {output.Trim()}");
+            return File.ReadAllBytes(decrypted);
+        }
+        finally
+        {
+            File.Delete(decrypted);
+        }
+    }
+
     private static string? FindOnPath(string executable) =>
         (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)

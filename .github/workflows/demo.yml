@@ -42,6 +42,45 @@ jobs:
       - run: dotnet build demo/MoretusPDF.Demo.slnx -c Release
       - run: dotnet test --solution demo/MoretusPDF.Demo.slnx -c Release --no-build
 
+      # The tests check the Factur-X invoice's structure; Mustang, the reference ZUGFeRD/Factur-X validator, checks the
+      # rest: PDF/A-3b (veraPDF inside), the XML schema and the EN 16931 and Factur-X business rules. The jar is pinned
+      # by version and checksum. Its exit code alone does not prove the file valid, so every <summary> of the report
+      # (the PDF part, the XML part and the overall one) must say "valid".
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Validate the Factur-X invoice (Mustang)
+        env:
+          MUSTANG_VERSION: 2.27.0
+          MUSTANG_SHA256: 731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70
+        run: |
+          dir="$RUNNER_TEMP/mustang"
+          mkdir -p "$dir"
+          jar="$dir/Mustang-CLI-$MUSTANG_VERSION.jar"
+          curl -fsSL --retry 3 -o "$jar" "https://github.com/ZUGFeRD/mustangproject/releases/download/core-$MUSTANG_VERSION/Mustang-CLI-$MUSTANG_VERSION.jar"
+          echo "$MUSTANG_SHA256  $jar" | sha256sum -c -
+          invoice="$MORETUS_TEST_OUTPUT/facturx-basic.pdf"
+          test -f "$invoice" || { echo "::error::the demo tests did not write $invoice"; exit 1; }
+          report="$dir/mustang.xml"
+          status=0
+          java -jar "$jar" --no-notices --disable-file-logging --action validate --source "$invoice" > "$report" || status=$?
+          summaries=$(grep -o '<summary status="[^"]*"' "$report" || true)
+          if [ "$status" -ne 0 ] || [ -z "$summaries" ] || grep -qv '"valid"$' <<< "$summaries"; then
+            echo "::error::Mustang does not find facturx-basic.pdf a valid Factur-X invoice (exit code $status, summaries: $(tr '\n' ' ' <<< "$summaries")); see the mustang-report artifact"
+            exit 1
+          fi
+          echo "Mustang: facturx-basic.pdf is a valid Factur-X invoice ($(grep -c '<summary status="valid"' "$report") summaries valid)"
+
+      - name: Upload the Mustang report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mustang-report
+          path: ${{ runner.temp }}/mustang/mustang.xml
+          if-no-files-found: ignore
+
       # SourceBranch names the branch in the site's footer ("main · <commit>"); a pull request gives its head branch.
       # Passed through env, never interpolated into the script: a branch name is untrusted input.
       - name: Publish
@@ -49,19 +88,20 @@ jobs:
           SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish "-p:SourceBranch=$SOURCE_BRANCH"
 
-      # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route (invoice.html is
-      # served for /MoretusPDF/invoice) and 404.html, which Pages serves for any other path, so a reload on a
-      # deep link such as /MoretusPDF/gallery/typography still boots the app.
+      # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route and language
+      # (invoice.html is served for /MoretusPDF/invoice, fr/invoice.html for /MoretusPDF/fr/invoice) and 404.html,
+      # which Pages serves for any other path, so a reload on a deep link such as /MoretusPDF/gallery/typography
+      # still boots the app.
       - name: Prepare the site for GitHub Pages
         run: |
           site=publish/wwwroot
-          for page in "$site"/*.html; do
+          for page in "$site"/*.html "$site"/fr/*.html "$site"/nl/*.html; do
             sed -i 's|<base href="/" />|<base href="/MoretusPDF/" />|' "$page"
             grep -q '<base href="/MoretusPDF/" />' "$page" || { echo "::error::base href was not rewritten in $page"; exit 1; }
           done
           touch "$site/.nojekyll"
-          if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
-            echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
+          if ! { test -f "$site/404.html" && test -f "$site/fr/index.html" && test -f "$site/nl/index.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
+            echo "::error::the site is missing 404.html, fr/index.html, nl/index.html, .nojekyll or the Blazor framework"; exit 1
           fi
           # The offline cache: the published worker (versioned, not the development stand-in) and its manifest.
           if ! { grep -q '^/\* Manifest version: ' "$site/service-worker.js" && grep -q 'killSwitch' "$site/service-worker.js" && test -f "$site/service-worker-assets.js" && test -f "$site/manifest.webmanifest"; }; then

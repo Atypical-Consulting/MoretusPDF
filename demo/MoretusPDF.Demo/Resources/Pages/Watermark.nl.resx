@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Notice.Signature.Before" xml:space="preserve">
+    <value>Een visuele handtekening is alleen een afbeelding: het is</value>
+  </data>
+  <data name="Notice.Signature.Strong" xml:space="preserve">
+    <value>geen digitale handtekening</value>
+  </data>
+  <data name="Notice.Signature.After" xml:space="preserve">
+    <value>en bewijst niets over wie er tekende.</value>
+  </data>
+  <data name="Notice.Redraw.Before" xml:space="preserve">
+    <value>De pagina's worden opnieuw getekend om ze te stempelen: tekst, vectoren en afbeeldingen blijven behouden, maar</value>
+  </data>
+  <data name="Notice.Redraw.Strong" xml:space="preserve">
+    <value>links, formuliervelden en annotaties van de bron niet</value>
+  </data>
+  <data name="Notice.Redraw.After" xml:space="preserve">
+    <value>. Er wordt niets geüpload.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een PDF hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Kies een PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Kies de PDF om te stempelen</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld-PDF</value>
+  </data>
+  <data name="NoSource" xml:space="preserve">
+    <value>Nog geen PDF.</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Stempel</value>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>Wat wil je doen</value>
+  </data>
+  <data name="Mode.Watermark" xml:space="preserve">
+    <value>Watermerk</value>
+  </data>
+  <data name="Mode.Sign" xml:space="preserve">
+    <value>Ondertekenen</value>
+  </data>
+  <data name="PagesLabel" xml:space="preserve">
+    <value>Pagina's</value>
+  </data>
+  <data name="Pages.Placeholder" xml:space="preserve">
+    <value>all, of 1-3,5</value>
+  </data>
+  <data name="Pages.Help.Before" xml:space="preserve">
+    <value>Gebruik</value>
+  </data>
+  <data name="Pages.Help.Middle" xml:space="preserve">
+    <value>, of paginanummers en reeksen zoals</value>
+  </data>
+  <data name="Pages.Help.After" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="Kind.Group" xml:space="preserve">
+    <value>Soort watermerk</value>
+  </data>
+  <data name="Kind.Text" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="Kind.Image" xml:space="preserve">
+    <value>Afbeelding of SVG</value>
+  </data>
+  <data name="Text" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="Text.Default" xml:space="preserve">
+    <value>VERTROUWELIJK</value>
+  </data>
+  <data name="FontSize" xml:space="preserve">
+    <value>Lettergrootte (punten)</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Hoek (graden, tegen de klok in)</value>
+  </data>
+  <data name="Colour" xml:space="preserve">
+    <value>Kleur</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Dekking:</value>
+  </data>
+  <data name="Tile" xml:space="preserve">
+    <value>De tekst over de pagina herhalen</value>
+  </data>
+  <data name="Tile.Help" xml:space="preserve">
+    <value>Herhaalt de tekst in een raster van tegels binnen de pagina. Uit: de tekst komt één keer, in het midden.</value>
+  </data>
+  <data name="Image.Drop.Title" xml:space="preserve">
+    <value>Sleep een PNG, JPEG of SVG hierheen</value>
+  </data>
+  <data name="Image.Drop.Button" xml:space="preserve">
+    <value>Kies een afbeelding</value>
+  </data>
+  <data name="Image.Drop.Aria" xml:space="preserve">
+    <value>Kies de afbeelding om te stempelen</value>
+  </data>
+  <data name="SignKind.Group" xml:space="preserve">
+    <value>Soort handtekening</value>
+  </data>
+  <data name="SignKind.Draw" xml:space="preserve">
+    <value>Tekenen</value>
+  </data>
+  <data name="SignKind.Type" xml:space="preserve">
+    <value>Typen</value>
+  </data>
+  <data name="Pad.Aria" xml:space="preserve">
+    <value>Handtekeningveld: teken je handtekening met een muis, een pen of je vinger</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Ongedaan maken</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Pad.Empty" xml:space="preserve">
+    <value>Teken je handtekening hierboven.</value>
+  </data>
+  <data name="Strokes.One" xml:space="preserve">
+    <value>{0} lijn.</value>
+  </data>
+  <data name="Strokes.Other" xml:space="preserve">
+    <value>{0} lijnen.</value>
+  </data>
+  <data name="Signature" xml:space="preserve">
+    <value>Je handtekening</value>
+  </data>
+  <data name="Signature.Placeholder" xml:space="preserve">
+    <value>Jan Janssens</value>
+  </data>
+  <data name="Ink" xml:space="preserve">
+    <value>Inkt</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Bezig met stempelen…</value>
+  </data>
+  <data name="Apply.Sign" xml:space="preserve">
+    <value>Handtekening toevoegen</value>
+  </data>
+  <data name="Apply.Watermark" xml:space="preserve">
+    <value>Watermerk toevoegen</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>De stempel wordt over de gekozen pagina's getekend.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>De C# erachter</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code die de pagina's stempelt</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>De stempelcode kopiëren</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Resultaat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Instellingen gewijzigd: opnieuw stempelen</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Downloaden</value>
+  </data>
+  <data name="Summary.One" xml:space="preserve">
+    <value>{0} van {1} pagina's gestempeld: {2}</value>
+  </data>
+  <data name="Summary.Other" xml:space="preserve">
+    <value>{0} van {1} pagina's gestempeld: {2}</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de gestempelde PDF</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Voeg een PDF toe, stel de stempel in en klik op de knop: het resultaat verschijnt hier.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Gestempeld in</value>
+  </data>
+  <data name="Error.TextLength" xml:space="preserve">
+    <value>Gebruik maximaal 100 tekens.</value>
+  </data>
+  <data name="Error.Size" xml:space="preserve">
+    <value>Geef een grootte van 6 tot 300 punten.</value>
+  </data>
+  <data name="Error.SignatureSize" xml:space="preserve">
+    <value>Geef een grootte van 6 tot 120 punten.</value>
+  </data>
+  <data name="Error.Angle" xml:space="preserve">
+    <value>Geef een hoek van -360 tot 360 graden.</value>
+  </data>
+  <data name="Error.Width" xml:space="preserve">
+    <value>Geef een breedte van 20 tot 600 punten.</value>
+  </data>
+  <data name="Blocker.NoSource" xml:space="preserve">
+    <value>Voeg een PDF toe om te stempelen.</value>
+  </data>
+  <data name="Blocker.Pages" xml:space="preserve">
+    <value>Verbeter eerst de pagina's.</value>
+  </data>
+  <data name="Blocker.Draw" xml:space="preserve">
+    <value>Teken eerst je handtekening.</value>
+  </data>
+  <data name="Blocker.Width" xml:space="preserve">
+    <value>Verbeter eerst de breedte.</value>
+  </data>
+  <data name="Blocker.Type" xml:space="preserve">
+    <value>Typ eerst je handtekening.</value>
+  </data>
+  <data name="Help.FixField" xml:space="preserve">
+    <value>Verbeter eerst het gemarkeerde veld.</value>
+  </data>
+  <data name="Blocker.Image" xml:space="preserve">
+    <value>Kies eerst een afbeelding.</value>
+  </data>
+  <data name="Blocker.Text" xml:space="preserve">
+    <value>Typ eerst de tekst van het watermerk.</value>
+  </data>
+  <data name="Error.Title.Default" xml:space="preserve">
+    <value>Er kon niets worden gestempeld</value>
+  </data>
+  <data name="Error.Title.Pad" xml:space="preserve">
+    <value>Het handtekeningveld is niet gestart</value>
+  </data>
+  <data name="Error.Pad" xml:space="preserve">
+    <value>Laad de pagina opnieuw, of typ je handtekening.</value>
+  </data>
+  <data name="Error.Title.Empty" xml:space="preserve">
+    <value>Geen handtekening</value>
+  </data>
+  <data name="Error.Empty" xml:space="preserve">
+    <value>Het veld is leeg: teken eerst je handtekening.</value>
+  </data>
+  <data name="Error.Title.PadRead" xml:space="preserve">
+    <value>De handtekening kon niet worden gelezen</value>
+  </data>
+  <data name="Error.PadRead" xml:space="preserve">
+    <value>Het handtekeningveld reageert niet. Wis het en teken opnieuw.</value>
+  </data>
+  <data name="Error.Title.Stamp" xml:space="preserve">
+    <value>Dit kon niet worden gestempeld</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon deze PDF niet stempelen. Probeer een ander bestand.</value>
+  </data>
+  <data name="Error.Title.Read" xml:space="preserve">
+    <value>Dit bestand kan niet worden gelezen</value>
+  </data>
+  <data name="Error.Read" xml:space="preserve">
+    <value>{0}: {1} Het is misschien beschadigd of met een wachtwoord beveiligd.</value>
+  </data>
+  <data name="Error.SampleFailed" xml:space="preserve">
+    <value>De voorbeeld-PDF kon niet worden gemaakt. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+</root>

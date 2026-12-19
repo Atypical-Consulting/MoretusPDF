@@ -1,10 +1,12 @@
 @page "/not-found"
+@inject Locale Locale
+@inject IStringLocalizer<NotFound> L
 
-<PageTitle>Page not found · MoretusPDF Studio</PageTitle>
+<PageTitle>@L["Title"]</PageTitle>
 
 <div class="flex flex-col items-start gap-4 py-8">
     <p class="font-mono text-sm text-base-content/60">404</p>
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Page not found</h1>
-    <p class="max-w-xl text-base-content/70">This page does not exist. It may have moved, or the address has a typo.</p>
-    <a href="" class="btn btn-primary">Back to the home page</a>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@L["Heading"]</h1>
+    <p class="max-w-xl text-base-content/70">@L["Text"]</p>
+    <a href="@Locale.Href("")" class="btn btn-primary">@L["Back"]</a>
 </div>

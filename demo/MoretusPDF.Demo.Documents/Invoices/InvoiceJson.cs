@@ -87,6 +87,7 @@ public static class InvoiceJson
         party.Email ??= string.Empty;
         party.Iban ??= string.Empty;
         party.Bic ??= string.Empty;
+        party.CountryCode ??= string.Empty;
         return party;
     }
 

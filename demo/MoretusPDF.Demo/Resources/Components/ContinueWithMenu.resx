@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Button" xml:space="preserve">
+    <value>Continue with…</value>
+  </data>
+  <data name="OpenIn" xml:space="preserve">
+    <value>Open in</value>
+  </data>
+  <data name="NotSent" xml:space="preserve">
+    <value>The file was not sent</value>
+  </data>
+  <data name="TooBig" xml:space="preserve">
+    <value>{0} is {1}: more than the {2} this page can hand to another tool. Download it instead.</value>
+  </data>
+</root>

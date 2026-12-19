@@ -5,6 +5,7 @@ using MoretusPDF.Elements;
 using MoretusPDF.Fluent;
 using MoretusPDF.Infrastructure;
 using MoretusPDF.Pdf;
+using MoretusPDF.Pdf.Security;
 using static MoretusPDF.Pdf.PdfFormat;
 
 namespace MoretusPDF.Rendering;
@@ -66,8 +67,7 @@ internal static class DocumentRenderer
     /// <summary>Lays the document out (see <see cref="Layout"/>) and writes it.</summary>
     public static byte[] Generate(IDocument document)
     {
-        DocumentLayout layout = Layout(document);
-        return Write(layout.Pages, layout.Sections, layout.Resources, document.GetMetadata(), layout.Conformance, layout.Forms);
+        return Write(Layout(document));
     }
 
     /// <summary>
@@ -77,10 +77,24 @@ internal static class DocumentRenderer
     /// <see cref="IDocument.Compose"/> sees one call; the element tree is reset between passes, so no
     /// layout state leaks from one pass to the next. Links, sections and form fields come from the
     /// final pass only, which is checked here.
+    /// With <see cref="DocumentSettings.Encryption"/> set, every string and stream is encrypted (AES-256, revision 6):
+    /// the catalog gains the /Extensions entry and the trailer /Encrypt. The settings are checked before the document
+    /// is composed.
     /// </summary>
     internal static DocumentLayout Layout(IDocument document)
     {
-        PdfAConformance? conformance = Conformance(document.GetSettings() ?? DocumentSettings.Default);
+        DocumentSettings settings = document.GetSettings() ?? DocumentSettings.Default;
+        PdfAConformance? conformance = Conformance(settings);
+        if (conformance is not null && settings.Encryption is not null)
+        {
+            throw new InvalidOperationException("PDF/A (ISO 19005) forbids encryption: set DocumentSettings.PDFA_Conformance to None or remove DocumentSettings.Encryption.");
+        }
+
+        EncryptionOptions? encryption = settings.Encryption?.Snapshot();
+        DocumentMetadata metadata = document.GetMetadata();
+
+        // Checked before Compose, so a settings mistake fails before any layout work; every FilePath is read here, once.
+        IReadOnlyList<ResolvedAttachment> attachments = AttachmentValidator.Check(settings, metadata, conformance?.Part);
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)
@@ -111,7 +125,7 @@ internal static class DocumentRenderer
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return new DocumentLayout(pages, context.Sections, resources, conformance, FormRegistry.Build(pages));
+                return new DocumentLayout(pages, context.Sections, resources, conformance, FormRegistry.Build(pages), metadata, attachments, encryption);
             }
 
             total = pages.Count;
@@ -123,7 +137,9 @@ internal static class DocumentRenderer
     {
         PDFA_Conformance.None => null,
         PDFA_Conformance.PDFA_2B => new PdfAConformance(2, "B"),
-        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b only (PDFA_Conformance.PDFA_2B)."),
+        PDFA_Conformance.PDFA_3B => new PdfAConformance(3, "B"),
+        PDFA_Conformance.PDFA_3U => new PdfAConformance(3, "U"),
+        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b, PDF/A-3b and PDF/A-3u only (PDFA_Conformance.PDFA_2B, PDFA_3B or PDFA_3U)."),
     };
 
     private static List<RenderedPage> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
@@ -212,12 +228,15 @@ internal static class DocumentRenderer
     }
 
     /// <summary>
-    /// Writes the laid-out pages. Form fields add widget annotations after each page's links, in
-    /// drawing order, and an <c>/AcroForm</c> in the catalog; a document without fields gets no form
-    /// object at all, so its bytes are unchanged.
+    /// Writes the file. Object order: catalog (reserved), pages, resources, page contents, link and widget annotations,
+    /// resource objects, the form fields and /AcroForm (only when the document has fields, so a document without them is
+    /// unchanged), then the attachments (stream and file specification each, in the given order), the catalog's /Names
+    /// dictionary when the file is encrypted (see <see cref="CatalogNames.Entry"/>), the PDF/A metadata and output
+    /// profile, and the information dictionary. Without attachments no object is added for them.
     /// </summary>
-    private static byte[] Write(List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, FormRegistry forms)
+    private static byte[] Write(DocumentLayout layout)
     {
+        (List<RenderedPage> pages, SectionRegistry sections, DocumentResources resources, PdfAConformance? conformance, FormRegistry forms, DocumentMetadata metadata, IReadOnlyList<ResolvedAttachment> attachments, EncryptionOptions? encryption) = layout;
         // Appearances are drawn first: their glyphs must be in the resources before the conformance check and before the fonts are written.
         AcroFormWriter? form = forms.IsEmpty ? null : new AcroFormWriter(forms, resources);
         if (conformance is not null)
@@ -259,20 +278,26 @@ internal static class DocumentRenderer
         writer.Set(resourcesId, resources.Write(writer));
         string acroForm = form?.Write(writer, pageIds, resourcesId) ?? string.Empty;
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{acroForm}{PdfAEntries(writer, metadata, conformance)} >>");
-        return writer.Finish(catalog, writer.Add(Info(metadata)));
+        IReadOnlyList<EmbeddedFileEntry> embedded = EmbeddedFiles.Write(writer, attachments, metadata);
+        string names = CatalogNames.Entry(Destinations(sections, pageIds), EmbeddedFiles.NameTree(embedded), encryption is null ? null : writer);
+        string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{acroForm}{EmbeddedFiles.AssociatedFiles(embedded.Select(entry => entry.FileSpec))}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
+        return writer.Finish(catalog, writer.Add(Info(metadata)), encryption);
     }
 
     private static string Action(LinkAnnotation link) => link.Section is string section
         ? $"/S /GoTo /D {TextString(section)}"
         : $"/S /URI /URI {AsciiString(link.Url!)}";
 
-    /// <summary>The catalog's name tree of section destinations, sorted by the encoded names; empty without sections.</summary>
-    private static string Destinations(SectionRegistry sections, List<int> pageIds)
+    /// <summary>
+    /// The <c>/Dests</c> name tree of section destinations (one leaf, sorted by the encoded names) for the catalog's
+    /// <c>/Names</c> dictionary; null without sections.
+    /// </summary>
+    private static string? Destinations(SectionRegistry sections, List<int> pageIds)
     {
         if (!sections.Names.Any())
         {
-            return string.Empty;
+            return null;
         }
 
         StringBuilder names = new();
@@ -282,10 +307,10 @@ internal static class DocumentRenderer
             names.Append(CultureInfo.InvariantCulture, $" {TextString(name)} [{pageIds[entry.First - 1]} 0 R /XYZ {Num(entry.Left)} {Num(entry.Top)} null]");
         }
 
-        return $" /Names << /Dests << /Names [{names.ToString().TrimStart()}] >> >>";
+        return $"<< /Names [{names.ToString().TrimStart()}] >>";
     }
 
-    /// <summary>Throws for what PDF/A-2b cannot hold, before any byte is returned.</summary>
+    /// <summary>Throws for what PDF/A (2b, 3b and 3u alike) cannot hold, before any byte is returned.</summary>
     private static void RefuseNonConforming(DocumentResources resources)
     {
         if (resources.UsesNotdef)

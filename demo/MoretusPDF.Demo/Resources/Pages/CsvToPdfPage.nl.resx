@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een CSV-bestand hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Een CSV-bestand kiezen</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Eén bestand, maximaal {0}.</value>
+  </data>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>CSV-gegevens</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Probeer met een voorbeeld</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Text.Label" xml:space="preserve">
+    <value>CSV-tekst</value>
+  </data>
+  <data name="Text.Placeholder" xml:space="preserve">
+    <value>Plak hier CSV, of sleep hierboven een bestand</value>
+  </data>
+  <data name="Parse.Title" xml:space="preserve">
+    <value>Deze gegevens zijn onbruikbaar</value>
+  </data>
+  <data name="Summary.Detected" xml:space="preserve">
+    <value>Herkend scheidingsteken: {0}. {1}, {2}.</value>
+  </data>
+  <data name="Summary.Using" xml:space="preserve">
+    <value>Gebruikt scheidingsteken: {0}. {1}, {2}.</value>
+  </data>
+  <data name="DelimiterName.Comma" xml:space="preserve">
+    <value>komma</value>
+  </data>
+  <data name="DelimiterName.Semicolon" xml:space="preserve">
+    <value>puntkomma</value>
+  </data>
+  <data name="DelimiterName.Tab" xml:space="preserve">
+    <value>tab</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} kolom</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} kolommen</value>
+  </data>
+  <data name="Rows.One" xml:space="preserve">
+    <value>{0} rij</value>
+  </data>
+  <data name="Rows.Other" xml:space="preserve">
+    <value>{0} rijen</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} pagina</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pagina's</value>
+  </data>
+  <data name="Numeric" xml:space="preserve">
+    <value>Rechts uitgelijnd als getallen: {0}.</value>
+  </data>
+  <data name="NoName" xml:space="preserve">
+    <value>(zonder naam)</value>
+  </data>
+  <data name="Wide" xml:space="preserve">
+    <value>Deze tabel is breed: liggend geeft de kolommen meer ruimte.</value>
+  </data>
+  <data name="Table.Label" xml:space="preserve">
+    <value>Eerste rijen van de gegevens</value>
+  </data>
+  <data name="Table.More" xml:space="preserve">
+    <value>De eerste {0} van {1} rijen.</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Tabelinstellingen</value>
+  </data>
+  <data name="Delimiter.Label" xml:space="preserve">
+    <value>Scheidingsteken</value>
+  </data>
+  <data name="Delimiter.Help" xml:space="preserve">
+    <value>Automatisch kiest komma, puntkomma of tab op basis van de eerste regels.</value>
+  </data>
+  <data name="DelimiterChoice.Auto" xml:space="preserve">
+    <value>Automatisch</value>
+  </data>
+  <data name="DelimiterChoice.Comma" xml:space="preserve">
+    <value>Komma</value>
+  </data>
+  <data name="DelimiterChoice.Semicolon" xml:space="preserve">
+    <value>Puntkomma</value>
+  </data>
+  <data name="DelimiterChoice.Tab" xml:space="preserve">
+    <value>Tab</value>
+  </data>
+  <data name="Title.Label" xml:space="preserve">
+    <value>Titel</value>
+  </data>
+  <data name="Title.Placeholder" xml:space="preserve">
+    <value>bv. Verkoop, januari</value>
+  </data>
+  <data name="Title.TooLong" xml:space="preserve">
+    <value>Gebruik maximaal {0} tekens.</value>
+  </data>
+  <data name="Header.Label" xml:space="preserve">
+    <value>Eerste rij is de kop</value>
+  </data>
+  <data name="Landscape.Label" xml:space="preserve">
+    <value>Liggend</value>
+  </data>
+  <data name="Zebra.Label" xml:space="preserve">
+    <value>Om de andere rij arceren</value>
+  </data>
+  <data name="PageNumbers.Label" xml:space="preserve">
+    <value>Paginanummers</value>
+  </data>
+  <data name="Header.Help" xml:space="preserve">
+    <value>De kop wordt bovenaan elke pagina herhaald.</value>
+  </data>
+  <data name="Creating" xml:space="preserve">
+    <value>Bezig…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>PDF maken</value>
+  </data>
+  <data name="Create.Empty" xml:space="preserve">
+    <value>Voeg CSV-gegevens toe om te converteren.</value>
+  </data>
+  <data name="Create.Help" xml:space="preserve">
+    <value>Een tabel over meerdere pagina's, met de kop op elke pagina.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Resultaat</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Gegevens of instellingen gewijzigd: maak opnieuw</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>De PDF kon niet worden gemaakt</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon de PDF niet maken. Controleer de gegevens en het scheidingsteken en probeer het opnieuw.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de PDF</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Voeg CSV-gegevens toe en klik op PDF maken: de tabel verschijnt hier.</value>
+  </data>
+  <data name="CreatedIn" xml:space="preserve">
+    <value>Gemaakt in</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Hetzelfde in C#</value>
+  </data>
+  <data name="Code.Text" xml:space="preserve">
+    <value>Dit programma volgt je gegevens en instellingen: de breedte en uitlijning van de kolommen, de herhaalde kop, de arcering. Het bevat alleen de eerste rijen.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code voor de huidige instellingen</value>
+  </data>
+</root>

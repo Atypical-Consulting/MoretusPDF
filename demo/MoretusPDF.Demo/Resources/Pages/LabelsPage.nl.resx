@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>Wat er op de etiketten komt</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Source.Label" xml:space="preserve">
+    <value>Bron</value>
+  </data>
+  <data name="SourceKind.Csv" xml:space="preserve">
+    <value>Een CSV met een kopregel</value>
+  </data>
+  <data name="SourceKind.Lines" xml:space="preserve">
+    <value>Een lijst, één etiket per regel</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep een CSV-bestand hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Een CSV-bestand kiezen</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Eén bestand, maximaal {0}.</value>
+  </data>
+  <data name="Text.Csv" xml:space="preserve">
+    <value>CSV-tekst</value>
+  </data>
+  <data name="Text.Lines" xml:space="preserve">
+    <value>Etiketten, één per regel</value>
+  </data>
+  <data name="Placeholder.Csv" xml:space="preserve">
+    <value>Plak hier CSV: de eerste rij geeft de kolommen een naam</value>
+  </data>
+  <data name="Placeholder.Lines" xml:space="preserve">
+    <value>Eén etiket per regel</value>
+  </data>
+  <data name="Parse.Title" xml:space="preserve">
+    <value>Deze gegevens zijn onbruikbaar</value>
+  </data>
+  <data name="Labels.One" xml:space="preserve">
+    <value>{0} etiket</value>
+  </data>
+  <data name="Labels.Other" xml:space="preserve">
+    <value>{0} etiketten</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} kolom</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} kolommen</value>
+  </data>
+  <data name="Sheets.One" xml:space="preserve">
+    <value>{0} vel</value>
+  </data>
+  <data name="Sheets.Other" xml:space="preserve">
+    <value>{0} vellen</value>
+  </data>
+  <data name="Data.TooMany" xml:space="preserve">
+    <value>Alleen de eerste {0} rijen worden gebruikt.</value>
+  </data>
+  <data name="Label.Heading" xml:space="preserve">
+    <value>Het etiket</value>
+  </data>
+  <data name="Text.Label" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="Text.Help.Write" xml:space="preserve">
+    <value>Schrijf</value>
+  </data>
+  <data name="Text.Help.Field" xml:space="preserve">
+    <value>{kolom}</value>
+  </data>
+  <data name="Text.Help.Rest" xml:space="preserve">
+    <value>waar een waarde moet komen; een nieuwe regel in de tekst is een nieuwe regel op het etiket.</value>
+  </data>
+  <data name="Text.Columns" xml:space="preserve">
+    <value>Kolommen:</value>
+  </data>
+  <data name="Field.Add" xml:space="preserve">
+    <value>{0} aan de tekst toevoegen</value>
+  </data>
+  <data name="Qr.Label" xml:space="preserve">
+    <value>Tekst van de QR-code (optioneel)</value>
+  </data>
+  <data name="Qr.Help" xml:space="preserve">
+    <value>Laat leeg voor geen QR-code. Velden werken hier ook. Elke code bevat maximaal {0} bytes en wordt als vectoren getekend: er wordt niets opgehaald.</value>
+  </data>
+  <data name="Sheet.Heading" xml:space="preserve">
+    <value>Het vel</value>
+  </data>
+  <data name="Template.Label" xml:space="preserve">
+    <value>Etiketvel (A4)</value>
+  </data>
+  <data name="Template.3x7" xml:space="preserve">
+    <value>3 x 7, 63,5 x 38,1 mm (adres)</value>
+  </data>
+  <data name="Template.3x8" xml:space="preserve">
+    <value>3 x 8, 63,5 x 33,9 mm</value>
+  </data>
+  <data name="Template.2x7" xml:space="preserve">
+    <value>2 x 7, 99,1 x 38,1 mm (groot adres)</value>
+  </data>
+  <data name="Template.4x10" xml:space="preserve">
+    <value>4 x 10, 48,5 x 25,4 mm (klein)</value>
+  </data>
+  <data name="Template.Custom" xml:space="preserve">
+    <value>Eigen raster</value>
+  </data>
+  <data name="Start.Label" xml:space="preserve">
+    <value>Eerste etiket op positie</value>
+  </data>
+  <data name="Start.Help" xml:space="preserve">
+    <value>1 tot {0}. Handig om een deels gebruikt vel opnieuw te gebruiken.</value>
+  </data>
+  <data name="Custom.Legend" xml:space="preserve">
+    <value>Eigen raster (millimeter)</value>
+  </data>
+  <data name="Custom.Columns" xml:space="preserve">
+    <value>Kolommen</value>
+  </data>
+  <data name="Custom.Rows" xml:space="preserve">
+    <value>Rijen</value>
+  </data>
+  <data name="Custom.Width" xml:space="preserve">
+    <value>Breedte etiket</value>
+  </data>
+  <data name="Custom.Height" xml:space="preserve">
+    <value>Hoogte etiket</value>
+  </data>
+  <data name="Custom.Left" xml:space="preserve">
+    <value>Linkermarge</value>
+  </data>
+  <data name="Custom.Top" xml:space="preserve">
+    <value>Bovenmarge</value>
+  </data>
+  <data name="Custom.GapX" xml:space="preserve">
+    <value>Ruimte tussen kolommen</value>
+  </data>
+  <data name="Custom.GapY" xml:space="preserve">
+    <value>Ruimte tussen rijen</value>
+  </data>
+  <data name="FontSize.Label" xml:space="preserve">
+    <value>Tekstgrootte (pt)</value>
+  </data>
+  <data name="Outlines.Label" xml:space="preserve">
+    <value>Omtrekken tekenen (om op gewoon papier te testen)</value>
+  </data>
+  <data name="Print.Help" xml:space="preserve">
+    <value>Druk af op 100% (werkelijke grootte), nooit "aanpassen aan pagina", anders schuiven de etiketten van hun stickers.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Lettertypen ontbreken</value>
+  </data>
+  <data name="Status.GridProblem" xml:space="preserve">
+    <value>Raster past niet</value>
+  </data>
+  <data name="Status.Busy" xml:space="preserve">
+    <value>Bezig met opmaak</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>Wachten</value>
+  </data>
+  <data name="Status.Stale" xml:space="preserve">
+    <value>Wordt zo bijgewerkt</value>
+  </data>
+  <data name="Status.Ready" xml:space="preserve">
+    <value>Bijgewerkt</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>{0} downloaden</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>De etiketten konden niet worden gemaakt</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon deze etiketten niet opmaken. Controleer de instellingen van het vel en probeer het opnieuw.</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>De lettertypen konden niet worden geladen</value>
+  </data>
+  <data name="Missing.Title" xml:space="preserve">
+    <value>Sommige velden komen met geen enkele kolom overeen</value>
+  </data>
+  <data name="Missing.One" xml:space="preserve">
+    <value>{0} is geen kolom van de gegevens en wordt dus afgedrukt zoals getypt. De kolommen zijn: {1}.</value>
+  </data>
+  <data name="Missing.Other" xml:space="preserve">
+    <value>{0} zijn geen kolommen van de gegevens en worden dus afgedrukt zoals getypt. De kolommen zijn: {1}.</value>
+  </data>
+  <data name="Qr.Title" xml:space="preserve">
+    <value>Sommige QR-codes zijn weggelaten</value>
+  </data>
+  <data name="Qr.One" xml:space="preserve">
+    <value>{0} etiket heeft geen QR-code.</value>
+  </data>
+  <data name="Qr.Other" xml:space="preserve">
+    <value>{0} etiketten hebben geen QR-code.</value>
+  </data>
+  <data name="Qr.More" xml:space="preserve">
+    <value>(en nog {0})</value>
+  </data>
+  <data name="Truncated.Title" xml:space="preserve">
+    <value>Te veel rijen</value>
+  </data>
+  <data name="Truncated.Text" xml:space="preserve">
+    <value>Alleen de eerste {0} rijen worden opgemaakt.</value>
+  </data>
+  <data name="Count" xml:space="preserve">
+    <value>{0} op {1}.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorbeeld van de PDF</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>De vellen worden opgemaakt…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Voeg gegevens en een etikettekst toe: de vellen verschijnen hier.</value>
+  </data>
+  <data name="LaidOutIn" xml:space="preserve">
+    <value>Opgemaakt in</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Hetzelfde in C#</value>
+  </data>
+  <data name="Code.Text.Before" xml:space="preserve">
+    <value>Elk etiket is een cel met vaste afmetingen in een raster in millimeter, en de QR-code is één enkel pad via</value>
+  </data>
+  <data name="Code.Text.After" xml:space="preserve">
+    <value>en dus scherp op elk formaat, zonder afbeelding. Deze schets volgt het vel dat je koos.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C#-code voor de huidige instellingen</value>
+  </data>
+</root>

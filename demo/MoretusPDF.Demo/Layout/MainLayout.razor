@@ -2,18 +2,21 @@
 @implements IDisposable
 @inject NavigationManager Navigation
 @inject FontStatus Fonts
+@inject Locale Locale
+@inject IStringLocalizer<MainLayout> L
+@inject IStringLocalizer<SharedText> S
 
 <ThemeProvider Themes="ThemeDeck.Themes" DarkThemes="ThemeDeck.DarkThemes"
                SystemLightTheme="@ThemeDeck.Light" SystemDarkTheme="@ThemeDeck.Dark">
     <a href="@SkipLink"
-       class="btn btn-sm btn-primary sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100]">Skip to content</a>
+       class="btn btn-sm btn-primary sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100]">@L["SkipLink"]</a>
 
     @* Full-height column so the footer sits at the bottom of short pages. *@
     <div class="flex min-h-dvh flex-col">
         <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur" @onkeydown="OnHeaderKeyDown">
             <Navbar Class="mx-auto min-h-16 w-full max-w-7xl gap-2 px-4 sm:px-6 lg:px-8">
                 <Start>
-                    <a href="" class="flex items-center gap-2 rounded-field text-lg font-semibold tracking-tight">
+                    <a href="@Locale.Href("")" class="flex items-center gap-2 rounded-field text-lg font-semibold tracking-tight">
                         <svg class="size-7 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
@@ -24,7 +27,7 @@
                     </a>
                 </Start>
                 <Center>
-                    <nav aria-label="Main" class="hidden items-center lg:flex">
+                    <nav aria-label="@L["Nav.Main"]" class="hidden items-center lg:flex">
                         <ul class="menu menu-horizontal gap-1 px-1">
                             <NavLinks />
                         </ul>
@@ -34,13 +37,15 @@
                 <End>
                     <div class="flex items-center gap-1 sm:gap-2">
                         <CommandPalette />
+                        @* The language picker moves to the mobile menu below md, where the header has no room for it. *@
+                        <LanguageSwitcher Class="hidden md:flex" />
                         <ThemeSwitcher />
                         <a href="@AppInfo.RepositoryUrl" target="_blank" rel="noopener noreferrer"
-                           class="btn btn-ghost btn-sm btn-square hidden sm:inline-flex" title="MoretusPDF on GitHub">
+                           class="btn btn-ghost btn-sm btn-square hidden sm:inline-flex" title="@L["GitHub.Title"]">
                             <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z" />
                             </svg>
-                            <span class="sr-only">MoretusPDF on GitHub (opens in a new tab)</span>
+                            <span class="sr-only">@L["GitHub.NewTab"]</span>
                         </a>
                         <button type="button" class="btn btn-ghost btn-sm btn-square lg:hidden"
                                 aria-controls="mobile-nav" aria-expanded="@(_menuOpen ? "true" : "false")"
@@ -59,14 +64,15 @@
                                     <path d="M4 7h16M4 12h16M4 17h16" />
                                 </svg>
                             }
-                            <span class="sr-only">@(_menuOpen ? "Close menu" : "Open menu")</span>
+                            <span class="sr-only">@(_menuOpen ? L["Menu.Close"] : L["Menu.Open"])</span>
                         </button>
                     </div>
                 </End>
             </Navbar>
             @if (_menuOpen)
             {
-                <nav id="mobile-nav" aria-label="Main" class="border-t border-base-300 px-4 pb-3 pt-2 sm:px-6 lg:hidden">
+                <nav id="mobile-nav" aria-label="@L["Nav.Main"]" class="border-t border-base-300 px-4 pb-3 pt-2 sm:px-6 lg:hidden">
+                    <LanguageSwitcher Id="mobile-language" Class="px-3 pb-2 md:hidden" />
                     <ul class="menu w-full gap-1 p-0">
                         <NavLinks Expanded="true" />
                     </ul>
@@ -86,7 +92,7 @@
                             <path d="M12 7v6M12 16.5v.01" />
                         </svg>
                         <div>
-                            <p class="font-semibold">PDF generation is unavailable</p>
+                            <p class="font-semibold">@L["Fonts.Failed"]</p>
                             <p class="text-sm">@error</p>
                         </div>
                     </Alert>
@@ -94,6 +100,8 @@
                 @Body
             </div>
         </main>
+
+        <LanguageSuggestion />
 
         <div class="border-t border-base-300 bg-base-200/60">
             @* Stacked on phones, one row from sm up (daisyUI's footer is vertical by default). *@
@@ -104,17 +112,17 @@
                         <rect x="5" y="11" width="14" height="10" rx="2" />
                         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                     </svg>
-                    Generated in your browser — nothing is uploaded.
+                    @L["Footer.Private"]
                 </p>
                 @* py-0.5 brings each link to a 24px target. *@
-                <nav aria-label="Project links" class="flex flex-wrap items-center gap-x-4 gap-y-1 justify-self-start text-base-content/70 sm:justify-self-end">
+                <nav aria-label="@L["Footer.Links"]" class="flex flex-wrap items-center gap-x-4 gap-y-1 justify-self-start text-base-content/70 sm:justify-self-end">
                     @* "main · ec84ca4" on the published site: the commit it was built from (AppInfo.BuildLabel). *@
                     <span>
                         MoretusPDF
                         @if (AppInfo.CommitUrl is { } commitUrl)
                         {
                             <a href="@commitUrl" target="_blank" rel="noopener noreferrer" class="link link-hover inline-block py-0.5 font-mono"
-                               title="@($"Built from commit {AppInfo.Commit}")">@AppInfo.BuildLabel<span class="sr-only"> (the commit this site was built from, opens in a new tab)</span></a>
+                               title="@(L["Footer.Commit", AppInfo.Commit ?? ""])">@AppInfo.BuildLabel<span class="sr-only">@(" " + L["Footer.CommitNote"])</span></a>
                         }
                         else
                         {
@@ -122,10 +130,10 @@
                         }
                     </span>
                     <a href="@AppInfo.RepositoryUrl" target="_blank" rel="noopener noreferrer" class="link link-hover inline-block py-0.5">
-                        GitHub<span class="sr-only"> (opens in a new tab)</span>
+                        GitHub<span class="sr-only">@(" " + S["NewTab"])</span>
                     </a>
                     <a href="@AppInfo.NuGetUrl" target="_blank" rel="noopener noreferrer" class="link link-hover inline-block py-0.5">
-                        NuGet<span class="sr-only"> (opens in a new tab)</span>
+                        NuGet<span class="sr-only">@(" " + S["NewTab"])</span>
                     </a>
                 </nav>
             </Footer>

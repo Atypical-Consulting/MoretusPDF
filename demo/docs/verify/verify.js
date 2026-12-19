@@ -48,6 +48,84 @@ const server = http.createServer((req, res) => {
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 
+// What the languages checks expect, read from the app's source (this script runs from the repository): the French and
+// Dutch route texts and loading-shell labels (Site/Site.i18n.targets), each language's og:locale (Site/Site.targets),
+// and the resource files (Resources/**/*.resx), whose English values must not show on a French or Dutch page.
+const app = path.join(__dirname, '..', '..', 'MoretusPDF.Demo');
+const entities = text => text.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+  .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const attributes = tag => Object.fromEntries([...tag.matchAll(/(\w+)="([^"]*)"/g)].map(m => [m[1], entities(m[2])]));
+const source = (() => {
+  const i18n = fs.readFileSync(path.join(app, 'Site', 'Site.i18n.targets'), 'utf8');
+  const targets = fs.readFileSync(path.join(app, 'Site', 'Site.targets'), 'utf8');
+  const routeText = {};
+  for (const [tag] of i18n.matchAll(/<SiteRouteText\b[^>]*\/>/g)) {
+    const a = attributes(tag);
+    routeText[a.Include] = a;
+  }
+  const shellText = { fr: {}, nl: {} };
+  for (const [tag] of i18n.matchAll(/<SiteShellText\b[^>]*\/>/g)) {
+    const a = attributes(tag);
+    const [language, key] = a.Include.split(':');
+    shellText[language][key] = a.Text;
+  }
+  const locales = Object.fromEntries([...targets.matchAll(/<SiteLanguage Include="(\w+)" Locale="(\w+)"/g)].map(m => [m[1], m[2]]));
+
+  // A resx file: key -> { value, comment }.
+  const resx = file => new Map([...fs.readFileSync(file, 'utf8').matchAll(/<data\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/data>/g)].map(([, key, body]) => [key, {
+    value: entities(/<value>([\s\S]*?)<\/value>/.exec(body)?.[1] ?? ''),
+    comment: entities(/<comment>([\s\S]*?)<\/comment>/.exec(body)?.[1] ?? ''),
+  }]));
+  const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const resources = path.join(app, 'Resources');
+  const neutral = walk(resources).filter(f => /\.resx$/.test(f) && !/\.(?:fr|nl)\.resx$/.test(f));
+  // A page's file is Resources/Pages/<Page>.resx, the page being the Pages/*.razor that answers the English route. A
+  // page whose texts are not in resource files yet simply has none.
+  const pageOf = {};
+  for (const file of fs.readdirSync(path.join(app, 'Pages')).filter(f => f.endsWith('.razor'))) {
+    for (const [, route] of fs.readFileSync(path.join(app, 'Pages', file), 'utf8').matchAll(/^@page\s+"\/([^"]*)"\s*$/gm)) {
+      pageOf[route] = file.replace(/\.razor$/, '');
+    }
+  }
+  // The English strings that must not show on a page in a language: the English value of every key whose translation
+  // differs, unless it is marked "keep" or equals a translated text of that language (a word both languages share).
+  // Short to medium texts without placeholders: a text node is compared whole.
+  const english = (language, files) => {
+    const values = [];
+    const translated = new Set();
+    for (const file of files) {
+      const translation = file.replace(/\.resx$/, `.${language}.resx`);
+      if (!fs.existsSync(file) || !fs.existsSync(translation)) continue;
+      const theirs = resx(translation);
+      for (const { value } of theirs.values()) translated.add(normalize(value));
+      for (const [key, { value, comment }] of resx(file)) {
+        const text = normalize(value);
+        if (/\bkeep\b/i.test(comment) || text.length < 2 || text.length > 300 || text.includes('{') || !/[A-Za-z]/.test(text)) continue;
+        if (theirs.has(key) && normalize(theirs.get(key).value) !== text) values.push(text);
+      }
+    }
+    return [...new Set(values)].filter(text => !translated.has(text));
+  };
+  const chrome = neutral.filter(f => !f.startsWith(path.join(resources, 'Pages') + path.sep));
+  const leaks = {};
+  for (const language of ['fr', 'nl']) {
+    leaks[language] = {};
+    for (const route of Object.keys(pageOf)) {
+      const page = path.join(resources, 'Pages', `${pageOf[route]}.resx`);
+      leaks[language][route] = english(language, [...chrome, page]);
+    }
+  }
+  const toolTitles = Object.fromEntries(['en', 'fr', 'nl'].map(language => {
+    const file = path.join(resources, 'Services', language === 'en' ? 'ToolCatalog.resx' : `ToolCatalog.${language}.resx`);
+    return [language, Object.fromEntries([...resx(file)].filter(([key]) => key.endsWith('.Title')).map(([key, { value }]) => [key.slice(0, -'.Title'.length), value]))];
+  }));
+  return { routeText, shellText, locales, pageOf, leaks, toolTitles };
+})();
+function normalize(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 (async () => {
   await new Promise(r => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -102,14 +180,37 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
   const staticHead = {};
   let siteUrl = '';
   let routes = [];
+  let allRoutes = [];
   const local = absolute => `${base}/MoretusPDF/${absolute.slice(siteUrl.length)}`;
+  // The interface languages with a URL prefix (English has none), and a route's English form and its alternates.
+  const languages = ['fr', 'nl'];
+  const englishOf = route => route.replace(/^(?:fr|nl)\//, '');
+  const inLanguage = (language, route) => (language === 'en' ? route : `${language}/${route}`);
+  const alternatesOf = route => [...['en', ...languages].map(language => `${language}=${siteUrl}${inLanguage(language, route)}`), `x-default=${siteUrl}${route}`];
   await step('static entry points', async () => {
     const sitemap = await context.request.get(`${base}/MoretusPDF/sitemap.xml`);
-    const locs = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    const sitemapText = await sitemap.text();
+    const locs = [...sitemapText.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     siteUrl = locs[0] ?? '';
-    routes = locs.map(loc => loc.slice(siteUrl.length));
+    // Every route in English (no prefix), then in French (fr/...), then in Dutch (nl/...). The checks below that walk
+    // the routes walk the English ones; the "languages" checks walk the others.
+    allRoutes = locs.map(loc => loc.slice(siteUrl.length));
+    routes = allRoutes.filter(route => !languages.some(language => route.startsWith(`${language}/`)));
+    const english = ['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'protect', 'gallery'];
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'labels', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(english)
+      && JSON.stringify(allRoutes) === JSON.stringify([...english, ...languages.flatMap(language => english.map(route => `${language}/${route}`))])
+      && !/lastmod/.test(sitemapText), locs.join(' '));
+    // Each URL names its three languages and the default (English) as alternates, the same four for every language.
+    const blocks = [...sitemapText.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m => m[1]);
+    const wrongAlternates = blocks.filter(block => {
+      const loc = /<loc>([^<]+)<\/loc>/.exec(block)?.[1] ?? '';
+      const route = englishOf(loc.slice(siteUrl.length));
+      const links = [...block.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)" \/>/g)].map(m => `${m[1]}=${m[2]}`);
+      return JSON.stringify(links) !== JSON.stringify(alternatesOf(route));
+    });
+    check('sitemap names the four language alternates of every URL', blocks.length === english.length * (1 + languages.length) && wrongAlternates.length === 0
+      && /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/.test(sitemapText), `${blocks.length} URLs; wrong: ${wrongAlternates.slice(0, 2).join(' | ')}`);
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -185,6 +286,62 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     }
   });
 
+  // The French and Dutch entry points, and the English ones again for what the languages add: each page in its
+  // language (lang, title, heading, og:locale, the loading shell), its own canonical URL and the four reciprocal
+  // hreflang alternates. The expected texts are the source's: demo/MoretusPDF.Demo/Site/Site.i18n.targets.
+  const languageHead = {};
+  await step('languages: static entry points', async () => {
+    const noJs = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
+    try {
+      const p = await noJs.newPage();
+      for (const language of ['en', ...languages]) {
+        const seen = new Set();
+        for (const route of routes) {
+          const localized = inLanguage(language, route);
+          const response = await p.goto(`${base}/MoretusPDF/${localized}`);
+          const head = await p.evaluate(() => {
+            const content = selector => document.querySelector(selector)?.getAttribute('content') ?? null;
+            return {
+              lang: document.documentElement.lang,
+              title: document.title,
+              description: content('meta[name="description"]'),
+              canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')),
+              alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(l => `${l.getAttribute('hreflang')}=${l.getAttribute('href')}`),
+              robots: content('meta[name="robots"]'),
+              locale: content('meta[property="og:locale"]'),
+              h1: document.querySelector('#app h1')?.textContent.trim() ?? '',
+              h1Box: (({ x, y }) => ({ x, y }))(document.querySelector('#app h1')?.getBoundingClientRect() ?? {}),
+              lead: document.querySelector('#app h1 + p')?.textContent.trim() ?? '',
+              links: [...document.querySelectorAll('#app a[href]')].map(a => a.getAttribute('href')),
+              shell: Object.fromEntries([...document.querySelectorAll('[data-shell]')].map(e => [e.dataset.shell, e.textContent.trim()])),
+            };
+          });
+          languageHead[localized] = head;
+          seen.add(head.title);
+          const name = `/${localized}`;
+          const expected = language === 'en' ? { Title: staticHead[route]?.title, Heading: staticHead[route]?.h1 } : source.routeText[`${language}:/${route}`] ?? {};
+          check(`${name}: lang ${language}, its own title and heading`, response.status() === 200 && head.lang === language && !!expected.Title
+            && head.title === expected.Title && head.h1 === expected.Heading && head.lead.length > 0
+            && head.title.length <= 60 && head.description?.length >= 120 && head.description.length <= 160,
+            `${response.status()} ${head.lang} | ${head.title} | ${head.h1}`);
+          check(`${name}: one canonical, its own URL, and the four hreflang alternates`, head.canonical.length === 1 && head.canonical[0] === siteUrl + localized
+            && JSON.stringify(head.alternates) === JSON.stringify(alternatesOf(route)) && head.robots === null && head.locale === source.locales[language],
+            `${head.canonical.join(' ')} | ${head.alternates.join(' ')} | ${head.robots} | ${head.locale}`);
+          check(`${name}: links to the other routes in its language`, routes.filter(r => r !== route).every(r => head.links.includes(inLanguage(language, r))), head.links.join(' '));
+          if (language !== 'en') {
+            // The loading shell (header, loading status, error and update toasts) is in the page's language before the app starts.
+            const wrong = Object.entries(source.shellText[language]).filter(([key, text]) => key in head.shell && head.shell[key] !== text);
+            check(`${name}: the loading shell is in its language before the app starts`, wrong.length === 0 && head.shell.loading === source.shellText[language].loading
+              && head.shell.tools === source.shellText[language].tools, wrong.length ? wrong.map(([key]) => `${key}: ${head.shell[key]}`).join(' | ') : head.shell.loading);
+          }
+        }
+        check(`${language}: every route has its own title`, seen.size === routes.length);
+      }
+    } finally {
+      await noJs.close();
+    }
+  });
+
   // Home
   await step('home loads', async () => {
     await page.goto(`${base}/MoretusPDF/`);
@@ -248,7 +405,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await page.keyboard.press('Meta+k'); // Cmd+K on Apple devices
     await dialog.waitFor({ timeout: 10000 });
     check('Cmd+K opens the palette too', await input.evaluate(el => el === document.activeElement));
-    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, then Gallery
+    await input.fill('pdf'); // Images to PDF, CSV to PDF, Markdown to PDF, Merge PDFs, Inspect PDF, Protect PDF, then Gallery
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -289,6 +447,59 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     await download.saveAs(file);
     const head = fs.readFileSync(file).subarray(0, 5).toString();
     check('invoice download is a PDF', head === '%PDF-', `${download.suggestedFilename()} ${fs.statSync(file).size} bytes`);
+
+    // Factur-X, after the screenshot: the archival switch turns into PDF/A-3b, locked on, and the sample is a complete
+    // e-invoice, so the preview regenerates and downloads as PDF/A-3 with its XML attached. Turned off again at the
+    // end, since later steps reopen the saved draft: the same input then gives the same PDF as before.
+    const hash = () => page.locator('[data-testid="generation-stats"] code').first().getAttribute('title');
+    const plainHash = await hash();
+    const facturx = page.locator('input[name="facturx"]');
+    const archival = page.locator('input[name="archival"]');
+    await facturx.check();
+    const regenerated = await page.waitForFunction(prev => document.querySelector('[data-testid="generation-stats"] code')?.title !== prev, plainHash, { timeout: 60000 }).then(() => true, () => false);
+    const archivalLabel = (await page.locator('label', { has: archival }).innerText()).trim();
+    check('Factur-X shows the archival switch as PDF/A-3b, on and disabled', /PDF\/A-3b/.test(archivalLabel) && await archival.isChecked() && await archival.isDisabled(), archivalLabel);
+    const problems = await page.getByText('Not a valid Factur-X invoice yet').count();
+    const generationError = await page.getByText(/could not be generated|cannot be a Factur-X PDF/i).count();
+    check('Factur-X invoice generates from the sample (no problem listed)', regenerated && problems === 0 && generationError === 0,
+      `regenerated: ${regenerated}, problems: ${problems}, errors: ${generationError}, ${(await hash() ?? '').slice(0, 8)}`);
+    const [facturxDownload] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /^invoice-/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download pdf/i }).first().click(),
+    ]);
+    const facturxFile = path.join(shots, '..', `facturx-${facturxDownload.suggestedFilename()}`); // not invoice-*: a later step picks that one
+    await facturxDownload.saveAs(facturxFile);
+    const facturxPdf = fs.readFileSync(facturxFile).toString('latin1');
+    check('Factur-X download is a PDF/A-3 with an alternative attachment', facturxPdf.startsWith('%PDF-') && facturxPdf.includes('pdfaid:part>3<') && /\/AFRelationship\s*\/Alternative/.test(facturxPdf),
+      `${facturxDownload.suggestedFilename()} ${fs.statSync(facturxFile).size} bytes`);
+    // An incomplete e-invoice still previews, but lists its problems and holds the download back until fixed.
+    const hashIs = (want, same) => page.waitForFunction(([prev, eq]) => (document.querySelector('[data-testid="generation-stats"] code')?.title === prev) === eq, [want, same], { timeout: 60000 }).then(() => true, () => false);
+    const facturxHash = await hash();
+    const issuerCountry = page.locator('input[autocomplete="country"]').first();
+    const downloadButton = page.getByRole('button', { name: /download pdf/i }).first();
+    const problemsAlert = page.getByText('Not a valid Factur-X invoice yet').first();
+    await issuerCountry.fill('');
+    await issuerCountry.press('Tab');
+    const flagged = await problemsAlert.waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false);
+    const withoutCountry = await hashIs(facturxHash, false);
+    check('Factur-X without your country lists the problem and disables the download', flagged && withoutCountry && await downloadButton.isDisabled(),
+      `alert: ${flagged}, regenerated: ${withoutCountry}, download disabled: ${await downloadButton.isDisabled()}`);
+    await issuerCountry.fill('BE');
+    await issuerCountry.press('Tab');
+    const fixed = await problemsAlert.waitFor({ state: 'hidden', timeout: 30000 }).then(() => true, () => false);
+    const facturxBack = await hashIs(facturxHash, true);
+    check('putting the country back clears the problem and enables the download again', fixed && facturxBack && await downloadButton.isEnabled(),
+      `alert gone: ${fixed}, same Factur-X PDF: ${facturxBack}, ${(await hash() ?? '').slice(0, 8)}`);
+    await facturx.uncheck();
+    const back = await hashIs(plainHash, true);
+    check('turning Factur-X off gives back the plain invoice, byte for byte', back && !(await archival.isDisabled()), (await hash() ?? '').slice(0, 8));
+    // The archival switch (bound by hand through SetArchival) regenerates as PDF/A-2b, and off again gives the plain PDF back.
+    await archival.check();
+    const archived = await hashIs(plainHash, false);
+    await archival.uncheck();
+    const plainAgain = await hashIs(plainHash, true);
+    check('the archival switch regenerates the invoice, and off again gives the plain PDF back', archived && plainAgain && !(await archival.isChecked()),
+      `archival regenerated: ${archived}, plain again: ${plainAgain}, ${(await hash() ?? '').slice(0, 8)}`);
   });
 
   // Gallery: the overview, a sample deep link, then every sample in turn through the sample list
@@ -516,6 +727,59 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('no horizontal overflow on mobile (metadata)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
     await page.screenshot({ path: path.join(shots, 'metadata-mobile.png'), fullPage: true });
+  });
+
+  // Protect: AES-256 encryption of a sample with an open password, in the browser (the managed AES path on WebAssembly).
+  // The code panel shows the settings but reads the passwords from the environment: the typed one never appears.
+  await step('protect', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`${base}/MoretusPDF/protect`);
+    await page.getByRole('button', { name: /^try with a sample$/i }).waitFor({ timeout: 60000 });
+    await page.getByRole('button', { name: /^try with a sample$/i }).click();
+    await page.locator('#protect-form').waitFor({ timeout: 30000 });
+    const password = 'verify-sesame';
+    await page.locator('#protect-password').fill(password);
+    await page.locator('#protect-confirm').fill(password);
+    await page.locator('#protect-allow-printing').uncheck();
+    await page.locator('#protect-allow-comments').uncheck();
+    await page.locator('#protect-allow-editing').uncheck();
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-summary').waitFor({ timeout: 60000 });
+    const summary = await page.locator('#protect-summary').innerText();
+    check('protect says the file is encrypted and what it does not allow', /AES-256/.test(summary) && /opens with the password/.test(summary)
+      && /printing, comments and editing not allowed/.test(summary), summary);
+    check('protect warns that without an owner password the open password lifts the restrictions', /also lifts the restrictions/.test(summary), summary);
+    const code = await page.locator('code', { hasText: 'Encryption256Bit' }).first().innerText();
+    check('protect shows the C# with the passwords from the environment', code.includes('Encrypt(new DocumentOperation.Encryption256Bit')
+      && code.includes('PDF_USER_PASSWORD') && /AllowPrinting = false/.test(code) && /AllowAnnotation = false/.test(code)
+      && /AllowModification = false/.test(code) && !/AllowFillingForms = false/.test(code) && !code.includes(password), code.slice(0, 300));
+    check('protect offers no "Continue with" (the other tools cannot decrypt AES in the browser)', (await page.locator('summary', { hasText: 'Continue with' }).count()) === 0);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(shots, 'protect.png'), fullPage: true });
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 30000, predicate: d => /-protected\.pdf$/.test(d.suggestedFilename()) }),
+      page.getByRole('button', { name: /download .*-protected\.pdf/i }).click(),
+    ]);
+    const file = path.join(shots, '..', download.suggestedFilename());
+    await download.saveAs(file);
+    const text = fs.readFileSync(file).toString('latin1');
+    check('protect downloads an AES-256 (R 6) encrypted PDF', text.startsWith('%PDF-') && /\/Encrypt\s/.test(text) && /\/R\s+6\b/.test(text) && /\/AESV3/.test(text) && !/Quarterly report/.test(text), download.suggestedFilename());
+    await page.locator('#protect-confirm').fill('something else');
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-error').waitFor({ timeout: 10000 });
+    check('protect refuses a confirmation that differs', /not the same/.test(await page.locator('#protect-error').innerText()));
+    check('protect drops the earlier result once a setting changes', (await page.locator('#protect-summary').count()) === 0
+      && (await page.getByRole('button', { name: /download .*-protected\.pdf/i }).count()) === 0);
+    await page.locator('#protect-password').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-confirm').fill('p\u00e4ssw\u00f6rd');
+    await page.locator('#protect-run').click();
+    await page.locator('#protect-error').filter({ hasText: /non-ASCII password/ }).waitFor({ timeout: 10000 });
+    check('protect explains that a non-ASCII password needs normalisation data', /non-ASCII password/.test(await page.locator('#protect-error').innerText()));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('no horizontal overflow on mobile (protect)', overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+    await page.screenshot({ path: path.join(shots, 'protect-mobile.png'), fullPage: true });
   });
 
   // Images to PDF: a deep link, the samples (two PNGs, an SVG and a damaged file), then the PDF, the code and a phone.
@@ -837,7 +1101,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 7 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 8 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign', 'Protect PDF'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
@@ -1039,6 +1303,278 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     const inApp = await page.evaluate(() => window.inAppNavigation === true);
     check('in-app navigation updates the title, canonical and og:url', inApp && after.title === staticHead.invoice?.title && after.canonical.length === 1
       && after.canonical[0] === `${siteUrl}invoice` && after.ogUrl.join() === `${siteUrl}invoice`, `${inApp ? 'in-app' : 'DOCUMENT LOAD'}: ${before.title} -> ${after.title}`);
+  });
+
+  // The French and Dutch pages once the app runs: the same head and heading as their static page, still in their
+  // language, no console error, and no text that is a resource key (a missing translation shows its key) or the
+  // English text of a key the language translates. Code, file names and product names are not interface text.
+  const visibleTexts = () => page.evaluate(() => {
+    const lang = document.documentElement.lang;
+    const skipped = el => !!el.closest('code, pre, kbd, samp, script, style, textarea, [translate="no"]')
+      || (el.closest('[lang]')?.getAttribute('lang') ?? lang) !== lang;
+    const shown = el => (el.closest('option') ? el.closest('select') : el).checkVisibility({ visibilityProperty: true });
+    const texts = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const el = node.parentElement;
+      const text = node.textContent.replace(/\s+/g, ' ').trim();
+      if (text && el && !skipped(el) && shown(el)) texts.push(text);
+    }
+    for (const el of document.body.querySelectorAll('[aria-label], [title], [placeholder], img[alt]')) {
+      if (skipped(el) || !shown(el)) continue;
+      for (const name of ['aria-label', 'title', 'placeholder', 'alt']) {
+        const text = el.getAttribute(name)?.replace(/\s+/g, ' ').trim();
+        if (text) texts.push(text);
+      }
+    }
+    return texts;
+  });
+  // A key is dotted PascalCase (Files.Heading); a file name (Program.cs) ends with a lower-case extension.
+  const looksLikeKey = text => /^[A-Z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+$/.test(text) && !/\.[a-z0-9]+$/.test(text);
+  await step('languages: after boot', async () => {
+    const headNow = () => page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      title: document.title,
+      canonical: [...document.querySelectorAll('link[rel="canonical"]')].map(l => l.getAttribute('href')),
+      alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(l => `${l.getAttribute('hreflang')}=${l.getAttribute('href')}`),
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null,
+      h1: document.querySelector('h1')?.textContent.trim(),
+      h1Box: (({ x, y }) => ({ x, y }))(document.querySelector('h1').getBoundingClientRect()),
+    }));
+    for (const language of languages) {
+      for (const route of routes) {
+        const localized = inLanguage(language, route);
+        const errorsBefore = consoleErrors.length;
+        await page.goto(`${base}/MoretusPDF/${localized}`);
+        await booted();
+        await page.waitForFunction(() => !document.querySelector('head [data-site-head]'), null, { timeout: 10000 });
+        await settle();
+        const head = await headNow();
+        const before = languageHead[localized] ?? {};
+        const name = `/${localized}`;
+        check(`${name} after boot: one canonical, its own, the four alternates, same heading and title, lang ${language}`, head.lang === language
+          && head.canonical.length === 1 && head.canonical[0] === siteUrl + localized && JSON.stringify(head.alternates) === JSON.stringify(alternatesOf(route))
+          && head.robots === null && head.h1 === before.h1 && head.title === before.title, JSON.stringify(head));
+        check(`${name} after boot: the heading has not moved`, head.h1Box.x === before.h1Box?.x && head.h1Box.y === before.h1Box?.y,
+          `${JSON.stringify(before.h1Box)} -> ${JSON.stringify(head.h1Box)}`);
+        const texts = await visibleTexts();
+        const keys = [...new Set(texts.filter(looksLikeKey))];
+        const english = new Set(source.leaks[language][route] ?? []);
+        const leaked = [...new Set(texts.filter(text => english.has(text)))];
+        check(`${name} after boot: no resource key and no English interface text`, keys.length === 0 && leaked.length === 0,
+          [...keys.map(k => `key ${k}`), ...leaked.map(t => `"${t}"`)].slice(0, 8).join(' | '));
+        check(`${name} after boot: no console error`, consoleErrors.length === errorsBefore, consoleErrors.slice(errorsBefore, errorsBefore + 2).join(' | '));
+        if (route === '' || route === 'merge') {
+          await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300);
+          await page.screenshot({ path: path.join(shots, `${language}-${route || 'home'}.png`), fullPage: true });
+        }
+      }
+    }
+    // The same pages on a phone.
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      for (const language of languages) {
+        for (const route of ['', 'merge']) {
+          await page.goto(`${base}/MoretusPDF/${inLanguage(language, route)}`);
+          await booted();
+          await settle();
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          check(`no horizontal overflow on mobile (/${inLanguage(language, route)})`, overflow <= 0, overflow > 0 ? `${overflow}px too wide` : '');
+          await page.screenshot({ path: path.join(shots, `${language}-${route || 'home'}-mobile.png`), fullPage: true });
+        }
+      }
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
+  });
+
+  // What only the languages do: each French or Dutch page fetches its own satellite assembly and nothing more (an English
+  // page none) and the same lazy assemblies as in English; the switcher keeps the page, the theme and the invoice draft;
+  // a French browser is offered the French site once; the menus and the palette link the tools in the page's language.
+  // A context of its own (no worker, an empty cache), so what each page requests is its own.
+  await step('languages: satellites, switcher, suggestion and menus', async () => {
+    const own = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
+    const errors = [];
+    try {
+      const p = await own.newPage();
+      p.on('pageerror', e => errors.push(`${p.url()}: ${e.message}`));
+      p.on('console', m => { if (m.type() === 'error' && !(/status of 404/.test(m.text()) && m.location().url === p.url())) errors.push(`${p.url()}: ${m.text()}`); });
+      let requested = [];
+      p.on('request', r => {
+        const url = new URL(r.url()).pathname;
+        const satellite = /\/_framework\/([a-z]{2,3}(?:-[A-Za-z0-9]+)*)\/[^/]+\.resources\./.exec(url);
+        if (satellite) requested.push(`satellite:${satellite[1]}`);
+        if (/\/_framework\/(?:UglyToad\.PdfPig|System\.Text\.Encoding\.CodePages)/.test(url)) requested.push('pdfpig');
+        if (/\/_framework\/Markdig/.test(url)) requested.push('markdig');
+      });
+      const load = async (route, ready) => {
+        requested = [];
+        await p.goto(`${base}/MoretusPDF/${route}`);
+        await booted(p);
+        if (ready) await ready();
+        await p.waitForTimeout(500);
+        return [...new Set(requested)].sort();
+      };
+      const stored = () => p.evaluate(() => localStorage.getItem('moretus.lang'));
+      const draftKey = 'moretuspdf-studio:invoice-draft:v1';
+
+      // English: no satellite. Then a draft and a theme to keep across the switch.
+      const invoiceReady = () => p.locator('input[id$="-description"]').first().waitFor({ timeout: 60000 });
+      let got = await load('invoice', invoiceReady);
+      check('an English page requests no satellite assembly', got.every(r => !r.startsWith('satellite:')), got.join(' '));
+      const marker = 'Verified draft line 86';
+      await p.locator('input[id$="-description"]').first().fill(marker);
+      await p.locator('input[id$="-description"]').first().press('Tab');
+      await p.waitForFunction(([key, text]) => (localStorage.getItem(key) ?? '').includes(text), [draftKey, marker], { timeout: 10000 });
+      await p.locator('header select[name="theme"]').first().selectOption('nord');
+      await p.waitForFunction(() => document.documentElement.dataset.theme === 'nord', null, { timeout: 10000 });
+      const keptAcross = async () => ({
+        theme: await p.evaluate(() => document.documentElement.dataset.theme),
+        draft: await p.locator('input[id$="-description"]').evaluateAll((inputs, text) => inputs.some(i => i.value === text), marker),
+      });
+
+      // The switcher: /invoice -> /fr/invoice -> /invoice, the choice stored each time.
+      requested = [];
+      await Promise.all([p.waitForURL(/\/MoretusPDF\/fr\/invoice$/, { timeout: 30000 }), p.locator('select#language').selectOption('fr')]);
+      await booted(p); await invoiceReady(); await p.waitForTimeout(500);
+      got = [...new Set(requested)].sort();
+      let kept = await keptAcross();
+      check('the switcher opens the same page in French and stores the choice', await stored() === 'fr'
+        && await p.evaluate(() => document.documentElement.lang) === 'fr' && (await p.locator('h1').first().innerText()).trim() === source.routeText['fr:/invoice'].Heading,
+        `${p.url()} stored ${await stored()}`);
+      check('the invoice draft and the theme survive the switch', kept.theme === 'nord' && kept.draft, JSON.stringify(kept));
+      check('a French page requests the French satellite only', JSON.stringify(got.filter(r => r.startsWith('satellite:'))) === '["satellite:fr"]', got.join(' '));
+      await Promise.all([p.waitForURL(/\/MoretusPDF\/invoice$/, { timeout: 30000 }), p.locator('select#language').selectOption('en')]);
+      await booted(p); await invoiceReady();
+      kept = await keptAcross();
+      check('the switcher goes back to English and stores it', await stored() === 'en' && await p.evaluate(() => document.documentElement.lang) === 'en'
+        && kept.theme === 'nord' && kept.draft, `${p.url()} stored ${await stored()} ${JSON.stringify(kept)}`);
+
+      // Lazy loading in French and Dutch, as in English.
+      got = await load('fr/merge', () => p.locator('[name="pdf-files"]').first().waitFor({ state: 'attached', timeout: 60000 }));
+      check('/fr/merge fetches PdfPig and its French satellite, nothing else lazy', got.includes('pdfpig') && !got.includes('markdig')
+        && JSON.stringify(got.filter(r => r.startsWith('satellite:'))) === '["satellite:fr"]', got.join(' '));
+      got = await load('nl/markdown-to-pdf', () => p.locator('#markdown-input').waitFor({ timeout: 60000 }));
+      check('/nl/markdown-to-pdf fetches Markdig and its Dutch satellite, not PdfPig', got.includes('markdig') && !got.includes('pdfpig')
+        && JSON.stringify(got.filter(r => r.startsWith('satellite:'))) === '["satellite:nl"]', got.join(' '));
+
+      // The menus and the palette, in French: every tool, linked in French.
+      const tools = routes.filter(r => r !== '');
+      await load('fr/');
+      await p.locator('header button[popovertarget="tools-menu"]').click();
+      const menu = await p.locator('#tools-menu a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+      check('the French Tools menu links every tool in French', JSON.stringify([...menu].sort()) === JSON.stringify(tools.map(t => `fr/${t}`).sort()), menu.join(' '));
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Control+k');
+      const options = p.locator('#palette-results [role="option"]');
+      await options.first().waitFor({ timeout: 10000 });
+      const titles = await options.allInnerTexts();
+      check('the French palette lists every tool by its French title', titles.length === tools.length
+        && Object.values(source.toolTitles.fr).every(title => titles.some(t => t.includes(title))), titles.map(t => t.split('\n')[0]).join(' | '));
+      await p.locator('#palette-results [role="option"]').first().waitFor();
+      await p.keyboard.press('Enter');
+      await p.waitForURL(/\/MoretusPDF\/fr\/[a-z-]+$/, { timeout: 10000 });
+      check('the French palette opens the tool in French', /\/MoretusPDF\/fr\/[a-z-]+$/.test(p.url()), p.url());
+
+      // The French palette still finds a tool by its English name: "merge" lists the French Merge title.
+      await load('fr/');
+      await p.keyboard.press('Control+k');
+      await p.locator('#palette-input').waitFor({ timeout: 10000 });
+      await p.locator('#palette-input').fill('merge');
+      const mergeTitle = source.toolTitles.fr.Merge;
+      const foundMerge = await p.waitForFunction(title => [...document.querySelectorAll('#palette-results [role="option"]')].some(o => o.innerText.includes(title)),
+        mergeTitle, { timeout: 10000 }).then(() => true, () => false);
+      const searched = await options.allInnerTexts();
+      check('the French palette finds a tool by its English keyword ("merge")', !!mergeTitle && foundMerge, searched.map(t => t.split('\n')[0]).join(' | '));
+      await p.keyboard.press('Escape');
+
+      // "Continuer avec…" on the French invoice hands the PDF to the French Merge page.
+      await load('fr/invoice', invoiceReady);
+      await p.waitForFunction(() => /\d+ ms/.test(document.querySelector('[data-testid="generation-stats"]')?.innerText ?? ''), null, { timeout: 60000 });
+      await p.waitForFunction(() => [...document.querySelectorAll('summary')].some(s => /Continuer avec/.test(s.textContent) && !s.hasAttribute('aria-disabled')), null, { timeout: 60000 });
+      await p.locator('summary', { hasText: 'Continuer avec' }).click();
+      await p.locator('details[open] .dropdown-content button', { hasText: mergeTitle }).click();
+      await p.waitForURL(/\/MoretusPDF\/fr\/merge$/, { timeout: 30000 }).catch(() => {});
+      await p.locator('#files-heading').waitFor({ timeout: 60000 }).catch(() => {});
+      const handed = await p.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
+      check('"Continuer avec…" opens the French Merge page with the invoice', /\/MoretusPDF\/fr\/merge$/.test(p.url())
+        && handed.length === 1 && /^invoice-.*\.pdf$/.test(handed[0]), `${p.url()}: ${handed.join(' | ')}`);
+
+      // A dropped file's size, in French: a decimal comma (41,9 KB), not a point.
+      const frPdf = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));
+      let frAdded = '';
+      if (frPdf) {
+        await p.locator('input[name="pdf-files"]').setInputFiles([
+          { name: frPdf, mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(shots, '..', frPdf)) },
+        ]);
+        await p.waitForFunction(name => (document.querySelector('[data-testid="drop-zone-added"]')?.innerText ?? '').includes(name), frPdf, { timeout: 10000 }).catch(() => {});
+        frAdded = await p.locator('[data-testid="drop-zone-added"]').innerText().catch(() => '');
+      }
+      check('the French drop zone writes the size with a decimal comma', !!frPdf && frAdded.includes(frPdf)
+        && /\d+,\d\s?(KB|MB)/.test(frAdded) && !/\d\.\d\s?(KB|MB)/.test(frAdded), frAdded || 'no invoice PDF to drop');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await load('fr/');
+      await p.locator('button[aria-controls="mobile-nav"]').click();
+      const mobile = await p.locator('#mobile-nav a[href]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+      check('the French mobile menu links home and every tool in French', mobile.includes('fr/') && tools.every(t => mobile.includes(`fr/${t}`))
+        && mobile.every(h => h.startsWith('fr/')), mobile.join(' '));
+      await p.screenshot({ path: path.join(shots, 'fr-home-mobile-menu.png') });
+      await p.setViewportSize({ width: 1440, height: 1000 });
+      check('no console error in the language checks', errors.length === 0, errors.slice(0, 3).join(' | '));
+    } finally {
+      await own.close();
+    }
+
+    // A browser that prefers French, on the English home page: the offer, in French, without leaving "/"; staying in
+    // English stores the answer. Then a stored Dutch choice takes the bare "/" to "/nl/".
+    const french = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'fr-BE', serviceWorkers: 'block' });
+    try {
+      const p = await french.newPage();
+      await p.goto(`${base}/MoretusPDF/`);
+      await booted(p);
+      const offer = p.locator('section[role="region"][lang="fr"]');
+      await offer.waitFor({ timeout: 10000 });
+      check('a French browser is offered the French site on the English home page', new URL(p.url()).pathname === '/MoretusPDF/'
+        && await p.evaluate(() => document.documentElement.lang) === 'en' && /français/.test(await offer.innerText()), (await offer.innerText()).replace(/\s+/g, ' '));
+      await p.screenshot({ path: path.join(shots, 'language-suggestion.png') });
+      await offer.locator('button[lang="en"]').click();
+      await offer.waitFor({ state: 'detached', timeout: 10000 });
+      check('dismissing the offer stores the choice', await p.evaluate(() => localStorage.getItem('moretus.lang')) === 'en');
+      await p.reload();
+      await booted(p);
+      await p.waitForTimeout(1000);
+      check('the offer is not shown again', (await offer.count()) === 0);
+      await p.evaluate(() => localStorage.setItem('moretus.lang', 'nl'));
+      await p.goto(`${base}/MoretusPDF/`);
+      await p.waitForURL(/\/MoretusPDF\/nl\/$/, { timeout: 30000 });
+      await booted(p);
+      check('a stored Dutch choice takes "/" to "/nl/"', await p.evaluate(() => document.documentElement.lang) === 'nl', p.url());
+      await p.goto(`${base}/MoretusPDF/invoice`);
+      await booted(p);
+      check('a stored choice redirects nothing but "/"', new URL(p.url()).pathname === '/MoretusPDF/invoice', p.url());
+    } finally {
+      await french.close();
+    }
+
+    // A browser that prefers Dutch (nl-BE), on the English home page: the offer is in Dutch, and taking it opens "/nl/"
+    // and stores the choice.
+    const dutch = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'nl-BE', serviceWorkers: 'block' });
+    try {
+      const p = await dutch.newPage();
+      await p.goto(`${base}/MoretusPDF/`);
+      await booted(p);
+      const offer = p.locator('section[role="region"][lang="nl"]');
+      const offered = await offer.waitFor({ timeout: 10000 }).then(() => true, () => false);
+      check('a Dutch browser is offered the Dutch site on the English home page', offered && new URL(p.url()).pathname === '/MoretusPDF/', p.url());
+      if (offered) {
+        await Promise.all([p.waitForURL(/\/MoretusPDF\/nl\/$/, { timeout: 30000 }).catch(() => {}), offer.locator('button:not([lang="en"])').click()]);
+        await booted(p);
+      }
+      check('taking the Dutch offer opens /nl/ and stores the choice', new URL(p.url()).pathname === '/MoretusPDF/nl/'
+        && await p.evaluate(() => localStorage.getItem('moretus.lang')) === 'nl', `${p.url()} stored ${await p.evaluate(() => localStorage.getItem('moretus.lang'))}`);
+    } finally {
+      await dutch.close();
+    }
   });
 
   // Page thumbnails (js/thumbnails.js + vendored pdf.js): no route hosts the component yet, so drive the module the way
@@ -1277,17 +1813,27 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
         && hashed.length === 0 && framework.every(u => u.endsWith('/blazor.webassembly.js')),
         `${pwa.hits.length} requests to the server, ${hashed.length} for a hashed boot file; under _framework: ${framework.join(' ')}`);
 
-      // The server is gone: every route, and a deep link GitHub Pages would answer with 404.html, starts from the cache.
+      // The server is gone: every route, and a deep link GitHub Pages would answer with 404.html, starts from the cache;
+      // so do a French and a Dutch page, though only English pages were visited (the worker caches every language).
       pwa.offline = true;
-      for (const route of [...routes, 'gallery/typography']) {
+      for (const route of [...routes, 'gallery/typography', 'fr/', 'nl/invoice']) {
         const response = await p.goto(`${base}/MoretusPDF/${route}`);
         const html = await response.text();
         if (route === 'gallery/typography') await p.locator('#sample-heading', { hasText: 'Typography' }).waitFor({ timeout: 60000 });
         else await booted(p);
         const h1 = (await p.locator('h1').first().innerText()).trim();
-        const expected = route === 'gallery/typography' ? staticHead.gallery?.h1 : staticHead[route]?.h1;
+        const expected = route === 'gallery/typography' ? staticHead.gallery?.h1 : (staticHead[route] ?? languageHead[route])?.h1;
         check(`offline: /${route} starts from the cache`, response.status() === 200 && response.fromServiceWorker() && !html.includes('noindex') && h1 === expected,
           `${response.status()} ${response.fromServiceWorker() ? 'from the worker' : 'from the network'}, h1 ${h1}`);
+      }
+      // An unknown French path: the French start page, which the app routes (to its "page not found", in French).
+      {
+        const response = await p.goto(`${base}/MoretusPDF/fr/zzz`);
+        const html = await response.text();
+        await booted(p);
+        const lang = await p.evaluate(() => document.documentElement.lang);
+        check('offline: an unknown /fr/ path falls back to the French start page', response.status() === 200 && response.fromServiceWorker()
+          && /<html lang="fr">/.test(html) && html.includes(`${siteUrl}fr/"`) && lang === 'fr', `${response.status()} lang ${lang}, h1 ${(await p.locator('h1').first().innerText()).trim()}`);
       }
       pwa.offline = false;
 

@@ -147,10 +147,13 @@ public sealed class OutputPdfATests
         Assert.DoesNotContain("/Metadata", file, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_missing_glyph_is_refused()
+    [Theory]
+    [InlineData(PDFA_Conformance.PDFA_2B)]
+    [InlineData(PDFA_Conformance.PDFA_3B)]
+    [InlineData(PDFA_Conformance.PDFA_3U)]
+    public void A_missing_glyph_is_refused(PDFA_Conformance level)
     {
-        Document document = Build(page => page.Content().Text("漢").FontFamily("Roboto"), PDFA_Conformance.PDFA_2B);
+        Document document = Build(page => page.Content().Text("漢").FontFamily("Roboto"), level);
         DocumentDrawingException error = Assert.Throws<DocumentDrawingException>(() => document.GeneratePdf());
         Assert.Contains(".notdef", error.Message, StringComparison.Ordinal);
 
@@ -164,6 +167,7 @@ public sealed class OutputPdfATests
         Document Make(PDFA_Conformance level) => Build(page => page.Content().Width(50).Image(jpeg), level);
 
         Assert.Contains("CMYK", Assert.Throws<DocumentDrawingException>(() => Make(PDFA_Conformance.PDFA_2B).GeneratePdf()).Message, StringComparison.Ordinal);
+        Assert.Contains("CMYK", Assert.Throws<DocumentDrawingException>(() => Make(PDFA_Conformance.PDFA_3B).GeneratePdf()).Message, StringComparison.Ordinal);
         Assert.NotEmpty(Make(PDFA_Conformance.None).GeneratePdf());
     }
 
@@ -174,16 +178,142 @@ public sealed class OutputPdfATests
         Document Make(PDFA_Conformance level) => Build(page => page.Background().PdfPage(template), level);
 
         Assert.Contains("PdfPage", Assert.Throws<DocumentDrawingException>(() => Make(PDFA_Conformance.PDFA_2B).GeneratePdf()).Message, StringComparison.Ordinal);
+        Assert.Contains("PdfPage", Assert.Throws<DocumentDrawingException>(() => Make(PDFA_Conformance.PDFA_3B).GeneratePdf()).Message, StringComparison.Ordinal);
         Assert.NotEmpty(Make(PDFA_Conformance.None).GeneratePdf());
     }
 
     [Theory]
-    [InlineData(PDFA_Conformance.PDFA_3B)]
     [InlineData((PDFA_Conformance)99)]
     public void Other_levels_fail_clearly(PDFA_Conformance level)
     {
         NotSupportedException error = Assert.Throws<NotSupportedException>(() => Simple(level).GeneratePdf());
         Assert.Contains("PDFA_2B", error.Message, StringComparison.Ordinal);
+        Assert.Contains("PDFA_3B", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Factur-X extension schema (Factur-X 1.07, PDF/A-3 XMP extension) and its fx: values, as a hybrid
+    /// e-invoice declares them: written here so the library test does not depend on the demo.
+    /// </summary>
+    private const string FacturXExtension = """
+        <rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+          <pdfaExtension:schemas>
+            <rdf:Bag>
+              <rdf:li rdf:parseType="Resource">
+                <pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema>
+                <pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI>
+                <pdfaSchema:prefix>fx</pdfaSchema:prefix>
+                <pdfaSchema:property>
+                  <rdf:Seq>
+                    <rdf:li rdf:parseType="Resource">
+                      <pdfaProperty:name>DocumentFileName</pdfaProperty:name>
+                      <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      <pdfaProperty:category>external</pdfaProperty:category>
+                      <pdfaProperty:description>The name of the embedded XML document</pdfaProperty:description>
+                    </rdf:li>
+                    <rdf:li rdf:parseType="Resource">
+                      <pdfaProperty:name>DocumentType</pdfaProperty:name>
+                      <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      <pdfaProperty:category>external</pdfaProperty:category>
+                      <pdfaProperty:description>The type of the hybrid document in capital letters, e.g. INVOICE or ORDER</pdfaProperty:description>
+                    </rdf:li>
+                    <rdf:li rdf:parseType="Resource">
+                      <pdfaProperty:name>Version</pdfaProperty:name>
+                      <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      <pdfaProperty:category>external</pdfaProperty:category>
+                      <pdfaProperty:description>The actual version of the standard applying to the embedded XML document</pdfaProperty:description>
+                    </rdf:li>
+                    <rdf:li rdf:parseType="Resource">
+                      <pdfaProperty:name>ConformanceLevel</pdfaProperty:name>
+                      <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                      <pdfaProperty:category>external</pdfaProperty:category>
+                      <pdfaProperty:description>The conformance level of the embedded XML document</pdfaProperty:description>
+                    </rdf:li>
+                  </rdf:Seq>
+                </pdfaSchema:property>
+              </rdf:li>
+            </rdf:Bag>
+          </pdfaExtension:schemas>
+        </rdf:Description>
+        <rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
+          <fx:DocumentType>INVOICE</fx:DocumentType>
+          <fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>
+          <fx:Version>1.0</fx:Version>
+          <fx:ConformanceLevel>BASIC</fx:ConformanceLevel>
+        </rdf:Description>
+        """;
+
+    private static readonly byte[] InvoiceXml = Encoding.UTF8.GetBytes("""<?xml version="1.0" encoding="UTF-8"?><rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"/>""");
+
+    /// <summary>A PDF/A-3 invoice: <c>factur-x.xml</c> embedded as the alternative representation, with the Factur-X XMP.</summary>
+    private static Document FacturX(PDFA_Conformance conformance)
+    {
+        DocumentMetadata metadata = Metadata();
+        metadata.XmpExtension = FacturXExtension;
+        DocumentSettings settings = new() { PDFA_Conformance = conformance };
+        settings.Attachments.Add(new DocumentOperation.DocumentAttachment
+        {
+            Key = "factur-x.xml",
+            Content = InvoiceXml,
+            MimeType = "text/xml",
+            Description = "Factur-X invoice",
+            Relationship = DocumentOperation.DocumentAttachmentRelationship.Alternative,
+        });
+
+        return Document.Create(container => container.Page(page => page.Content().Text("Invoice 2026-001").FontFamily("Roboto")))
+            .WithMetadata(metadata)
+            .WithSettings(settings);
+    }
+
+    [Fact]
+    public void PDFA_3B_with_an_xml_attachment_and_the_factur_x_extension_is_valid()
+    {
+        byte[] pdf = FacturX(PDFA_Conformance.PDFA_3B).GeneratePdf();
+        Assets.Save("pdfa3b-facturx.pdf", pdf);
+
+        string path = System.IO.Path.Combine(Assets.OutputDirectory, "pdfa3b-facturx.pdf");
+        Assert.Equal(["factur-x.xml"], PdfValidation.QpdfAttachmentKeys(path));
+        Assert.Equal(InvoiceXml, PdfValidation.QpdfAttachment(path, "factur-x.xml"));
+        using (PdfDocument document = PdfDocument.Open(pdf))
+        {
+            Assert.True(document.Advanced.TryGetEmbeddedFiles(out IReadOnlyList<UglyToad.PdfPig.Content.EmbeddedFile>? files));
+            UglyToad.PdfPig.Content.EmbeddedFile file = Assert.Single(files!);
+            Assert.Equal("factur-x.xml", file.Name);
+            Assert.Equal(InvoiceXml, file.Bytes);
+        }
+
+        Assert.Contains("/AFRelationship /Alternative", Encoding.Latin1.GetString(pdf), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "3b"));
+    }
+
+    [Fact]
+    public void PDFA_3B_writes_part_3_and_the_extension_verbatim_deterministically()
+    {
+        byte[] pdf = FacturX(PDFA_Conformance.PDFA_3B).GeneratePdf();
+        Assert.Equal(pdf, FacturX(PDFA_Conformance.PDFA_3B).GeneratePdf());
+
+        string xmp = Xmp(pdf);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>", xmp, StringComparison.Ordinal);
+        Assert.Contains(FacturXExtension, xmp, StringComparison.Ordinal);
+        Assert.Equal(1, xmp.Split("<fx:ConformanceLevel>BASIC</fx:ConformanceLevel>").Length - 1);
+        Assert.EndsWith("</rdf:Description>\n</rdf:RDF>\n</x:xmpmeta>\n", xmp, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PDFA_3B_without_attachments_or_extension_differs_from_2B_only_in_the_part()
+    {
+        string xmp2 = Xmp(Simple(PDFA_Conformance.PDFA_2B).GeneratePdf());
+        string xmp3 = Xmp(Simple(PDFA_Conformance.PDFA_3B).GeneratePdf());
+        Assert.Equal(xmp2.Replace("<pdfaid:part>2</pdfaid:part>", "<pdfaid:part>3</pdfaid:part>", StringComparison.Ordinal), xmp3);
+    }
+
+    [Fact]
+    public void Full_document_is_PDFA_3B()
+    {
+        byte[] pdf = Full(PDFA_Conformance.PDFA_3B).GeneratePdf();
+        Assets.Save("pdfa3b-full.pdf", pdf);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part>", Xmp(pdf), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "3b"));
     }
 
     [Fact]
@@ -204,6 +334,33 @@ public sealed class OutputPdfATests
         {
             Environment.SetEnvironmentVariable("MORETUS_REQUIRE_VERAPDF", null);
         }
+    }
+
+    [Fact]
+    public void Full_document_is_PDFA_3U()
+    {
+        byte[] pdf = Full(PDFA_Conformance.PDFA_3U).GeneratePdf();
+        Assets.Save("pdfa3u-full.pdf", pdf);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part><pdfaid:conformance>U</pdfaid:conformance>", Xmp(pdf), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "3u"));
+    }
+
+    [Fact]
+    public void PDFA_3U_with_an_xml_attachment_and_the_factur_x_extension_is_valid()
+    {
+        byte[] pdf = FacturX(PDFA_Conformance.PDFA_3U).GeneratePdf();
+        Assets.Save("pdfa3u-facturx.pdf", pdf);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part><pdfaid:conformance>U</pdfaid:conformance>", Xmp(pdf), StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "3u"));
+    }
+
+    [Fact]
+    public void Conformance_values_keep_their_numbers()
+    {
+        Assert.Equal(0, (int)PDFA_Conformance.None);
+        Assert.Equal(1, (int)PDFA_Conformance.PDFA_2B);
+        Assert.Equal(2, (int)PDFA_Conformance.PDFA_3B);
+        Assert.Equal(3, (int)PDFA_Conformance.PDFA_3U);
     }
 
     private const string GoldenSha256 = "DA7208361F809358C4C5ECF7F1F862741F4FBB55655577C7EC11A061D39C3183";

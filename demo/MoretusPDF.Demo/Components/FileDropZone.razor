@@ -1,4 +1,6 @@
 @inject ILogger<FileDropZone> Logger
+@inject Locale Locale
+@inject IStringLocalizer<FileDropZone> L
 
 @* Drop files here, or press it (Enter or Space) to pick them: a file input stretched over the zone, so the browser's own
    picker and drop handling do the work. Checks the type (Accept) and size of each file, reads the good ones into
@@ -7,11 +9,11 @@
     <label class="@($"relative flex cursor-pointer flex-col items-center gap-3 rounded-box border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary {(_dragging ? "border-primary bg-primary/5" : "border-base-300 bg-base-100 hover:border-primary/50")}")"
            @ondragenter="() => _dragging = true" @ondragleave="() => _dragging = false" @ondrop="() => _dragging = false">
         <UiIcon Name="@Icon" Class="size-10 text-primary" StrokeWidth="1.5" />
-        <span class="text-base font-semibold">@Title</span>
-        <span class="text-sm text-base-content/60">or</span>
+        <span class="text-base font-semibold">@(Title ?? L["Title"])</span>
+        <span class="text-sm text-base-content/60">@L["Or"]</span>
         <span class="btn btn-primary btn-sm pointer-events-none gap-1.5" aria-hidden="true">
             <UiIcon Name="upload" />
-            @ButtonLabel
+            @(ButtonLabel ?? L["Button"])
         </span>
         <span class="text-xs text-base-content/60">@(Hint ?? DefaultHint)</span>
         @* Disabled while a pick is read: the room left is counted when a pick starts. *@
@@ -23,7 +25,7 @@
         @if (_added.Count > 0)
         {
             <p class="mt-2 text-xs text-base-content/70" data-testid="drop-zone-added">
-                Added @string.Join(", ", _added.Select(file => $"{file.Name} ({Formatting.Bytes(file.Size)})")).
+                @(_added.Count == 1 ? L["Added.One", AddedNames] : L["Added.Other", AddedNames])
             </p>
         }
     </div>
@@ -31,7 +33,7 @@
     @if (_rejections.Count > 0)
     {
         <ProblemAlert Warning="true" Class="mt-3" OnDismiss="() => _rejections.Clear()"
-                      Title="@(_rejections.Count == 1 ? "One file was not added" : $"{_rejections.Count} files were not added")">
+                      Title="@(_rejections.Count == 1 ? L["Rejected.One"] : L["Rejected.Other", Locale.Integer(_rejections.Count)])">
             <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
                 @foreach (string rejection in _rejections)
                 {
@@ -60,9 +62,11 @@
     /// <summary>The accessible name of the file input, e.g. "Choose PDF files to merge".</summary>
     [Parameter, EditorRequired] public string AriaLabel { get; set; } = string.Empty;
 
-    [Parameter] public string Title { get; set; } = "Drop files here";
+    /// <summary>The zone's heading; by default "Drop files here" in the page's language.</summary>
+    [Parameter] public string? Title { get; set; }
 
-    [Parameter] public string ButtonLabel { get; set; } = "Choose files";
+    /// <summary>The button's text; by default "Choose files" in the page's language.</summary>
+    [Parameter] public string? ButtonLabel { get; set; }
 
     /// <summary>The limits line under the button; by default "Up to N files, X MB each."</summary>
     [Parameter] public string? Hint { get; set; }
@@ -88,8 +92,10 @@
     [Parameter] public string? Class { get; set; }
 
     private string DefaultHint => Multiple
-        ? $"Up to {MaxFiles} files, {Formatting.Bytes(MaxFileBytes)} each."
-        : $"Up to {Formatting.Bytes(MaxFileBytes)}.";
+        ? L["Hint.Many", Locale.Integer(MaxFiles), Locale.Bytes(MaxFileBytes)]
+        : L["Hint.One", Locale.Bytes(MaxFileBytes)];
+
+    private string AddedNames => string.Join(", ", _added.Select(file => $"{file.Name} ({Locale.Bytes(file.Size)})"));
 
     private string[] AcceptTokens => Accept.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -139,11 +145,11 @@
             }
             else if (!IsAccepted(file))
             {
-                _rejections.Add($"{file.Name} is not a {TypeName} file.");
+                _rejections.Add(TypeName is { } type ? L["WrongType", file.Name, type] : L["WrongType.Any", file.Name]);
             }
             else if (file.Size > MaxFileBytes)
             {
-                _rejections.Add($"{file.Name} is {Formatting.Bytes(file.Size)}: the limit is {Formatting.Bytes(MaxFileBytes)} per file.");
+                _rejections.Add(L["TooBig", file.Name, Locale.Bytes(file.Size), Locale.Bytes(MaxFileBytes)]);
             }
             else if (await ReadAsync(file) is byte[] bytes)
             {
@@ -154,7 +160,9 @@
 
         if (leftOut > 0)
         {
-            _rejections.Add($"{leftOut} more {(leftOut == 1 ? "file was" : "files were")} left out: up to {MaxFiles} files at once.");
+            _rejections.Add(leftOut == 1
+                ? L["LeftOut.One", Locale.Integer(leftOut), Locale.Integer(MaxFiles)]
+                : L["LeftOut.Other", Locale.Integer(leftOut), Locale.Integer(MaxFiles)]);
         }
 
         _added = added;
@@ -164,8 +172,8 @@
         }
     }
 
-    // "PDF" for ".pdf,application/pdf": the first extension, as people name file types.
-    private string TypeName => TypeLabel ?? AcceptTokens.FirstOrDefault(token => token.StartsWith('.'))?[1..].ToUpperInvariant() ?? "supported";
+    // "PDF" for ".pdf,application/pdf": the first extension, as people name file types; null when Accept has none.
+    private string? TypeName => TypeLabel ?? AcceptTokens.FirstOrDefault(token => token.StartsWith('.'))?[1..].ToUpperInvariant();
 
     private async Task<byte[]?> ReadAsync(IBrowserFile file)
     {
@@ -179,7 +187,7 @@
         catch (IOException exception)
         {
             AppLog.FileReadFailed(Logger, exception, file.Name);
-            _rejections.Add($"{file.Name} could not be read by the browser.");
+            _rejections.Add(L["Unreadable", file.Name]);
             return null;
         }
     }

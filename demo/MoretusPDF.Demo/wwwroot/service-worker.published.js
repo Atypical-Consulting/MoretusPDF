@@ -3,14 +3,19 @@
 // new worker; js/pwa.js registers it once the app has started and offers a reload when a new one is waiting.
 //
 // What is cached, and how:
-// - At install, the build's boot set: every route's page (from sitemap.xml), the files index.html loads, and the
-//   assemblies of the boot manifest. In .NET 10 and later that manifest is the JSON block inside dotnet.<hash>.js,
-//   named by the page's import map. The assemblies and dotnet.native.wasm are cached as the .br files js/boot.js
-//   decodes. Lazy assemblies (PdfPig, CodePages), fonts and other modules are not: they are cached the first time the
-//   app fetches them, and js/pwa.js hands over what the first visit loaded before this worker existed.
-// - Pages: network first, so a deploy is live on the next load; offline, the route's cached page, or index.html for
-//   any other path in scope (the app routes it). 404.html is never cached.
-// - _framework files whose name carries a content hash: cache first (the name changes when the content does).
+// - At install, the build's boot set: every route's page in every language (from sitemap.xml: merge, fr/merge,
+//   nl/merge...), the files index.html loads, and the assemblies of the boot manifest. In .NET 10 and later that
+//   manifest is the JSON block inside dotnet.<hash>.js, named by the page's import map. The assemblies and
+//   dotnet.native.wasm are cached as the .br files js/boot.js decodes, and so are the French and Dutch satellite
+//   assemblies (the manifest's satelliteResources: _framework/fr/..., _framework/nl/...): the app cannot start in a
+//   language whose satellite fails to load, so every language starts offline, visited or not. Lazy assemblies
+//   (PdfPig, CodePages, Markdig), fonts and other modules are not: they are cached the first time the app fetches
+//   them, and js/pwa.js hands over what the first visit loaded before this worker existed.
+// - Pages: network first, so a deploy is live on the next load; offline, the route's cached page, or the home page of
+//   the path's language for any other path in scope (fr/index.html under fr/, nl/index.html under nl/, index.html
+//   elsewhere; the app routes it). 404.html is never cached.
+// - _framework files whose name carries a content hash, satellites in their culture's folder included: cache first
+//   (the name changes when the content does).
 // - Everything else in scope: network first, the cache when offline. The site can never be pinned to an old build
 //   while online: the only stale thing is this worker, and browsers re-fetch it on every navigation (updateViaCache).
 //
@@ -28,8 +33,20 @@ const scope = new URL(self.registration.scope);
 /** A URL this worker serves: same origin, under the site's path (/MoretusPDF/ on GitHub Pages). */
 const inScope = url => url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
 
-/** A file named after its own content (dotnet.jo2fozt6ml.js, MoretusPDF.x9miynqxog.wasm.br): safe to serve from any cache. */
-const fingerprinted = url => /\/_framework\/[^/]+\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(url.pathname);
+/**
+ * A file named after its own content (dotnet.jo2fozt6ml.js, MoretusPDF.x9miynqxog.wasm.br, and a culture's satellite
+ * fr/MoretusPDF.Demo.resources.x9miynqxog.wasm): safe to serve from any cache.
+ */
+const fingerprinted = url => /\/_framework\/(?:[a-z]{2,3}(?:-[A-Za-z0-9]+)*\/)?[^/]+\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(url.pathname);
+
+/** The interface languages with a folder of their own (js/boot.js and Program.cs read the same first segment, in any case). */
+const languages = ['fr', 'nl'];
+
+/** The home page of a page's language, as the boot set caches it: <scope>fr/, <scope>nl/, else <scope>. */
+function languageHome(url) {
+    const language = languages.find(code => url.pathname.toLowerCase().startsWith(`${scope.pathname.toLowerCase()}${code}/`));
+    return language ? new URL(`${language}/`, scope).href : scope.href;
+}
 
 const ownCaches = async () => (await caches.keys()).filter(name => name.startsWith(prefix));
 
@@ -103,6 +120,12 @@ async function bootSet() {
             urls.add(new URL(`_framework/${name}.br`, scope).href);
         }
     }
+    // Each culture's satellite assemblies, in its own folder: { "fr": [{ name }], "nl": [...] }.
+    for (const [culture, assets] of Object.entries(resources.satelliteResources ?? {})) {
+        for (const { name } of assets) {
+            urls.add(new URL(`_framework/${culture}/${name}.br`, scope).href);
+        }
+    }
     for (const group of ['jsModuleNative', 'jsModuleRuntime']) {
         for (const { name } of resources[group] ?? []) {
             urls.add(new URL(`_framework/${name}`, scope).href);
@@ -132,7 +155,9 @@ async function page(event) {
         return keep(event, await fetch(event.request));
     } catch (error) {
         const cache = await caches.open(cacheName);
-        const cached = (await cache.match(event.request, { ignoreSearch: true })) ?? (await cache.match(scope.href));
+        const cached = (await cache.match(event.request, { ignoreSearch: true }))
+            ?? (await cache.match(languageHome(new URL(event.request.url))))
+            ?? (await cache.match(scope.href));
         if (cached) {
             return cached;
         }
