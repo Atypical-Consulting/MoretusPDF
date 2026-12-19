@@ -157,8 +157,8 @@ Encrypt a document as it is generated, or encrypt an existing PDF with QuestPDF'
 ```csharp
 var encryption = new DocumentOperation.Encryption256Bit
 {
-    UserPassword = Environment.GetEnvironmentVariable("PDF_USER_PASSWORD"),   // needed to open the file
-    OwnerPassword = Environment.GetEnvironmentVariable("PDF_OWNER_PASSWORD"), // needed to lift the restrictions
+    UserPassword = Environment.GetEnvironmentVariable("PDF_USER_PASSWORD") ?? "",   // needed to open the file
+    OwnerPassword = Environment.GetEnvironmentVariable("PDF_OWNER_PASSWORD") ?? "", // needed to lift the restrictions
     AllowPrinting = false,
     AllowContentExtraction = false,
 };
