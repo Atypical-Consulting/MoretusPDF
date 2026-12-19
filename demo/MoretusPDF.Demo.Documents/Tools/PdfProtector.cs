@@ -78,9 +78,6 @@ public static class PdfProtector
     public static string Describe(ProtectOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        string opens = options.UserPassword.Length > 0
-            ? "opens with the password"
-            : "opens without a password, and the owner password lifts the restrictions";
         List<string> denied = [];
         AddUnless(options.AllowPrinting, "printing");
         AddUnless(options.AllowContentExtraction, "copying");
@@ -88,6 +85,12 @@ public static class PdfProtector
         AddUnless(options.AllowFillingForms, "form filling");
         AddUnless(options.AllowModification, "editing");
         AddUnless(options.AllowAssembly, "page changes");
+        string opens = (options.UserPassword.Length > 0, options.OwnerPassword.Length > 0 || denied.Count == 0) switch
+        {
+            (true, true) => "opens with the password",
+            (true, false) => "opens with the password, which also lifts the restrictions (set an owner password to keep them)",
+            _ => "opens without a password, and the owner password lifts the restrictions",
+        };
         string permissions = denied.Count switch
         {
             0 => "everything is allowed",

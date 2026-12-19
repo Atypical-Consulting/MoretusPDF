@@ -118,10 +118,31 @@ public sealed class PdfProtectorTests
         Assert.Equal("Encrypted with AES-256; opens with the password; everything is allowed.", PdfProtector.Describe(new ProtectOptions { UserPassword = User }));
         Assert.Equal(
             "Encrypted with AES-256; opens with the password; printing, copying and page changes not allowed.",
-            PdfProtector.Describe(new ProtectOptions { UserPassword = User, AllowPrinting = false, AllowContentExtraction = false, AllowAssembly = false }));
+            PdfProtector.Describe(new ProtectOptions { UserPassword = User, OwnerPassword = Owner, AllowPrinting = false, AllowContentExtraction = false, AllowAssembly = false }));
+        Assert.Equal(
+            "Encrypted with AES-256; opens with the password, which also lifts the restrictions (set an owner password to keep them); comments, form filling and editing not allowed.",
+            PdfProtector.Describe(new ProtectOptions { UserPassword = User, AllowAnnotation = false, AllowFillingForms = false, AllowModification = false }));
         Assert.Equal(
             "Encrypted with AES-256; opens without a password, and the owner password lifts the restrictions; printing not allowed.",
             PdfProtector.Describe(new ProtectOptions { OwnerPassword = Owner, AllowPrinting = false }));
+    }
+
+    [Theory]
+    [InlineData(false, true, false, "not allowed", "allowed", "not allowed")]
+    [InlineData(true, false, true, "allowed", "not allowed", "allowed")]
+    public void Qpdf_shows_the_comment_form_and_editing_permissions_chosen(
+        bool allowAnnotation, bool allowFillingForms, bool allowModification, string annotations, string forms, string other)
+    {
+        ProtectOptions options = new() { UserPassword = User, OwnerPassword = Owner, AllowAnnotation = allowAnnotation, AllowFillingForms = allowFillingForms, AllowModification = allowModification };
+        string path = Save(PdfProtector.Protect(InspectFixtures.Report(), options), $"protect-modify-{allowAnnotation}-{allowFillingForms}-{allowModification}");
+
+        (int exitCode, string shown) = Qpdf("--show-encryption", $"--password={User}", path);
+
+        Assert.True(exitCode == 0, shown);
+        Assert.Contains($"modify annotations: {annotations}", shown, StringComparison.Ordinal);
+        Assert.Contains($"modify forms: {forms}", shown, StringComparison.Ordinal);
+        Assert.Contains($"modify other: {other}", shown, StringComparison.Ordinal);
+        Assert.Contains("print high resolution: allowed", shown, StringComparison.Ordinal);
     }
 
     [Fact]
