@@ -155,7 +155,7 @@ public static class Organizer
             case SplitMode.Ranges:
                 if (!TryParseRanges(options.Ranges, pageCount, out IReadOnlyList<(int First, int Last)> ranges, out string error))
                 {
-                    throw new ArgumentException(error, nameof(options));
+                    throw new ArgumentException(error);
                 }
 
                 return [.. ranges.Select(range => (IReadOnlyList<int>)[.. Enumerable.Range(range.First - 1, range.Last - range.First + 1)])];

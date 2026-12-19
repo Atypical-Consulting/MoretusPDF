@@ -602,7 +602,7 @@
         }
         catch (ArgumentException exception)
         {
-            _error = exception.Message.Split(" (Parameter", 2)[0];
+            _error = exception.Message;
             _export = null;
         }
 #pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.

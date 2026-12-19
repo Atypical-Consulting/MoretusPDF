@@ -303,6 +303,15 @@ public sealed class StampTests
     }
 
     [Fact]
+    public void A_page_range_message_is_shown_as_it_is_without_a_parameter_suffix()
+    {
+        // The page shows Message to the user: a paramName would append "(Parameter 'range')", or a raw resource key in WebAssembly.
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => Stamp.ParsePages("5", 3));
+
+        Assert.Equal("Page 5 does not exist: this PDF has 3 pages.", exception.Message);
+    }
+
+    [Fact]
     public void Ranges_may_overlap_and_come_in_any_order()
     {
         Assert.Equal([1, 2, 3, 5], Stamp.ParsePages("5, 1-2 ,2-3", 5).Order());

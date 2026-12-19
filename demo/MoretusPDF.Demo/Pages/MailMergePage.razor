@@ -210,7 +210,7 @@
                     HeightClass="h-72 md:h-[60vh] md:min-h-[26rem] lg:h-[calc(100dvh-26rem)]">
             <EmptyContent>
                 <UiIcon Name="files" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
+                <p class="max-w-xs text-sm text-base-content/60">@(_problem is not null && _table is not null ? L["Preview.Blocked"] : L["Preview.Empty"])</p>
             </EmptyContent>
         </PdfPreview>
 

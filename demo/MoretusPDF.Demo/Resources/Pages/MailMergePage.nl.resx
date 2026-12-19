@@ -213,6 +213,9 @@
   <data name="Preview.Busy" xml:space="preserve">
     <value>Bezig met opmaken…</value>
   </data>
+  <data name="Preview.Blocked" xml:space="preserve">
+    <value>Los het probleem hierboven op: de eerste rij verschijnt dan hier.</value>
+  </data>
   <data name="Preview.Empty" xml:space="preserve">
     <value>Voeg CSV-gegevens en een sjabloon toe: de eerste rij verschijnt hier.</value>
   </data>

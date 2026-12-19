@@ -219,6 +219,9 @@
   <data name="Preview.Busy" xml:space="preserve">
     <value>Typesetting…</value>
   </data>
+  <data name="Preview.Blocked" xml:space="preserve">
+    <value>Fix the problem above: the first row then appears here.</value>
+  </data>
   <data name="Preview.Empty" xml:space="preserve">
     <value>Add CSV data and a template: the first row appears here.</value>
   </data>

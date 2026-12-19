@@ -213,6 +213,9 @@
   <data name="Preview.Busy" xml:space="preserve">
     <value>Composition…</value>
   </data>
+  <data name="Preview.Blocked" xml:space="preserve">
+    <value>Corrigez le problème ci-dessus : la première ligne apparaîtra ici.</value>
+  </data>
   <data name="Preview.Empty" xml:space="preserve">
     <value>Ajoutez des données CSV et un modèle : la première ligne apparaît ici.</value>
   </data>

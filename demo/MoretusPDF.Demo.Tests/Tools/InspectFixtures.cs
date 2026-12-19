@@ -35,7 +35,7 @@ internal static class InspectFixtures
                     page.Content().Text("Second page, café");
                 });
             })
-            .WithMetadata(new DocumentMetadata { Title = "Quarterly report", Author = "Ada Lovelace", Subject = "Q4", Keywords = "finance, q4", Creator = "Inspect tests" })
+            .WithMetadata(new DocumentMetadata { Title = "Quarterly report", Author = "Ada Lovelace", Subject = "Q4", Keywords = "finance, q4", Creator = "Inspect tests", CreationDate = new DateTimeOffset(2026, 12, 18, 9, 30, 0, TimeSpan.FromHours(1)) })
             .WithSettings(new DocumentSettings { PDFA_Conformance = archival ? PDFA_Conformance.PDFA_2B : PDFA_Conformance.None })
             .GeneratePdf();
     }
