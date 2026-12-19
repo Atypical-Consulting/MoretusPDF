@@ -72,7 +72,18 @@ Fixed with sections:
 - A `Section` inside `MultiColumn` recorded its destination while the columns were measured on a scratch canvas, so the link jumped to the wrong spot; the measuring pass no longer records sections.
 
 PDF/A:
-- `DocumentSettings.PDFA_Conformance` (QuestPDF 2026.x name) with `PDFA_Conformance.PDFA_2B` generates PDF/A-2b: uncompressed XMP metadata mirroring `/Info`, an embedded sRGB output intent (ICC sRGB2014) and transparency page groups. The output is deterministic and validated with veraPDF in CI. PDF/A mode throws `DocumentDrawingException` for a character no registered font has, a CMYK JPEG and `PdfPage`; `PDFA_3B` and unknown levels throw `NotSupportedException`. Without it the output is byte-identical to before.
+- `DocumentSettings.PDFA_Conformance` (QuestPDF 2026.x name) with `PDFA_Conformance.PDFA_2B` generates PDF/A-2b: uncompressed XMP metadata mirroring `/Info`, an embedded sRGB output intent (ICC sRGB2014) and transparency page groups. The output is deterministic and validated with veraPDF in CI. PDF/A mode throws `DocumentDrawingException` for a character no registered font has, a CMYK JPEG and `PdfPage`; unknown levels throw `NotSupportedException`. Without it the output is byte-identical to before.
+
+PDF/A and attachments:
+- `PDFA_Conformance.PDFA_3B` and the new `PDFA_3U` (QuestPDF 2026.x names) generate PDF/A-3b and PDF/A-3u, validated with veraPDF in CI. PDF/A-3u accepts the same documents as PDF/A-3b, because every font gets a ToUnicode map.
+- `DocumentSettings.Attachments` (MoretusPDF only; QuestPDF attaches only after generation) embeds files while the document is generated: an `/EmbeddedFile` stream (Flate-compressed, MIME type as `/Subtype`, `/Params` with `/Size` and the dates), a file specification with `/F`, `/UF`, `/AFRelationship` and `/Desc` when set, the catalog's `/Names /EmbeddedFiles` tree (next to `/Dests` in one `/Names` dictionary) and its `/AF` array. Attachments are `DocumentOperation.DocumentAttachment` (QuestPDF name) with `Key`, `FilePath` or the MoretusPDF-only `Content` (`byte[]`), `AttachmentName`, `MimeType` (`type/subtype`), `Description`, `CreationDate`, `ModificationDate`, `Relationship` (`DocumentAttachmentRelationship`: `Data`, `Source`, `Alternative`, `Supplement`, `Unspecified`) and `Replace`. Dates come from the attachment, else from the document's dates, never from the clock or the file system, so the output stays deterministic. No `/CheckSum` is written. PDF/A allows attachments only at part 3: `PDFA_2B` with attachments throws `InvalidOperationException`, as do two attachments with the same key.
+- `DocumentMetadata.XmpExtension` (MoretusPDF only): one or more `rdf:Description` elements appended verbatim to the XMP packet of a PDF/A document, for example a Factur-X or ZUGFeRD extension schema and its values, so a hybrid e-invoice is written in one `GeneratePdf`. It needs PDF/A (`InvalidOperationException` otherwise), and a malformed fragment throws `InvalidDataException`.
+- `DocumentOperation` (QuestPDF name) with `LoadFile`, `AddAttachment` and `Save(filePath)`, plus the MoretusPDF-only `FromBinaryData(byte[])` and `Save()`. It re-writes the PDF through `PdfMerger`, keeps the source's own attachments, and replaces one with the same key when `Replace` is set (`ArgumentException` otherwise). Its output has no XMP packet, so it is not PDF/A, and `ExtendMetadata` is absent. A password makes `Save` throw `NotSupportedException`: password-protected sources cannot be opened.
+- Documents without attachments, plain or PDF/A-2b, are byte-identical to before. `docs/porting-from-questpdf.md` shows how QuestPDF's ZUGFeRD recipe ports to one `GeneratePdf`.
+
+### Changed
+
+- `PdfMerger.Merge` keeps the base document's attachments: its embedded files and its `/AF` array are copied into the merge result, where they were dropped before. Attachments of the appended documents are still not kept.
 
 ## [0.1.0] - 2026-12-16
 
