@@ -39,6 +39,8 @@ public static class SiteRoutes
 
     public static SiteRoute Watermark { get; } = Read("/watermark");
 
+    public static SiteRoute Protect { get; } = Read("/protect");
+
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
     public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
