@@ -109,7 +109,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     siteUrl = locs[0] ?? '';
     routes = locs.map(loc => loc.slice(siteUrl.length));
     check('sitemap lists every route by absolute URL', sitemap.status() === 200 && /^https:\/\/.+\/$/.test(siteUrl)
-      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
+      && JSON.stringify(routes) === JSON.stringify(['', 'invoice', 'merge', 'organize', 'images-to-pdf', 'csv-to-pdf', 'mail-merge', 'markdown-to-pdf', 'inspect', 'metadata', 'page-layout', 'page-numbers', 'watermark', 'gallery']) && !/lastmod/.test(await sitemap.text()), locs.join(' '));
     const robots = await context.request.get(`${base}/MoretusPDF/robots.txt`);
     const robotsText = await robots.text();
     check('robots.txt allows everything and points to the sitemap', robots.status() === 200 && /^User-agent: \*$/m.test(robotsText)
@@ -790,7 +790,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     page.on('download', d => downloads.push(d.suggestedFilename()));
     await summary.click();
     const targets = await page.locator('details[open] .dropdown-content button').allInnerTexts();
-    check('"Continue with" lists only the tools that take a PDF', targets.length === 6 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
+    check('"Continue with" lists only the tools that take a PDF', targets.length === 7 && ['Merge PDFs', 'Organize pages', 'Inspect PDF', 'Page layout', 'Metadata', 'Page numbers', 'Watermark and sign'].every(name => targets.some(t => t.includes(name))), targets.join(' | '));
     await page.locator('details[open] .dropdown-content button', { hasText: 'Merge PDFs' }).click();
     await page.locator('#files-heading').waitFor({ timeout: 60000 });
     const files = await page.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
@@ -828,6 +828,130 @@ const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); c
     check('the drop zone keeps the merge under 30 files and says how many it left out', (await page.locator('section[aria-labelledby="files-heading"] ol > li').count()) === 30);
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     check('Clear also clears the drop zone messages', (await page.getByText('1 more file was left out').count()) === 0 && (await page.locator('[data-testid="drop-zone-added"]').count()) === 0);
+  });
+
+  // Watermark and sign: a text watermark on a page range, then a signature drawn on the pad (with touch-sized input) and
+  // placed at a preset position, then a typed one. Nothing leaves the page.
+  await step('watermark and sign', async () => {
+    const stampedPdf = async () => {
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 30000 }),
+        page.getByRole('button', { name: /^download$/i }).first().click(),
+      ]);
+      const file = path.join(shots, '..', 'stamped-' + Date.now() + '.pdf');
+      await download.saveAs(file);
+      return { file, name: download.suggestedFilename(), bytes: fs.readFileSync(file) };
+    };
+    const padFetched = () => pwa.hits.filter(u => /signaturepad\.js$/.test(u)).length;
+    const padBefore = padFetched();
+    await page.goto(`${base}/MoretusPDF/watermark`);
+    await page.getByRole('button', { name: /sample pdf/i }).waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('button.btn-ghost[disabled]'), null, { timeout: 60000 });
+    await page.getByRole('button', { name: /sample pdf/i }).click();
+    await page.locator('[data-testid="source-info"]').waitFor({ timeout: 30000 });
+    check('watermark page states that a visual signature is not a digital one',
+      /not a digital signature/i.test(await page.locator('#stamp-notice').innerText()) && /links, form fields and annotations/i.test(await page.locator('#stamp-notice').innerText()));
+    check('the page-range error names the problem', await (async () => {
+      await page.locator('#pages').fill('1-9');
+      const text = await page.locator('#pages-error').innerText();
+      const disabled = await page.locator('#apply').isDisabled();
+      await page.locator('#pages').fill('1-2');
+      return /Page 9 does not exist/.test(text) && disabled;
+    })());
+    await page.locator('#apply').click();
+    await page.waitForFunction(() => /Stamped 2 pages of 3/.test(document.body.innerText), null, { timeout: 60000 });
+    const watermark = await stampedPdf();
+    check('the watermark download is a PDF named after the source', watermark.bytes.subarray(0, 5).toString() === '%PDF-' && /-stamped\.pdf$/.test(watermark.name), watermark.name);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(shots, 'watermark.png'), fullPage: true });
+
+    // The pad: nothing to apply while empty; strokes with touch-like pointer input; undo and clear.
+    await page.locator('#mode-sign').click();
+    await page.locator('#signature-pad').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('#signature-pad[data-strokes="0"]').waitFor({ timeout: 30000 }); // the pad script has attached
+    check('an empty pad cannot be applied', await page.locator('#apply').isDisabled() && /Draw your signature/.test(await page.locator('#stamp-help').innerText()));
+    await page.locator('#signature-pad').scrollIntoViewIfNeeded();
+    const stroke = async (points) => {
+      const box = await page.locator('#signature-pad').boundingBox(); // viewport coordinates, read when drawing
+      await page.mouse.move(box.x + points[0][0], box.y + points[0][1]);
+      await page.mouse.down();
+      for (const [x, y] of points.slice(1)) await page.mouse.move(box.x + x, box.y + y, { steps: 4 });
+      await page.mouse.up();
+    };
+    await stroke([[20, 100], [60, 40], [100, 120], [140, 50], [200, 110]]);
+    await stroke([[30, 130], [200, 130]]);
+    await page.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '2', null, { timeout: 5000 });
+    await page.locator('#pad-undo').click();
+    await page.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '1', null, { timeout: 5000 });
+    check('undo removes the last stroke and keeps the apply button on', !(await page.locator('#apply').isDisabled()));
+    await page.locator('#pad-clear').click();
+    await page.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '0', null, { timeout: 5000 });
+    check('clear empties the pad and turns the apply button off', await page.locator('#apply').isDisabled());
+    await stroke([[20, 100], [60, 40], [100, 120], [140, 50], [200, 110]]);
+    await page.locator('[data-placement="BottomLeft"]').click();
+    await page.locator('#pages').fill('3');
+    await page.locator('#apply').click();
+    await page.waitForFunction(() => /Stamped 1 page of 3/.test(document.body.innerText), null, { timeout: 60000 });
+    const signed = await stampedPdf();
+    check('the drawn signature is stamped as an image on the chosen page', signed.bytes.subarray(0, 5).toString() === '%PDF-' && signed.bytes.includes('/Subtype /Image') && !watermark.bytes.includes('/Subtype /Image'), `${signed.bytes.length} bytes`);
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(shots, 'sign.png'), fullPage: true });
+
+    // Leaving the Sign mode drops the pad; coming back gives a fresh one that takes strokes again.
+    await page.locator('#mode-watermark').click();
+    await page.locator('#mode-sign').click();
+    await page.locator('#signature-pad[data-strokes="0"]').waitFor({ timeout: 30000 });
+    await page.locator('#signature-pad').scrollIntoViewIfNeeded();
+    await stroke([[20, 100], [100, 40], [180, 110]]);
+    await page.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '1', null, { timeout: 5000 });
+    check('the pad still takes strokes after a trip to the Watermark mode', !(await page.locator('#apply').isDisabled()));
+
+    await page.locator('#kind-type').click();
+    await page.getByLabel('Your signature', { exact: true }).fill('Jane Doe');
+    check('a typed signature previews and can be applied', (await page.locator('#signature-preview').innerText()) === 'Jane Doe' && !(await page.locator('#apply').isDisabled()));
+    await page.locator('#apply').click();
+    await page.waitForFunction(() => /Stamped 1 page of 3/.test(document.body.innerText) && document.querySelector('#apply') && !document.querySelector('#apply').disabled, null, { timeout: 60000 });
+    const typed = await stampedPdf();
+    check('the typed signature download is a PDF', typed.bytes.subarray(0, 5).toString() === '%PDF-', `${typed.bytes.length} bytes`);
+    check('the signature pad script is fetched only once the Sign mode is shown', padBefore === 0 && padFetched() >= 1, `before: ${padBefore}, after: ${padFetched()}`);
+  });
+
+  // The pad with touch input at a phone's width: touch events (CDP), touch-sized buttons, no horizontal overflow.
+  await step('watermark and sign on mobile', async () => {
+    const touchContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, acceptDownloads: true });
+    try {
+      const mobile = await touchContext.newPage();
+      await mobile.goto(`${base}/MoretusPDF/watermark`);
+      await mobile.getByRole('button', { name: /sample pdf/i }).waitFor({ timeout: 60000 });
+      await mobile.waitForFunction(() => !document.querySelector('button.btn-ghost[disabled]'), null, { timeout: 60000 });
+      await mobile.getByRole('button', { name: /sample pdf/i }).click();
+      await mobile.locator('[data-testid="source-info"]').waitFor({ timeout: 30000 });
+      await mobile.locator('#mode-sign').tap();
+      await mobile.locator('#signature-pad[data-strokes="0"]').waitFor({ timeout: 30000 });
+      await mobile.locator('#signature-pad').scrollIntoViewIfNeeded();
+      const box = await mobile.locator('#signature-pad').boundingBox();
+      const cdp = await touchContext.newCDPSession(mobile);
+      const points = [[20, 100], [50, 40], [90, 120], [130, 50], [190, 110], [250, 60]];
+      const touch = (type, pt) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + pt[0], y: box.y + pt[1] }] });
+      // Drawn at a hand's pace, and the finger rests before it lifts. Six moves sent back to back and lifted at full
+      // speed are a flick: Chromium on Linux starts a fling, and the next tap (on Apply) only stops that fling, with no
+      // click, so the stamp never starts.
+      await touch('touchStart', points[0]);
+      for (const pt of points.slice(1)) { await mobile.waitForTimeout(30); await touch('touchMove', pt); }
+      await mobile.waitForTimeout(250);
+      await touch('touchMove', points[points.length - 1]);
+      await touch('touchEnd', points[0]);
+      await mobile.waitForFunction(() => document.querySelector('#signature-pad')?.dataset.strokes === '1', null, { timeout: 5000 });
+      const sizes = await mobile.evaluate(() => ['pad-undo', 'pad-clear', 'apply'].map(id => document.getElementById(id).getBoundingClientRect().height));
+      check('a touch stroke is drawn on the pad and the buttons are touch sized', sizes.every(h => h >= 40), sizes.join(' '));
+      check('no horizontal overflow on mobile (watermark)', (await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
+      await mobile.screenshot({ path: path.join(shots, 'watermark-mobile.png') });
+      await mobile.locator('#apply').tap();
+      await mobile.waitForFunction(() => /Stamped \d+ pages? of 3/.test(document.body.innerText), null, { timeout: 60000 });
+      check('a touch-drawn signature can be applied', (await mobile.locator('#apply').isEnabled()) && (await mobile.locator('[data-testid="generation-stats"]').count()) > 0);
+    } finally {
+      await touchContext.close();
+    }
   });
 
   // The app keeps the head in step: once it runs, each route has one canonical URL and its own title, also after an

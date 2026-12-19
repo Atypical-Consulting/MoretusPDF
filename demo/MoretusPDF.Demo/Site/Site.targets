@@ -89,6 +89,11 @@
                Description="Add page numbers, a header and a footer to a PDF: six positions, your format and start number. It runs in your browser: nothing is uploaded."
                Heading="Page numbers"
                Lead="Add page numbers, a header and a footer to a PDF, in your browser. Choose the format, the position and the start number: nothing is uploaded." />
+    <SiteRoute Include="/watermark"
+               Title="Watermark and sign a PDF · MoretusPDF Studio"
+               Description="Stamp a text watermark, an image or a signature, drawn or typed, on the pages of a PDF you choose. It runs in your browser: nothing is uploaded."
+               Heading="Watermark and sign"
+               Lead="Stamp a watermark, an image or a signature on the pages you choose, in your browser. A visual signature is only a picture: it is not a digital signature." />
     <SiteRoute Include="/gallery"
                Title="Gallery: PDF samples and their C# · MoretusPDF Studio"
                Description="Six PDF documents, one MoretusPDF feature each. Pick one to generate it here in your browser, then read the C# source that made it."

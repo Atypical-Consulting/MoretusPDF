@@ -137,6 +137,14 @@ public static class ToolCatalog
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },
+        new("watermark", "Watermark and sign", "Edit", "/watermark", "stamp",
+            "Stamp a text watermark, an image or a signature, drawn or typed, on the pages you choose. A visual signature, not a digital one.",
+            ["sign", "signature", "stamp", "draft", "confidential", "logo", "seal", "image"])
+        {
+            Action = "Watermark or sign",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
         new("gallery", "Gallery", "Learn", "/gallery", "gallery",
             "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
             ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])
