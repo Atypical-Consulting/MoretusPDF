@@ -4,7 +4,7 @@ using MoretusPDF.Infrastructure;
 
 namespace MoretusPDF.Pdf;
 
-/// <summary>XMP packet for PDF/A: the same values as the /Info dictionary, plus the PDF/A identification.</summary>
+/// <summary>XMP packet for PDF/A: the same values as the /Info dictionary, plus the PDF/A identification and the caller's DocumentMetadata.XmpExtension.</summary>
 internal static class XmpMetadata
 {
     public static byte[] Build(DocumentMetadata metadata, int part, string level)
@@ -64,7 +64,19 @@ internal static class XmpMetadata
             xmp.Append("<xmp:ModifyDate>").Append(Iso(modification)).Append("</xmp:ModifyDate>");
         }
 
-        xmp.Append("</rdf:Description>\n</rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>");
+        xmp.Append("</rdf:Description>\n");
+
+        // The caller's extension (validated before Compose: rdf:Description elements only) goes in verbatim, on its own lines.
+        if (metadata.XmpExtension is { } extension)
+        {
+            xmp.Append(extension);
+            if (extension.Length == 0 || extension[^1] != '\n')
+            {
+                xmp.Append('\n');
+            }
+        }
+
+        xmp.Append("</rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>");
         return Encoding.UTF8.GetBytes(xmp.ToString());
     }
 

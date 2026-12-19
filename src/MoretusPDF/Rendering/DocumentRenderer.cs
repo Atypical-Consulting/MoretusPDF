@@ -84,6 +84,10 @@ internal static class DocumentRenderer
         }
 
         EncryptionOptions? encryption = settings.Encryption?.Snapshot();
+        DocumentMetadata metadata = document.GetMetadata();
+
+        // Checked before Compose, so a settings mistake fails before any layout work; every FilePath is read here, once.
+        IReadOnlyList<ResolvedAttachment> attachments = AttachmentValidator.Check(settings, metadata, conformance?.Part);
         DocumentContainer container = new();
         document.Compose(container);
         foreach (PageSet set in container.Pages)
@@ -114,7 +118,7 @@ internal static class DocumentRenderer
             if (!again || attempt == 3)
             {
                 CheckSections(pages, context);
-                return Write(pages, context.Sections, resources, document.GetMetadata(), conformance, encryption);
+                return Write(pages, context.Sections, resources, metadata, conformance, attachments, encryption);
             }
 
             total = pages.Count;
@@ -126,7 +130,9 @@ internal static class DocumentRenderer
     {
         PDFA_Conformance.None => null,
         PDFA_Conformance.PDFA_2B => new PdfAConformance(2, "B"),
-        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b only (PDFA_Conformance.PDFA_2B)."),
+        PDFA_Conformance.PDFA_3B => new PdfAConformance(3, "B"),
+        PDFA_Conformance.PDFA_3U => new PdfAConformance(3, "U"),
+        PDFA_Conformance value => throw new NotSupportedException($"DocumentSettings.PDFA_Conformance = {value} is not supported: MoretusPDF generates PDF/A-2b, PDF/A-3b and PDF/A-3u only (PDFA_Conformance.PDFA_2B, PDFA_3B or PDFA_3U)."),
     };
 
     private static List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> Render(List<PageSet> sets, int total, SectionRegistry previous, DocumentResources resources, out RenderContext context)
@@ -214,7 +220,13 @@ internal static class DocumentRenderer
         }
     }
 
-    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, EncryptionOptions? encryption)
+    /// <summary>
+    /// Writes the file. Object order: catalog (reserved), pages, resources, page contents and annotations, resource
+    /// objects, then the attachments (stream and file specification each, in the given order), the catalog's /Names
+    /// dictionary when the file is encrypted (see <see cref="CatalogNames.Entry"/>), the PDF/A metadata and output
+    /// profile, and the information dictionary. Without attachments no object is added for them.
+    /// </summary>
+    private static byte[] Write(List<(PageSet Set, byte[] Content, List<LinkAnnotation> Links, bool Transparent)> pages, SectionRegistry sections, DocumentResources resources, DocumentMetadata metadata, PdfAConformance? conformance, IReadOnlyList<ResolvedAttachment> attachments, EncryptionOptions? encryption)
     {
         if (conformance is not null)
         {
@@ -246,8 +258,10 @@ internal static class DocumentRenderer
 
         writer.Set(resourcesId, resources.Write(writer));
         writer.Set(pagesId, $"<< /Type /Pages /Kids [{string.Join(' ', pageIds.Select(id => $"{id} 0 R"))}] /Count {pageIds.Count} >>");
+        IReadOnlyList<EmbeddedFileEntry> embedded = EmbeddedFiles.Write(writer, attachments, metadata);
+        string names = CatalogNames.Entry(Destinations(sections, pageIds), EmbeddedFiles.NameTree(embedded), encryption is null ? null : writer);
         string extensions = encryption is null ? string.Empty : StandardSecurityHandler.CatalogEntry;
-        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{Destinations(sections, pageIds)}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
+        writer.Set(catalog, $"<< /Type /Catalog /Pages {pagesId} 0 R{names}{EmbeddedFiles.AssociatedFiles(embedded.Select(entry => entry.FileSpec))}{PdfAEntries(writer, metadata, conformance)}{extensions} >>");
         return writer.Finish(catalog, writer.Add(Info(metadata)), encryption);
     }
 
@@ -255,12 +269,15 @@ internal static class DocumentRenderer
         ? $"/S /GoTo /D {TextString(section)}"
         : $"/S /URI /URI {AsciiString(link.Url!)}";
 
-    /// <summary>The catalog's name tree of section destinations, sorted by the encoded names; empty without sections.</summary>
-    private static string Destinations(SectionRegistry sections, List<int> pageIds)
+    /// <summary>
+    /// The <c>/Dests</c> name tree of section destinations (one leaf, sorted by the encoded names) for the catalog's
+    /// <c>/Names</c> dictionary; null without sections.
+    /// </summary>
+    private static string? Destinations(SectionRegistry sections, List<int> pageIds)
     {
         if (!sections.Names.Any())
         {
-            return string.Empty;
+            return null;
         }
 
         StringBuilder names = new();
@@ -270,10 +287,10 @@ internal static class DocumentRenderer
             names.Append(CultureInfo.InvariantCulture, $" {TextString(name)} [{pageIds[entry.First - 1]} 0 R /XYZ {Num(entry.Left)} {Num(entry.Top)} null]");
         }
 
-        return $" /Names << /Dests << /Names [{names.ToString().TrimStart()}] >> >>";
+        return $"<< /Names [{names.ToString().TrimStart()}] >>";
     }
 
-    /// <summary>Throws for what PDF/A-2b cannot hold, before any byte is returned.</summary>
+    /// <summary>Throws for what PDF/A (2b, 3b and 3u alike) cannot hold, before any byte is returned.</summary>
     private static void RefuseNonConforming(DocumentResources resources)
     {
         if (resources.UsesNotdef)

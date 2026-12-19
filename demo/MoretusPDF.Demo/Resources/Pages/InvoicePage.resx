@@ -84,6 +84,12 @@
   <data name="Field.Vat" xml:space="preserve">
     <value>VAT number</value>
   </data>
+  <data name="Field.Country" xml:space="preserve">
+    <value>Country</value>
+  </data>
+  <data name="Field.CountryHelp" xml:space="preserve">
+    <value>Two-letter code (ISO 3166), e.g. BE.</value>
+  </data>
   <data name="Invoice.Legend" xml:space="preserve">
     <value>Invoice</value>
   </data>
@@ -282,6 +288,21 @@
   <data name="Archival.Help" xml:space="preserve">
     <value>For long-term storage: fonts and colour profile are embedded, and characters the fonts lack (such as emoji) are refused.</value>
   </data>
+  <data name="Archival.FacturXLabel" xml:space="preserve">
+    <value>PDF/A-3b (required by Factur-X)</value>
+  </data>
+  <data name="FacturX.Label" xml:space="preserve">
+    <value>Factur-X (EN 16931)</value>
+  </data>
+  <data name="FacturX.Help" xml:space="preserve">
+    <value>An e-invoice: the invoice data is embedded as XML (BASIC profile) that accounting software reads without retyping. It needs your VAT number and both country codes.</value>
+  </data>
+  <data name="FacturX.ProblemsTitle" xml:space="preserve">
+    <value>Not a valid Factur-X invoice yet</value>
+  </data>
+  <data name="FacturX.ProblemsText" xml:space="preserve">
+    <value>The download is available once these are fixed, or with Factur-X turned off.</value>
+  </data>
   <data name="Preview.Heading" xml:space="preserve">
     <value>Preview</value>
   </data>
@@ -335,6 +356,12 @@
   </data>
   <data name="Generation.Archival" xml:space="preserve">
     <value>PDF/A-2b needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Archival off.</value>
+  </data>
+  <data name="Generation.FacturXTitle" xml:space="preserve">
+    <value>This invoice cannot be a Factur-X PDF (PDF/A-3b)</value>
+  </data>
+  <data name="Generation.FacturX" xml:space="preserve">
+    <value>Factur-X is PDF/A-3b, which needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Factur-X off.</value>
   </data>
   <data name="Generation.Unexpected" xml:space="preserve">
     <value>Something in this invoice stopped MoretusPDF. Your draft is safe: undo the last change, or export the JSON and report it on GitHub.</value>

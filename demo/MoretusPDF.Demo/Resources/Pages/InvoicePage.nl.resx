@@ -84,6 +84,12 @@
   <data name="Field.Vat" xml:space="preserve">
     <value>Btw-nummer</value>
   </data>
+  <data name="Field.Country" xml:space="preserve">
+    <value>Land</value>
+  </data>
+  <data name="Field.CountryHelp" xml:space="preserve">
+    <value>Code van twee letters (ISO 3166), bijvoorbeeld BE.</value>
+  </data>
   <data name="Invoice.Legend" xml:space="preserve">
     <value>Factuur</value>
   </data>
@@ -284,6 +290,22 @@
   <data name="Archival.Help" xml:space="preserve">
     <value>Voor langdurige bewaring: lettertypen en kleurprofiel worden ingesloten, en tekens die de lettertypen niet bevatten (zoals emoji) worden geweigerd.</value>
   </data>
+  <data name="Archival.FacturXLabel" xml:space="preserve">
+    <value>PDF/A-3b (vereist door Factur-X)</value>
+  </data>
+  <data name="FacturX.Label" xml:space="preserve">
+    <value>Factur-X (EN 16931)</value>
+    <comment>keep: a standard name, the same in Dutch</comment>
+  </data>
+  <data name="FacturX.Help" xml:space="preserve">
+    <value>Een e-factuur: de factuurgegevens worden als XML ingesloten (BASIC-profiel), zodat boekhoudsoftware ze inleest zonder overtypen. Daarvoor zijn je btw-nummer en beide landcodes nodig.</value>
+  </data>
+  <data name="FacturX.ProblemsTitle" xml:space="preserve">
+    <value>Nog geen geldige Factur-X-factuur</value>
+  </data>
+  <data name="FacturX.ProblemsText" xml:space="preserve">
+    <value>Downloaden kan zodra dit in orde is, of met Factur-X uitgeschakeld.</value>
+  </data>
   <data name="Preview.Heading" xml:space="preserve">
     <value>Voorbeeld</value>
   </data>
@@ -338,6 +360,12 @@
   </data>
   <data name="Generation.Archival" xml:space="preserve">
     <value>PDF/A-2b vraagt dat elk teken in de ingesloten lettertypen staat en dat afbeeldingen RGB zijn. Verwijder emoji of ongewone symbolen, gebruik een RGB-logo of zet archivering uit.</value>
+  </data>
+  <data name="Generation.FacturXTitle" xml:space="preserve">
+    <value>Deze factuur kan geen Factur-X-PDF (PDF/A-3b) worden</value>
+  </data>
+  <data name="Generation.FacturX" xml:space="preserve">
+    <value>Factur-X is PDF/A-3b, en dat vraagt dat elk teken in de ingesloten lettertypen staat en dat afbeeldingen RGB zijn. Verwijder emoji of ongewone symbolen, gebruik een RGB-logo of zet Factur-X uit.</value>
   </data>
   <data name="Generation.Unexpected" xml:space="preserve">
     <value>Iets in deze factuur liet MoretusPDF vastlopen. Je concept is veilig: maak de laatste wijziging ongedaan, of exporteer de JSON en meld het op GitHub.</value>

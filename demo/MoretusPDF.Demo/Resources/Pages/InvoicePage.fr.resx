@@ -85,6 +85,12 @@
   <data name="Field.Vat" xml:space="preserve">
     <value>Numéro de TVA</value>
   </data>
+  <data name="Field.Country" xml:space="preserve">
+    <value>Pays</value>
+  </data>
+  <data name="Field.CountryHelp" xml:space="preserve">
+    <value>Code à deux lettres (ISO 3166), par exemple BE.</value>
+  </data>
   <data name="Invoice.Legend" xml:space="preserve">
     <value>Facture</value>
   </data>
@@ -284,6 +290,22 @@
   <data name="Archival.Help" xml:space="preserve">
     <value>Pour la conservation à long terme : les polices et le profil de couleurs sont intégrés, et les caractères absents des polices (comme les emoji) sont refusés.</value>
   </data>
+  <data name="Archival.FacturXLabel" xml:space="preserve">
+    <value>PDF/A-3b (requis par Factur-X)</value>
+  </data>
+  <data name="FacturX.Label" xml:space="preserve">
+    <value>Factur-X (EN 16931)</value>
+    <comment>keep: a standard name, the same in French</comment>
+  </data>
+  <data name="FacturX.Help" xml:space="preserve">
+    <value>Une facture électronique : les données de la facture sont intégrées en XML (profil BASIC), que les logiciels comptables lisent sans rien ressaisir. Il faut votre numéro de TVA et les deux codes pays.</value>
+  </data>
+  <data name="FacturX.ProblemsTitle" xml:space="preserve">
+    <value>Pas encore une facture Factur-X valide</value>
+  </data>
+  <data name="FacturX.ProblemsText" xml:space="preserve">
+    <value>Le téléchargement sera possible une fois ces points corrigés, ou avec Factur-X désactivé.</value>
+  </data>
   <data name="Preview.Heading" xml:space="preserve">
     <value>Aperçu</value>
   </data>
@@ -337,6 +359,12 @@
   </data>
   <data name="Generation.Archival" xml:space="preserve">
     <value>Le PDF/A-2b exige que chaque caractère figure dans les polices intégrées et des images RVB. Retirez les emoji ou symboles inhabituels, utilisez un logo RVB, ou désactivez l'archivage.</value>
+  </data>
+  <data name="Generation.FacturXTitle" xml:space="preserve">
+    <value>Cette facture ne peut pas devenir un PDF Factur-X (PDF/A-3b)</value>
+  </data>
+  <data name="Generation.FacturX" xml:space="preserve">
+    <value>Factur-X impose le PDF/A-3b, qui exige que chaque caractère figure dans les polices intégrées et des images RVB. Retirez les emoji ou symboles inhabituels, utilisez un logo RVB, ou désactivez Factur-X.</value>
   </data>
   <data name="Generation.Unexpected" xml:space="preserve">
     <value>Un élément de cette facture a arrêté MoretusPDF. Votre brouillon est en sécurité : annulez la dernière modification, ou exportez le JSON et signalez-le sur GitHub.</value>

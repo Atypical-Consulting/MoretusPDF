@@ -2,7 +2,7 @@ namespace MoretusPDF.Demo.Documents.Invoices;
 
 /// <summary>The net base and VAT of all the lines that share one VAT rate.</summary>
 /// <param name="Rate">VAT rate in percent.</param>
-/// <param name="NetBase">Sum of the lines' net amounts, not rounded.</param>
+/// <param name="NetBase">Sum of the lines' net amounts, not rounded (each net is rounded first with <c>roundLines</c>).</param>
 /// <param name="VatAmount">NetBase × Rate / 100, rounded to 2 decimals away from zero.</param>
 public sealed record VatBreakdown(decimal Rate, decimal NetBase, decimal VatAmount);
 
@@ -15,9 +15,11 @@ public sealed record InvoiceTotals(IReadOnlyList<VatBreakdown> ByRate, decimal T
 {
     /// <summary>
     /// Computes the totals. VAT is computed once per rate on the summed net base and rounded to 2 decimals
-    /// (<see cref="MidpointRounding.AwayFromZero"/>), as Belgian invoices do.
+    /// (<see cref="MidpointRounding.AwayFromZero"/>), as Belgian invoices do. With <paramref name="roundLines"/>, each
+    /// line's net is first rounded to 2 decimals (away from zero) and the rounded nets are summed, as EN 16931 requires
+    /// (BT-131 has 2 decimals and BR-CO-10 sums them): the Factur-X invoice prints these totals.
     /// </summary>
-    public static InvoiceTotals Compute(Invoice invoice)
+    public static InvoiceTotals Compute(Invoice invoice, bool roundLines = false)
     {
         ArgumentNullException.ThrowIfNull(invoice);
 
@@ -26,12 +28,15 @@ public sealed record InvoiceTotals(IReadOnlyList<VatBreakdown> ByRate, decimal T
             .OrderBy(group => group.Key)
             .Select(group =>
             {
-                decimal net = group.Sum(line => line.Net);
-                return new VatBreakdown(group.Key, net, Math.Round(net * group.Key / 100m, 2, MidpointRounding.AwayFromZero));
+                decimal net = group.Sum(line => roundLines ? RoundAmount(line.Net) : line.Net);
+                return new VatBreakdown(group.Key, net, RoundAmount(net * group.Key / 100m));
             })];
 
         decimal totalNet = byRate.Sum(rate => rate.NetBase);
         decimal totalVat = byRate.Sum(rate => rate.VatAmount);
         return new InvoiceTotals(byRate, totalNet, totalVat, totalNet + totalVat);
     }
+
+    /// <summary>Rounds an amount to 2 decimals, away from zero.</summary>
+    public static decimal RoundAmount(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 }
