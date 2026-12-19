@@ -110,17 +110,9 @@ internal sealed class FormFiller
             {
                 Apply(field, value);
             }
-            else if (NeedsAppearance(field) is string current)
+            else
             {
-                // A form that relied on NeedAppearances, which the update removes: draw the value the field holds, so
-                // it still shows (and survives flattening). A value its own font cannot draw is left as it was.
-                try
-                {
-                    Apply(field, current);
-                }
-                catch (NotSupportedException)
-                {
-                }
+                Refresh(field);
             }
         }
 
@@ -265,9 +257,7 @@ internal sealed class FormFiller
             : FieldAlignment.Left;
 
         // A widget turned by /MK /R is drawn upright in a box of the turned size; the form matrix turns it back.
-        int rotation = form.Resolve(widget.Dictionary.Data.GetValueOrDefault("MK")) is DictionaryToken mk && form.Resolve(mk.Data.GetValueOrDefault("R")) is NumericToken r
-            ? (int)((((r.Long % 360) + 360) % 360) / 90 * 90)
-            : 0;
+        int rotation = Rotation(form, widget);
         if (rotation is 90 or 270)
         {
             (width, height) = (height, width);
@@ -561,8 +551,38 @@ internal sealed class FormFiller
     /// <summary>Writes the fonts, the appearance streams and every changed dictionary, then finishes the update.</summary>
     private byte[] Write()
     {
+        Dictionary<IndirectReference, (int Id, FieldAppearance Appearance)> drawn = WriteAppearances(out int formFontId);
+        if (flatten)
+        {
+            Flatten(drawn);
+            return FinishUpdate();
+        }
+
+        DictionaryToken acroForm = form.AcroForm!;
+        List<KeyValuePair<string, string?>> formChanges = FormChanges(formFontId);
+        if (form.AcroFormReference is IndirectReference acroFormReference)
+        {
+            foreach ((string key, string? value) in formChanges)
+            {
+                Change(acroFormReference, acroForm, key, value);
+            }
+        }
+        else
+        {
+            Change(update.Root, form.Catalog, "AcroForm", PdfTokens.WithChanges(acroForm, formChanges));
+        }
+
+        return FinishUpdate();
+    }
+
+    /// <summary>
+    /// Writes the fonts and the appearance streams, and records each drawn widget's new <c>/AP</c>; returns the drawn
+    /// widgets and, in <paramref name="formFontId"/>, the object number of the form font (0 when there is none).
+    /// </summary>
+    private Dictionary<IndirectReference, (int Id, FieldAppearance Appearance)> WriteAppearances(out int formFontId)
+    {
         string? shared = null;
-        int formFontId = 0;
+        formFontId = 0;
         if (resources is not null)
         {
             shared = string.Create(CultureInfo.InvariantCulture, $"{update.Add(resources.WriteStandalone(update))} 0 R");
@@ -585,12 +605,12 @@ internal sealed class FormFiller
             drawn[widget.Reference] = (id, appearance);
         }
 
-        if (flatten)
-        {
-            Flatten(drawn);
-            return FinishUpdate();
-        }
+        return drawn;
+    }
 
+    /// <summary>The <c>/AcroForm</c> entries to change: <c>NeedAppearances</c> and <c>/XFA</c> removed, the form font added to <c>/DR</c>.</summary>
+    private List<KeyValuePair<string, string?>> FormChanges(int formFontId)
+    {
         DictionaryToken acroForm = form.AcroForm!;
         List<KeyValuePair<string, string?>> formChanges = [new("NeedAppearances", null), new("XFA", null)];
         if (formFont is not null)
@@ -603,19 +623,57 @@ internal sealed class FormFiller
             formChanges.Add(new("DR", dr is null ? $"<< /Font {fontsEntry} >>" : PdfTokens.WithChanges(dr, [new("Font", fontsEntry)])));
         }
 
-        if (form.AcroFormReference is IndirectReference acroFormReference)
+        return formChanges;
+    }
+
+    /// <summary>
+    /// For a signature, whose update removes <c>NeedAppearances</c> and <c>/XFA</c> as a fill does: draws every field that
+    /// relied on <c>NeedAppearances</c> (as <see cref="Fill"/> does for the fields it is not given) and writes the
+    /// appearances into the update without finishing it. Returns the changed field and widget dictionaries and the
+    /// <c>/AcroForm</c> entries to change, for the signer to merge with its own changes.
+    /// </summary>
+    public (IReadOnlyCollection<(IndirectReference Reference, DictionaryToken Dictionary, List<KeyValuePair<string, string?>> Changes)> Fields, List<KeyValuePair<string, string?>> Form) Redraw()
+    {
+        foreach (AcroFormField field in form.Fields)
         {
-            foreach ((string key, string? value) in formChanges)
-            {
-                Change(acroFormReference, acroForm, key, value);
-            }
-        }
-        else
-        {
-            Change(update.Root, form.Catalog, "AcroForm", PdfTokens.WithChanges(acroForm, formChanges));
+            Refresh(field);
         }
 
-        return FinishUpdate();
+        WriteAppearances(out int formFontId);
+        return (changes.Values, FormChanges(formFontId));
+    }
+
+    /// <summary>
+    /// Draws the value a field holds when a widget of it has no normal appearance: a form that relied on NeedAppearances,
+    /// which the update removes, so the value still shows (and survives flattening). A value its own font cannot draw is
+    /// left as it was.
+    /// </summary>
+    private void Refresh(AcroFormField field)
+    {
+        if (NeedsAppearance(field) is string current)
+        {
+            try
+            {
+                Apply(field, current);
+            }
+            catch (NotSupportedException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// A widget's <c>/MK /R</c> rotation, normalized to 0, 90, 180 or 270 degrees counterclockwise. Its appearance is
+    /// drawn upright in a box of the turned size (width and height swapped for 90 and 270), which the form matrix
+    /// (<see cref="FieldAppearance.Matrix"/>) turns back.
+    /// </summary>
+    internal static int Rotation(AcroFormReader form, AcroFormWidget widget)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(widget);
+        return form.Resolve(widget.Dictionary.Data.GetValueOrDefault("MK")) is DictionaryToken mk && form.Resolve(mk.Data.GetValueOrDefault("R")) is NumericToken r
+            ? (int)((((r.Long % 360) + 360) % 360) / 90 * 90)
+            : 0;
     }
 
     /// <summary>

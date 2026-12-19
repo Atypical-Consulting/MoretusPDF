@@ -731,15 +731,15 @@ internal static partial class PdfValidation
     /// <summary>
     /// Runs poppler's <c>pdfsig</c> on the saved file and requires it to find exactly
     /// <paramref name="expected"/> signatures, each reported "Signature is Valid" (the certificate
-    /// chain is not checked: test certificates are self-signed). Without pdfsig the check is skipped,
-    /// or fails when MORETUS_REQUIRE_PDFSIG=1, as CI sets it on Linux.
+    /// chain is not checked: test certificates are self-signed). Without pdfsig this one check is
+    /// left out and the calling test goes on (it is not skipped, so its other assertions still run
+    /// where poppler is absent, as on Windows), or it fails when MORETUS_REQUIRE_PDFSIG=1, as CI sets it on Linux.
     /// </summary>
     public static void PdfSig(string path, int expected)
     {
         if (PdfSigPath is not string pdfsig)
         {
-            Assert.SkipWhen(Environment.GetEnvironmentVariable("MORETUS_REQUIRE_PDFSIG") != "1", "pdfsig is not on PATH");
-            Assert.Fail("pdfsig is required (MORETUS_REQUIRE_PDFSIG=1) but is not on PATH");
+            Assert.False(Environment.GetEnvironmentVariable("MORETUS_REQUIRE_PDFSIG") == "1", "pdfsig is required (MORETUS_REQUIRE_PDFSIG=1) but is not on PATH");
             return;
         }
 
@@ -751,7 +751,9 @@ internal static partial class PdfValidation
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         Assert.True(process.WaitForExit(TimeSpan.FromMinutes(1)), "pdfsig timed out");
         string output = stdout.Result + stderr.Result;
-        int signatures = Regex.Count(output, @"^Signature #\d+:", RegexOptions.Multiline);
+        // pdfsig also lists an empty signature field, as "The signature form field is not signed".
+        int signatures = Regex.Count(output, @"^Signature #\d+:", RegexOptions.Multiline)
+            - Regex.Count(output, "The signature form field is not signed", RegexOptions.None);
         int valid = Regex.Count(output, "Signature is Valid", RegexOptions.None);
         Assert.True(signatures == expected && valid == expected, $"pdfsig found {signatures} signature(s), {valid} valid, expected {expected}:\n{output}");
     }

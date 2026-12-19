@@ -90,7 +90,7 @@ internal static class CmsSignedData
                     using (writer.PushSequence())
                     {
                         writer.WriteEncodedValue(signer.IssuerName.RawData);
-                        writer.WriteInteger(signer.SerialNumberBytes.Span);
+                        writer.WriteEncodedValue(SerialNumber(signer));
                     }
 
                     WriteSha256(writer);
@@ -162,7 +162,7 @@ internal static class CmsSignedData
                             writer.WriteEncodedValue(signer.IssuerName.RawData);
                         }
 
-                        writer.WriteInteger(signer.SerialNumberBytes.Span);
+                        writer.WriteEncodedValue(SerialNumber(signer));
                     }
                 }
             }
@@ -177,6 +177,23 @@ internal static class CmsSignedData
         {
             writer.WriteObjectIdentifier(IdSha256);
         }
+    }
+
+    /// <summary>
+    /// The certificate's serialNumber INTEGER exactly as its TBSCertificate encodes it. Copying the
+    /// TLV, rather than re-encoding the serial bytes with <c>AsnWriter.WriteInteger</c>, keeps a legacy
+    /// serial with a non-minimal leading byte (which <c>WriteInteger</c> refuses) and makes
+    /// issuerSerial match the certificate byte for byte.
+    /// </summary>
+    private static byte[] SerialNumber(X509Certificate2 certificate)
+    {
+        AsnReader tbs = new AsnReader(certificate.RawData, AsnEncodingRules.BER).ReadSequence().ReadSequence();
+        if (tbs.PeekTag().HasSameClassAndValue(new Asn1Tag(TagClass.ContextSpecific, 0)))
+        {
+            _ = tbs.ReadEncodedValue();
+        }
+
+        return tbs.ReadEncodedValue().ToArray();
     }
 }
 

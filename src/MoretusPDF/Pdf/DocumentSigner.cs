@@ -26,7 +26,7 @@ namespace MoretusPDF.Pdf;
 internal sealed class DocumentSigner
 {
     /// <summary>Room in <c>/Contents</c> beyond the certificates and the signature value, for the CMS structure itself.</summary>
-    private const int ExtraReserve = 4096;
+    internal const int ExtraReserve = 4096;
 
     private const string ByteRangePlaceholder = "0 0000000000 0000000000 0000000000";
     private const int MaxDepth = 256;
@@ -62,13 +62,20 @@ internal sealed class DocumentSigner
         int reserve = options.Certificate.RawData.Length + options.AdditionalCertificates.Sum(certificate => certificate.RawData.Length) + key.MaxSignatureSize + ExtraReserve;
         int signature = update.Reserve();
         update.Set(signature, SignatureDictionary(now, commonName, reserve));
+        List<KeyValuePair<string, string?>> formEntries = form.AcroForm is null ? [] : FormEntries();
         if (target is null)
         {
-            AddInvisibleField(signature);
+            AddInvisibleField(signature, formEntries);
         }
         else
         {
             SignInto(target, signature, now, commonName);
+        }
+
+        if (form.AcroForm is not null)
+        {
+            formEntries.Add(new("SigFlags", "3"));
+            ChangeForm(formEntries);
         }
 
         foreach ((IndirectReference reference, DictionaryToken dictionary, List<KeyValuePair<string, string?>> entries) in changes.Values)
@@ -77,6 +84,32 @@ internal sealed class DocumentSigner
         }
 
         return Seal(update.Finish(), signature, reserve);
+    }
+
+    /// <summary>
+    /// The <c>/AcroForm</c> entries a signature changes besides its own: <c>NeedAppearances</c> and <c>/XFA</c> removed,
+    /// as a fill does, so a viewer neither regenerates the appearances nor shows the XFA form, either of which would
+    /// report the signed document as modified. When <c>NeedAppearances</c> was true, the text and choice fields that
+    /// relied on it are drawn first (<see cref="FormFiller.Redraw"/>), so their values still show.
+    /// </summary>
+    private List<KeyValuePair<string, string?>> FormEntries()
+    {
+        if (form.Resolve(form.AcroForm!.Data.GetValueOrDefault("NeedAppearances")) is not BooleanToken { Data: true })
+        {
+            return [new("NeedAppearances", null), new("XFA", null)];
+        }
+
+        (IReadOnlyCollection<(IndirectReference Reference, DictionaryToken Dictionary, List<KeyValuePair<string, string?>> Changes)> fields, List<KeyValuePair<string, string?>> formChanges) =
+            new FormFiller(update, new FormFillOptions()).Redraw();
+        foreach ((IndirectReference reference, DictionaryToken dictionary, List<KeyValuePair<string, string?>> entries) in fields)
+        {
+            foreach ((string name, string? value) in entries)
+            {
+                Change(reference, dictionary, name, value);
+            }
+        }
+
+        return formChanges;
     }
 
     /// <summary>The certificate's common name, else its whole subject.</summary>
@@ -154,8 +187,16 @@ internal sealed class DocumentSigner
                 continue;
             }
 
+            // A widget turned by /MK /R is drawn upright in a box of the turned size; the form matrix turns it back.
+            int rotation = FormFiller.Rotation(form, widget);
+            if (rotation is 90 or 270)
+            {
+                (width, height) = (height, width);
+            }
+
             resources ??= new DocumentResources();
-            drawn.Add((widget, FormAppearance.SignedSignature(resources, Style(), (float)width, (float)height, lines)));
+            FieldAppearance appearance = FormAppearance.SignedSignature(resources, Style(), (float)width, (float)height, lines);
+            drawn.Add((widget, appearance with { Rotation = rotation }));
         }
 
         if (resources is not null)
@@ -172,8 +213,6 @@ internal sealed class DocumentSigner
                 Change(widget.Reference, widget.Dictionary, "AP", string.Create(CultureInfo.InvariantCulture, $"<< /N {id} 0 R >>"));
             }
         }
-
-        ChangeForm([new("SigFlags", "3")]);
     }
 
     /// <summary>The style of a visible signature: the default text style in <see cref="SignatureOptions.FontFamily"/>, if set.</summary>
@@ -192,9 +231,10 @@ internal sealed class DocumentSigner
 
     /// <summary>
     /// Adds a new signature field whose value is <paramref name="signature"/>, merged with an invisible widget
-    /// (<c>/Rect [0 0 0 0]</c>, <c>/F 132</c>: print and locked) listed in page 1's <c>/Annots</c>.
+    /// (<c>/Rect [0 0 0 0]</c>, <c>/F 132</c>: print and locked) listed in page 1's <c>/Annots</c>; its entry in an
+    /// existing form's <c>/Fields</c> goes to <paramref name="formEntries"/>.
     /// </summary>
-    private void AddInvisibleField(int signature)
+    private void AddInvisibleField(int signature, List<KeyValuePair<string, string?>> formEntries)
     {
         (IndirectReference pageReference, DictionaryToken page) = FirstPage(form.Catalog.Data.GetValueOrDefault("Pages"), 0, [])
             ?? throw new InvalidDataException("The document has no page to hold the signature widget.");
@@ -205,7 +245,7 @@ internal sealed class DocumentSigner
         Change(pageReference, page, "Annots", Append(page.Data.GetValueOrDefault("Annots"), widgetEntry));
         if (form.AcroForm is DictionaryToken acroForm)
         {
-            ChangeForm([new("Fields", Append(acroForm.Data.GetValueOrDefault("Fields"), widgetEntry)), new("SigFlags", "3")]);
+            formEntries.Add(new("Fields", Append(acroForm.Data.GetValueOrDefault("Fields"), widgetEntry)));
         }
         else
         {
