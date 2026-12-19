@@ -49,19 +49,20 @@ jobs:
           SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish "-p:SourceBranch=$SOURCE_BRANCH"
 
-      # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route (invoice.html is
-      # served for /MoretusPDF/invoice) and 404.html, which Pages serves for any other path, so a reload on a
-      # deep link such as /MoretusPDF/gallery/typography still boots the app.
+      # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route and language
+      # (invoice.html is served for /MoretusPDF/invoice, fr/invoice.html for /MoretusPDF/fr/invoice) and 404.html,
+      # which Pages serves for any other path, so a reload on a deep link such as /MoretusPDF/gallery/typography
+      # still boots the app.
       - name: Prepare the site for GitHub Pages
         run: |
           site=publish/wwwroot
-          for page in "$site"/*.html; do
+          for page in "$site"/*.html "$site"/fr/*.html "$site"/nl/*.html; do
             sed -i 's|<base href="/" />|<base href="/MoretusPDF/" />|' "$page"
             grep -q '<base href="/MoretusPDF/" />' "$page" || { echo "::error::base href was not rewritten in $page"; exit 1; }
           done
           touch "$site/.nojekyll"
-          if ! { test -f "$site/404.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
-            echo "::error::the site is missing 404.html, .nojekyll or the Blazor framework"; exit 1
+          if ! { test -f "$site/404.html" && test -f "$site/fr/index.html" && test -f "$site/nl/index.html" && test -f "$site/.nojekyll" && compgen -G "$site/_framework/blazor.webassembly*.js" > /dev/null; }; then
+            echo "::error::the site is missing 404.html, fr/index.html, nl/index.html, .nojekyll or the Blazor framework"; exit 1
           fi
           # The offline cache: the published worker (versioned, not the development stand-in) and its manifest.
           if ! { grep -q '^/\* Manifest version: ' "$site/service-worker.js" && grep -q 'killSwitch' "$site/service-worker.js" && test -f "$site/service-worker-assets.js" && test -f "$site/manifest.webmanifest"; }; then

@@ -31,6 +31,9 @@ async function loadBrotli(type, defaultUri, integrity) {
 const basePath = new URL(document.baseURI).pathname;
 const relativePath = location.pathname.startsWith(basePath) ? location.pathname.slice(basePath.length) : '';
 const language = ['fr', 'nl'].find(code => relativePath.split('/')[0] === code);
+// The French and Dutch pages are written with their lang; 404.html, served for any unknown path (/fr/zzz too), is
+// English. Components/SiteHead.razor keeps it in step from here on.
+document.documentElement.lang = language ?? 'en';
 
 await Blazor.start({
     ...(language ? { applicationCulture: language } : {}),

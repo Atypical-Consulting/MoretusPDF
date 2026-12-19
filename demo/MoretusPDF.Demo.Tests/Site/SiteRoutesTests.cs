@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using MoretusPDF.Demo.Services;
 
 namespace MoretusPDF.Demo.Tests.Site;
 
@@ -12,10 +13,11 @@ public sealed partial class SiteRoutesTests
     [Fact]
     public void Every_routable_page_is_listed_and_nothing_else()
     {
-        // Pages with a route parameter (/gallery/{Id}) and the not-found page are not entry points of their own.
+        // Pages with a route parameter (/gallery/{Id}) and the not-found page are not entry points of their own, nor
+        // are the French and Dutch routes (checked below).
         string[] pageRoutes = Directory.GetFiles(Path.Combine(SiteFiles.AppDirectory, "Pages"), "*.razor")
             .SelectMany(file => PageDirective().Matches(File.ReadAllText(file)).Select(match => match.Groups[1].Value))
-            .Where(route => !route.Contains('{', StringComparison.Ordinal) && route != "/not-found")
+            .Where(route => !route.Contains('{', StringComparison.Ordinal) && route != "/not-found" && Localized(route) is null)
             .Order(StringComparer.Ordinal)
             .ToArray();
 
@@ -26,9 +28,82 @@ public sealed partial class SiteRoutesTests
     }
 
     [Fact]
+    public void Each_page_answers_its_routes_in_every_language_and_nothing_else()
+    {
+        foreach (string file in Directory.GetFiles(Path.Combine(SiteFiles.AppDirectory, "Pages"), "*.razor"))
+        {
+            string[] routes = PageDirective().Matches(File.ReadAllText(file)).Select(match => match.Groups[1].Value).ToArray();
+            string[] english = routes.Where(route => Localized(route) is null).ToArray();
+            if (english.SequenceEqual(["/not-found"]))
+            {
+                // The not-found page is never routed to by URL: the router shows it for any path it does not know.
+                Assert.Equal(english, routes);
+                continue;
+            }
+
+            // "/merge" is also "/fr/merge" and "/nl/merge"; "/" is "/fr" and "/nl"; "/gallery/{Id}" is "/fr/gallery/{Id}".
+            string[] expected = english
+                .SelectMany(route => UiLanguages.All.Select(language => language == UiLanguage.En
+                    ? route
+                    : "/" + UiLanguages.Code(language) + (route == "/" ? "" : route)))
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+            Assert.Equal(expected, routes.Order(StringComparer.Ordinal).ToArray());
+        }
+    }
+
+    [Fact]
+    public void The_site_languages_are_the_interface_languages()
+    {
+        Assert.Equal(UiLanguages.All.Select(UiLanguages.Code), SiteFiles.Languages().Select(language => language.Code));
+        Assert.Equal(["en_GB", "fr_BE", "nl_BE"], SiteFiles.Languages().Select(language => language.Locale));
+    }
+
+    [Fact]
+    public void Every_route_has_its_text_in_french_and_dutch()
+    {
+        string[] expected = UiLanguages.All.Where(language => language != UiLanguage.En)
+            .SelectMany(language => SiteFiles.Routes().Select(route => UiLanguages.Code(language) + ":" + route.Route))
+            .ToArray();
+
+        // Grouped by language, in the order of the English list.
+        Assert.Equal(expected, SiteFiles.Translations().Select(text => text.Route));
+        foreach (SiteRoute text in SiteFiles.Translations())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(text.Heading), text.Route);
+            Assert.False(string.IsNullOrWhiteSpace(text.Lead), text.Route);
+        }
+    }
+
+    [Fact]
+    public void Every_shell_label_has_its_french_and_dutch_text_and_every_text_a_label()
+    {
+        string shell = File.ReadAllText(Path.Combine(SiteFiles.AppDirectory, "wwwroot", "index.html"));
+        string[] keys = ShellKey().Matches(shell).Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        string[] expected = UiLanguages.All.Where(language => language != UiLanguage.En)
+            .SelectMany(language => keys.Select(key => UiLanguages.Code(language) + ":" + key))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Contains("loading", keys);
+        Assert.Equal(expected, SiteFiles.ShellTexts().Keys.Order(StringComparer.Ordinal));
+        Assert.All(SiteFiles.ShellTexts(), text => Assert.False(string.IsNullOrWhiteSpace(text.Value), text.Key));
+    }
+
+    // The language of a French or Dutch @page route ("/fr", "/fr/merge"), null for an English one.
+    private static string? Localized(string route) =>
+        UiLanguages.All.Where(language => language != UiLanguage.En).Select(UiLanguages.Code)
+            .FirstOrDefault(code => route == "/" + code || route.StartsWith("/" + code + "/", StringComparison.Ordinal));
+
+    [GeneratedRegex("\\sdata-shell(?:-title|-label)?=\"([^\"]+)\"")]
+    private static partial Regex ShellKey();
+
+    [Fact]
     public void Titles_and_descriptions_fit_search_results()
     {
-        foreach (SiteRoute route in SiteFiles.Routes())
+        // Every route in every language: 15 English, 15 French, 15 Dutch.
+        SiteRoute[] all = [.. SiteFiles.Routes(), .. SiteFiles.Translations()];
+        foreach (SiteRoute route in all)
         {
             Assert.InRange(route.Title.Length, 10, 60);
             Assert.InRange(route.Description.Length, 120, 160);
@@ -36,8 +111,9 @@ public sealed partial class SiteRoutesTests
             Assert.False(string.IsNullOrWhiteSpace(route.Lead), route.Route);
         }
 
-        Assert.Equal(SiteFiles.Routes().Count, SiteFiles.Routes().Select(route => route.Title).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(SiteFiles.Routes().Count, SiteFiles.Routes().Select(route => route.Description).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(45, all.Length);
+        Assert.Equal(all.Length, all.Select(route => route.Title).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(all.Length, all.Select(route => route.Description).Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
@@ -98,9 +174,12 @@ public sealed partial class SiteRoutesTests
                 ? "Home"
                 : string.Concat(route.Route.TrimStart('/').Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
+            // SiteHead takes the English route and renders it in the page's language; the heading and lead are the
+            // route's in the page's language too (Locale reads it from the URL).
             Assert.Contains($"<SiteHead Route=\"SiteRoutes.{name}\"", page, StringComparison.Ordinal);
-            Assert.Contains($">@SiteRoutes.{name}.Heading</h1>", page, StringComparison.Ordinal);
-            Assert.Contains($">@SiteRoutes.{name}.Lead</p>", page, StringComparison.Ordinal);
+            Assert.Contains("@inject Locale Locale", page, StringComparison.Ordinal);
+            Assert.Contains($">@SiteRoutes.{name}.For(Locale.Language).Heading</h1>", page, StringComparison.Ordinal);
+            Assert.Contains($">@SiteRoutes.{name}.For(Locale.Language).Lead</p>", page, StringComparison.Ordinal);
             Assert.DoesNotContain("<PageTitle>", page, StringComparison.Ordinal);
         }
     }
@@ -117,15 +196,28 @@ internal static class SiteFiles
 
     private static XDocument Targets => XDocument.Load(Path.Combine(AppDirectory, "Site", "Site.targets"));
 
-    public static IReadOnlyList<SiteRoute> Routes() =>
-        RouteItems()
-            .Select(item => new SiteRoute(
-                (string?)item.Attribute("Include") ?? "",
-                (string?)item.Attribute("Title") ?? "",
-                (string?)item.Attribute("Description") ?? "",
-                (string?)item.Attribute("Heading") ?? "",
-                (string?)item.Attribute("Lead") ?? ""))
-            .ToArray();
+    public static IReadOnlyList<SiteRoute> Routes() => RouteItems().Select(ToRoute).ToArray();
+
+    /// <summary>The routes' French and Dutch texts (SiteRouteText in Site/Site.i18n.targets), Route being "fr:/merge".</summary>
+    public static IReadOnlyList<SiteRoute> Translations() =>
+        Translated.Descendants("SiteRouteText").Where(item => item.Attribute("Include") is not null).Select(ToRoute).ToArray();
+
+    /// <summary>The loading shell's French and Dutch labels (SiteShellText): "fr:home" and its Text.</summary>
+    public static IReadOnlyDictionary<string, string> ShellTexts() =>
+        Translated.Descendants("SiteShellText").ToDictionary(item => (string)item.Attribute("Include")!, item => (string?)item.Attribute("Text") ?? "", StringComparer.Ordinal);
+
+    /// <summary>The SiteLanguage items, in order: the language code and its og:locale.</summary>
+    public static IReadOnlyList<(string Code, string Locale)> Languages() =>
+        Targets.Descendants("SiteLanguage").Select(item => ((string)item.Attribute("Include")!, (string?)item.Attribute("Locale") ?? "")).ToArray();
+
+    private static XDocument Translated => XDocument.Load(Path.Combine(AppDirectory, "Site", "Site.i18n.targets"));
+
+    private static SiteRoute ToRoute(XElement item) => new(
+        (string?)item.Attribute("Include") ?? "",
+        (string?)item.Attribute("Title") ?? "",
+        (string?)item.Attribute("Description") ?? "",
+        (string?)item.Attribute("Heading") ?? "",
+        (string?)item.Attribute("Lead") ?? "");
 
     public static string? Property(string name) => Targets.Descendants(name).FirstOrDefault()?.Value;
 

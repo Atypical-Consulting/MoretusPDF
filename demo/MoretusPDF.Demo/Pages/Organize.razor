@@ -1,4 +1,6 @@
 @page "/organize"
+@page "/fr/organize"
+@page "/nl/organize"
 @using System.Diagnostics
 @using MoretusPDF.Demo.Documents.Pages
 @using MoretusPDF.Demo.Documents.Tools
@@ -7,12 +9,13 @@
 @inject FontStatus Fonts
 @inject Workspace Workspace
 @inject ILogger<Organize> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Organize" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Organize.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Organize.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Organize.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Organize.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">

@@ -1,16 +1,19 @@
 @page "/inspect"
+@page "/fr/inspect"
+@page "/nl/inspect"
 @using System.Text
 @using MoretusPDF.Demo.Documents.Tools
 @implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject Workspace Workspace
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Inspect" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Inspect.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Inspect.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Inspect.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Inspect.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

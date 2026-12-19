@@ -1,4 +1,6 @@
 @page "/invoice"
+@page "/fr/invoice"
+@page "/nl/invoice"
 @using System.Globalization
 @using System.Text
 @using MoretusPDF.Demo.Documents.Generation
@@ -10,13 +12,14 @@
 @inject ISnackbar Snackbar
 @inject ILogger<InvoicePage> Logger
 @inject IStringLocalizer<SharedText> S
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Invoice" />
 
 <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
     <div class="max-w-2xl">
-        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Invoice.Heading</h1>
-        <p class="mt-2 text-base-content/70">@SiteRoutes.Invoice.Lead</p>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Invoice.For(Locale.Language).Heading</h1>
+        <p class="mt-2 text-base-content/70">@SiteRoutes.Invoice.For(Locale.Language).Lead</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" aria-label="Draft actions">
         <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="() => AskConfirm(ConfirmKind.LoadSample)">

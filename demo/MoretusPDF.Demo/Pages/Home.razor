@@ -1,17 +1,20 @@
 @page "/"
+@page "/fr"
+@page "/nl"
 @using MoretusPDF.Demo.Documents.Generation
 @implements IAsyncDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<Home> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Home" />
 
 @* minmax(0, 1fr) at every width: a long code line scrolls inside its block instead of widening the page. *@
 <section class="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-12">
     <div class="max-w-xl">
-        <h1 class="text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl">@SiteRoutes.Home.Heading</h1>
-        <p class="mt-5 text-lg leading-relaxed text-base-content/75">@SiteRoutes.Home.Lead</p>
+        <h1 class="text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl">@SiteRoutes.Home.For(Locale.Language).Heading</h1>
+        <p class="mt-5 text-lg leading-relaxed text-base-content/75">@SiteRoutes.Home.For(Locale.Language).Lead</p>
 
         <p class="mt-6 flex items-start gap-3 rounded-box border border-success/30 bg-success/10 px-4 py-3 text-sm">
             <UiIcon Name="lock" Class="mt-0.5 size-5 shrink-0 text-success" />

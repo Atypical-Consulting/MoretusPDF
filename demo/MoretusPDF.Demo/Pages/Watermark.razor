@@ -1,4 +1,6 @@
 @page "/watermark"
+@page "/fr/watermark"
+@page "/nl/watermark"
 @using System.Globalization
 @using MoretusPDF.Demo.Documents.Overlay
 @using MoretusPDF.Demo.Documents.Tools
@@ -8,12 +10,13 @@
 @inject Workspace Workspace
 @inject IJSRuntime Js
 @inject ILogger<Watermark> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Watermark" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Watermark.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Watermark.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Watermark.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Watermark.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

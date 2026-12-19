@@ -45,7 +45,8 @@
 
     private async Task OnNavigateAsync(NavigationContext context)
     {
-        ToolInfo? tool = ToolCatalog.FindByPath(context.Path);
+        // fr/merge is the merge tool too: the language prefix is not part of the tool's route.
+        ToolInfo? tool = ToolCatalog.FindByPath(UiLanguages.PagePath(context.Path));
         _loadingLabel = tool is { NeedsMarkdown: true, NeedsPdfReader: false } ? "Loading the Markdown parser" : "Loading the PDF reader";
         if (tool is { NeedsPdfReader: true } && !_pdfReaderLoaded)
         {

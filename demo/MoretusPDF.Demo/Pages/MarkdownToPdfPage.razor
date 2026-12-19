@@ -1,16 +1,19 @@
 @page "/markdown-to-pdf"
+@page "/fr/markdown-to-pdf"
+@page "/nl/markdown-to-pdf"
 @using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Tools
 @implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<MarkdownToPdfPage> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.MarkdownToPdf" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MarkdownToPdf.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.MarkdownToPdf.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MarkdownToPdf.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.MarkdownToPdf.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

@@ -1,14 +1,17 @@
 @page "/images-to-pdf"
+@page "/fr/images-to-pdf"
+@page "/nl/images-to-pdf"
 @using MoretusPDF.Demo.Documents.Tools
 @implements IAsyncDisposable
 @inject PdfInterop Interop
 @inject ILogger<ImagesToPdfPage> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.ImagesToPdf" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.ImagesToPdf.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.ImagesToPdf.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.ImagesToPdf.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.ImagesToPdf.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

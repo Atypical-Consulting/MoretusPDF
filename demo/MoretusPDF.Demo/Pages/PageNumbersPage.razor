@@ -1,4 +1,6 @@
 @page "/page-numbers"
+@page "/fr/page-numbers"
+@page "/nl/page-numbers"
 @using System.Globalization
 @using MoretusPDF.Demo.Documents.Overlay
 @using MoretusPDF.Demo.Documents.Tools
@@ -7,12 +9,13 @@
 @inject FontStatus Fonts
 @inject Workspace Workspace
 @inject ILogger<PageNumbersPage> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.PageNumbers" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.PageNumbers.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.PageNumbers.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.PageNumbers.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.PageNumbers.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

@@ -1,4 +1,6 @@
 @page "/mail-merge"
+@page "/fr/mail-merge"
+@page "/nl/mail-merge"
 @using System.Diagnostics
 @using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Tools
@@ -7,12 +9,13 @@
 @inject FontStatus Fonts
 @inject ILogger<MailMergePage> Logger
 @inject IStringLocalizer<SharedText> S
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.MailMerge" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MailMerge.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.MailMerge.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.MailMerge.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.MailMerge.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

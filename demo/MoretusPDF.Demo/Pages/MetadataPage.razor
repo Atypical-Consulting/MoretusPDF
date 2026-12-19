@@ -1,15 +1,18 @@
 @page "/metadata"
+@page "/fr/metadata"
+@page "/nl/metadata"
 @using MoretusPDF.Demo.Documents.Tools
 @implements IDisposable
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject Workspace Workspace
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Metadata" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Metadata.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Metadata.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Metadata.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Metadata.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

@@ -1,5 +1,9 @@
 @page "/gallery"
 @page "/gallery/{Id}"
+@page "/fr/gallery"
+@page "/nl/gallery"
+@page "/fr/gallery/{Id}"
+@page "/nl/gallery/{Id}"
 @using MoretusPDF.Demo.Documents.Fonts
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Samples
@@ -7,12 +11,13 @@
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<Gallery> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Gallery" Title="@SampleTitle" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Gallery.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Gallery.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Gallery.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Gallery.For(Locale.Language).Lead</p>
 </div>
 
 @if (_unknownId is not null)

@@ -1,4 +1,6 @@
 @page "/page-layout"
+@page "/fr/page-layout"
+@page "/nl/page-layout"
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Overlay
 @using MoretusPDF.Demo.Documents.Tools
@@ -8,12 +10,13 @@
 @inject FontStatus Fonts
 @inject Workspace Workspace
 @inject ILogger<PageLayout> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.PageLayout" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.PageLayout.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.PageLayout.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.PageLayout.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.PageLayout.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">

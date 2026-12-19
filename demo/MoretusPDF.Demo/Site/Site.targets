@@ -13,6 +13,14 @@
     <SiteImageAlt>MoretusPDF: deterministic PDF generation for .NET, with a QuestPDF-style fluent API. A drawing-sheet figure shows C# layout code becoming PDF bytes.</SiteImageAlt>
   </PropertyGroup>
 
+  <!-- The interface languages, default first: English has no URL prefix, the others live under fr/ and nl/ (the same
+       list as Services/UiLanguage.cs, which a test keeps in step). Locale: the page's og:locale. -->
+  <ItemGroup>
+    <SiteLanguage Include="en" Locale="en_GB" />
+    <SiteLanguage Include="fr" Locale="fr_BE" />
+    <SiteLanguage Include="nl" Locale="nl_BE" />
+  </ItemGroup>
+
   <!-- How the page shows its heading and lead: the same classes as the page's own markup, so the static entry
        point puts them where the app will (SiteRoutesTests checks the pages use them). -->
   <ItemDefinitionGroup>
@@ -106,7 +114,11 @@
                Lead="Six documents, one feature each. Pick one to generate it here, then read the C# that made it." />
   </ItemGroup>
 
-  <!-- The same list for the app: one assembly metadata attribute per value, read by SiteRoutes. -->
+  <!-- The routes' French and Dutch texts (SiteRouteText) and the loading shell's (SiteShellText). -->
+  <Import Project="$(MSBuildThisFileDirectory)Site.i18n.targets" />
+
+  <!-- The same lists for the app: one assembly metadata attribute per value, read by SiteRoutes. A translated text's key
+       carries its language: SiteRoute.Title:/merge, SiteRoute.Title:fr:/merge. -->
   <Target Name="AddSiteRouteMetadata" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
       <AssemblyMetadata Include="SiteUrl" Value="$(SiteUrl)" />
@@ -114,10 +126,16 @@
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Description:%(Identity)')" Value="%(SiteRoute.Description)" />
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Heading:%(Identity)')" Value="%(SiteRoute.Heading)" />
       <AssemblyMetadata Include="@(SiteRoute->'SiteRoute.Lead:%(Identity)')" Value="%(SiteRoute.Lead)" />
+      <AssemblyMetadata Include="@(SiteRouteText->'SiteRoute.Title:%(Identity)')" Value="%(SiteRouteText.Title)" />
+      <AssemblyMetadata Include="@(SiteRouteText->'SiteRoute.Description:%(Identity)')" Value="%(SiteRouteText.Description)" />
+      <AssemblyMetadata Include="@(SiteRouteText->'SiteRoute.Heading:%(Identity)')" Value="%(SiteRouteText.Heading)" />
+      <AssemblyMetadata Include="@(SiteRouteText->'SiteRoute.Lead:%(Identity)')" Value="%(SiteRouteText.Lead)" />
+      <AssemblyMetadata Include="@(SiteLanguage->'SiteLocale:%(Identity)')" Value="%(SiteLanguage.Locale)" />
     </ItemGroup>
   </Target>
 
-  <!-- After publish: one entry point per route (index.html, invoice.html...), 404.html, robots.txt and sitemap.xml,
+  <!-- After publish: one entry point per route and language (index.html, invoice.html..., fr/index.html,
+       fr/invoice.html..., nl/...), 404.html, robots.txt and sitemap.xml,
        from the published index.html (its fingerprinted script names already filled in). Site/GenerateSitePages.cs
        says how. -->
   <UsingTask TaskName="GenerateSitePages" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
@@ -128,6 +146,7 @@
 
   <Target Name="GenerateSitePages" AfterTargets="Publish">
     <GenerateSitePages SiteDirectory="$(PublishDir)wwwroot" SiteUrl="$(SiteUrl)" SiteName="$(SiteName)" Routes="@(SiteRoute)"
+                       Languages="@(SiteLanguage)" Translations="@(SiteRouteText)" ShellTexts="@(SiteShellText)"
                        Image="$(SiteImage)" ImageWidth="$(SiteImageWidth)" ImageHeight="$(SiteImageHeight)" ImageAlt="$(SiteImageAlt)"
                        RepositoryUrl="$(SiteRepositoryUrl)" />
   </Target>

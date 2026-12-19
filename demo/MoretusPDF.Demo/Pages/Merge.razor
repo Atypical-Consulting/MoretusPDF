@@ -1,4 +1,6 @@
 @page "/merge"
+@page "/fr/merge"
+@page "/nl/merge"
 @using MoretusPDF.Demo.Documents.Generation
 @using MoretusPDF.Demo.Documents.Merging
 @implements IDisposable
@@ -6,12 +8,13 @@
 @inject FontStatus Fonts
 @inject Workspace Workspace
 @inject ILogger<Merge> Logger
+@inject Locale Locale
 
 <SiteHead Route="SiteRoutes.Merge" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Merge.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.Merge.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Merge.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.Merge.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
