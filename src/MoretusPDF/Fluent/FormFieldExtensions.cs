@@ -9,7 +9,7 @@ namespace MoretusPDF.Fluent;
 /// <summary>
 /// Fillable form fields (AcroForm). A field is a leaf element: it fills the width it is given and,
 /// unless a height constrains it, is one line of its font tall plus 2 pt padding at the top and
-/// bottom (three lines for a multi-line text field, four for a list box); a check box or a radio
+/// bottom (three lines for a multi-line text field or a signature field, four for a list box); a check box or a radio
 /// button is a square of its font size. The font family comes from the inherited text style.
 /// </summary>
 /// <remarks>
@@ -57,6 +57,18 @@ public static class FormFieldExtensions
     /// <param name="options">The options, in display order.</param>
     public static ListBoxDescriptor ListBox(this IContainer element, string name, IEnumerable<string> options) =>
         new(Add(element, FieldKind.ListBox, name, Options(options)));
+
+    /// <summary>
+    /// An empty signature field (<c>/FT /Sig</c>): a bordered box a signer fills in a viewer, or that a later signing
+    /// step signs. It has no value, so it cannot be set here nor filled with <see cref="Operations.PdfForm.Fill"/>; an
+    /// unsigned field does not mark the document as signed (no <c>/SigFlags</c>). Its border takes the inherited text
+    /// colour (or <see cref="FormFieldDescriptor{TDescriptor}.FontColor"/>), and, unless a height constrains it, it is three
+    /// lines of its font tall.
+    /// </summary>
+    /// <param name="element">The container.</param>
+    /// <param name="name">The fully qualified field name, for example <c>approval.signature</c>.</param>
+    public static SignatureFieldDescriptor SignatureField(this IContainer element, string name) =>
+        new(Add(element, FieldKind.Signature, name, []));
 
     /// <summary>An export value is a PDF name: not empty, and not <c>Off</c>, the name of the off state.</summary>
     internal static void CheckExportValue(string value)
@@ -270,5 +282,18 @@ public sealed class ListBoxDescriptor : FormFieldDescriptor<ListBoxDescriptor>
         ArgumentNullException.ThrowIfNull(value);
         Definition.Value = value;
         return this;
+    }
+}
+
+/// <summary>
+/// Configures an empty signature field: the shared settings (<see cref="FormFieldDescriptor{TDescriptor}.Tooltip"/>,
+/// <see cref="FormFieldDescriptor{TDescriptor}.Required"/>, <see cref="FormFieldDescriptor{TDescriptor}.ReadOnly"/>) and
+/// nothing else, since a signature field holds no value until it is signed.
+/// </summary>
+public sealed class SignatureFieldDescriptor : FormFieldDescriptor<SignatureFieldDescriptor>
+{
+    internal SignatureFieldDescriptor(FieldDefinition definition)
+        : base(definition)
+    {
     }
 }

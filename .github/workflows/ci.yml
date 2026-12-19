@@ -28,7 +28,7 @@ jobs:
 
       - name: Install qpdf (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y qpdf
+        run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
       - name: Install qpdf (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -38,11 +38,16 @@ jobs:
           if (-not $exe) { throw 'qpdf.exe not found after choco install' }
           Add-Content $env:GITHUB_PATH $exe.DirectoryName
       - run: qpdf --version
+      - if: runner.os == 'Linux'
+        run: pdfsig -v
 
       - run: dotnet build -c Release
 
       - name: Test with coverage (Linux)
         if: runner.os == 'Linux'
+        # Every signed PDF the tests save goes through poppler's pdfsig: a missing pdfsig is an error here.
+        env:
+          MORETUS_REQUIRE_PDFSIG: '1'
         run: >
           dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
           --results-directory "$RUNNER_TEMP/coverage"

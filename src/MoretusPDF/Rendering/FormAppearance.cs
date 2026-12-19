@@ -167,6 +167,16 @@ internal static class FormAppearance
         return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content.ToString()));
     }
 
+    /// <summary>
+    /// The appearance of an empty signature field: a 0.5 pt border in <paramref name="color"/> just inside the box, and
+    /// nothing else (no font, no text). Signing replaces it with the appearance of the signature.
+    /// </summary>
+    public static FieldAppearance Signature(float width, float height, PdfColor color)
+    {
+        string content = string.Create(CultureInfo.InvariantCulture, $"q\n{color.Operands} RG\n0.5 w\n0.25 0.25 {Num(Math.Max(0, width - 0.5))} {Num(Math.Max(0, height - 0.5))} re\nS\nQ\n");
+        return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content));
+    }
+
     /// <summary>Appends a closed circle path made of four Bézier arcs.</summary>
     private static void Circle(StringBuilder content, float x, float y, float r)
     {
