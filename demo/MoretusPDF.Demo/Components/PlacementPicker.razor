@@ -1,0 +1,37 @@
+@using MoretusPDF.Demo.Documents.Tools
+@* Where a stamp goes: the nine cells of a three by three grid, one radio button each. The cells are touch sized. *@
+<fieldset class="flex flex-col gap-1 text-sm">
+    <legend class="mb-1">Position</legend>
+    <div class="grid w-40 grid-cols-3 gap-1.5" role="radiogroup" aria-label="Position on the page">
+        @foreach (StampPlacement placement in Placements)
+        {
+            StampPlacement current = placement;
+            bool selected = placement == Value;
+            <button type="button" role="radio" aria-checked="@selected" aria-label="@Label(placement)" title="@Label(placement)" data-placement="@placement"
+                    class="btn btn-sm h-11 min-h-11 px-0 sm:h-8 sm:min-h-8 @(selected ? "btn-primary" : "btn-outline")" @onclick="() => ValueChanged.InvokeAsync(current)">
+                <span class="size-2 rounded-full bg-current" aria-hidden="true"></span>
+            </button>
+        }
+    </div>
+</fieldset>
+
+@code {
+    private static readonly StampPlacement[] Placements = Enum.GetValues<StampPlacement>();
+
+    [Parameter] public StampPlacement Value { get; set; }
+
+    [Parameter] public EventCallback<StampPlacement> ValueChanged { get; set; }
+
+    private static string Label(StampPlacement placement) => placement switch
+    {
+        StampPlacement.TopLeft => "Top left",
+        StampPlacement.TopCenter => "Top centre",
+        StampPlacement.TopRight => "Top right",
+        StampPlacement.MiddleLeft => "Middle left",
+        StampPlacement.Center => "Centre",
+        StampPlacement.MiddleRight => "Middle right",
+        StampPlacement.BottomLeft => "Bottom left",
+        StampPlacement.BottomCenter => "Bottom centre",
+        _ => "Bottom right",
+    };
+}

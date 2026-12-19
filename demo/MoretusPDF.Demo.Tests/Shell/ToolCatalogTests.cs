@@ -40,19 +40,20 @@ public sealed class ToolCatalogTests
     }
 
     [Theory]
-    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
-    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "gallery" })]
+    [InlineData(null, new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
+    [InlineData("  ", new[] { "invoice", "images-to-pdf", "csv-to-pdf", "labels", "mail-merge", "markdown-to-pdf", "merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark", "gallery" })]
     [InlineData("qr code", new[] { "labels" })]
     [InlineData("avery", new[] { "labels" })]
     [InlineData("rotate", new[] { "organize" })]
     [InlineData("split", new[] { "organize" })]
-    [InlineData("merge", new[] { "merge" })]
-    [InlineData("MERGE", new[] { "merge" })]
+    [InlineData("merge", new[] { "merge", "mail-merge" })]
+    [InlineData("MERGE", new[] { "merge", "mail-merge" })]
     [InlineData("combine", new[] { "merge" })]
     [InlineData("vat", new[] { "invoice" })]
     [InlineData("table", new[] { "csv-to-pdf", "markdown-to-pdf", "gallery" })]
     [InlineData("booklet", new[] { "page-layout" })]
     [InlineData("n-up", new[] { "page-layout" })]
+    [InlineData("signature", new[] { "watermark" })]
     [InlineData("readme", new[] { "markdown-to-pdf" })]
     [InlineData("markdown", new[] { "markdown-to-pdf" })]
     [InlineData("merge book", new[] { "merge" })]
@@ -94,8 +95,8 @@ public sealed class ToolCatalogTests
     [Fact]
     public void Only_tools_that_read_pdfs_accept_them_and_load_the_pdf_reader()
     {
-        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
-        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting(ToolCatalog.Pdf)));
+        Assert.Equal(["merge", "organize", "inspect", "page-layout", "metadata", "page-numbers", "watermark"], Ids(ToolCatalog.Accepting("APPLICATION/PDF")));
         Assert.Empty(ToolCatalog.Accepting("image/png"));
         Assert.All(ToolCatalog.Accepting(ToolCatalog.Pdf), tool => Assert.True(tool.NeedsPdfReader, tool.Id));
         Assert.Equal("merge", ToolCatalog.Find("merge")?.Href);

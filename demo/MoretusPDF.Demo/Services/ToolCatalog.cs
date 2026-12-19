@@ -82,6 +82,12 @@ public static class ToolCatalog
         {
             Action = "Make labels",
         },
+        new("mail-merge", "Mail merge", "Create", "/mail-merge", "files",
+            "Make personalised letters or certificates from a CSV: write the text with {column} fields and get one PDF, or a ZIP of one PDF per person.",
+            ["letters", "certificates", "invitations", "personalise", "template", "batch", "csv", "zip", "names", "bulk", "fields"])
+        {
+            Action = "Merge a CSV",
+        },
         new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
             "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
             ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])
@@ -134,6 +140,14 @@ public static class ToolCatalog
             ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
         {
             Action = "Number pages",
+            Accepts = [Pdf],
+            NeedsPdfReader = true,
+        },
+        new("watermark", "Watermark and sign", "Edit", "/watermark", "stamp",
+            "Stamp a text watermark, an image or a signature, drawn or typed, on the pages you choose. A visual signature, not a digital one.",
+            ["sign", "signature", "stamp", "draft", "confidential", "logo", "seal", "image"])
+        {
+            Action = "Watermark or sign",
             Accepts = [Pdf],
             NeedsPdfReader = true,
         },

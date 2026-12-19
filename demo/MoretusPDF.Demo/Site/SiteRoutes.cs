@@ -37,11 +37,16 @@ public static class SiteRoutes
 
     public static SiteRoute Metadata { get; } = Read("/metadata");
 
+    public static SiteRoute Watermark { get; } = Read("/watermark");
+
     public static SiteRoute Gallery { get; } = Read("/gallery");
 
     public static SiteRoute ImagesToPdf { get; } = Read("/images-to-pdf");
 
     public static SiteRoute CsvToPdf { get; } = Read("/csv-to-pdf");
+
+    public static SiteRoute MailMerge { get; } = Read("/mail-merge");
+
     public static SiteRoute Organize { get; } = Read("/organize");
 
     public static SiteRoute Labels { get; } = Read("/labels");
