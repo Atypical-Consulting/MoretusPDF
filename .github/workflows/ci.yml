@@ -113,7 +113,7 @@ jobs:
       # MORETUS_TEST_OUTPUT is under the mounted workspace, so the container sees the files veraPDF checks.
       - run: >
           dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
-          -- --filter-class "MoretusPDF.Tests.OutputPdfATests" --filter-class "MoretusPDF.Tests.HelpersPortingTests"
+          -- --filter-class "MoretusPDF.Tests.OutputPdfATests" --filter-class "MoretusPDF.Tests.HelpersPortingTests" --filter-class "MoretusPDF.Tests.SignatureFieldTests" --filter-class "MoretusPDF.Tests.PdfSignerPdfATests"
       - name: Upload generated PDFs
         if: failure()
         uses: actions/upload-artifact@v7
