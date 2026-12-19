@@ -33,7 +33,7 @@ public static class PdfForm
     /// <see cref="FormField.MaxLength"/> characters), a check box or radio group takes one of its
     /// <see cref="FormField.Options"/> or <c>Off</c>, and a choice field takes one of its options, or
     /// any text for an editable combo box. A field set to <c>0 Tf</c> (auto size) is drawn at the
-    /// largest size up to 12 pt that fits, and never below 4 pt. A password field shows one asterisk per character of its value, and a widget turned by <c>/MK /R</c> is drawn turned. The update removes
+    /// largest size up to 12 pt that fits, and never below 4 pt. A password field shows one asterisk per character of its value, which is not stored; a widget turned by <c>/MK /R</c> is drawn turned; and a text or choice field that has a value but no appearance (a form that relied on <c>NeedAppearances</c>) gets one. The update removes
     /// <c>NeedAppearances</c> and <c>/XFA</c> from the form; fields not named keep their objects.
     /// Filling the same input twice gives the same bytes.
     /// </summary>
@@ -51,7 +51,7 @@ public static class PdfForm
     /// <c>P</c> 1); without <see cref="FormFillOptions.FontFamily"/>, a field's <c>/DA</c> font is not
     /// a simple font with a WinAnsi, Standard or MacRoman encoding, or cannot encode a character of its
     /// value (the message names the field and the character); the file claims PDF/A and an
-    /// appearance would need a font that is not embedded; or <see cref="FormFillOptions.Flatten"/> is
+    /// appearance would need a font that is not embedded; a value has a character no font of <see cref="FormFillOptions.FontFamily"/> has; or <see cref="FormFillOptions.Flatten"/> is
     /// set and a signature field is signed.
     /// </exception>
     /// <exception cref="InvalidDataException">PdfPig cannot open the file in strict mode (repair it first, for example through <see cref="PdfMerger.Merge(byte[], IEnumerable{MergeGroup})"/>).</exception>

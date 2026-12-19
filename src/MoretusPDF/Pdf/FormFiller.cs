@@ -110,6 +110,18 @@ internal sealed class FormFiller
             {
                 Apply(field, value);
             }
+            else if (NeedsAppearance(field) is string current)
+            {
+                // A form that relied on NeedAppearances, which the update removes: draw the value the field holds, so
+                // it still shows (and survives flattening). A value its own font cannot draw is left as it was.
+                try
+                {
+                    Apply(field, current);
+                }
+                catch (NotSupportedException)
+                {
+                }
+            }
         }
 
         return Write();
@@ -208,12 +220,13 @@ internal sealed class FormFiller
 
                 break;
             case FormFieldType.Text:
-                Change(field.Reference, field.Dictionary, "V", TextString(value));
+                // A password field's value is never stored (ISO 32000-1 §12.7.4.3): it shows one asterisk per character.
+                bool password = (field.Flags & AcroFormReader.PasswordFlag) != 0;
+                Change(field.Reference, field.Dictionary, "V", password ? null : TextString(value));
                 bool multiline = (field.Flags & AcroFormReader.MultilineFlag) != 0;
                 foreach (AcroFormWidget widget in field.Widgets)
                 {
-                    // A password field shows one asterisk per character, never the value itself.
-                    Draw(field, widget, (field.Flags & AcroFormReader.PasswordFlag) != 0 ? new string('*', value.Length) : value, multiline, list: null, selected: -1);
+                    Draw(field, widget, password ? new string('*', new StringInfo(value).LengthInTextElements) : value, multiline, list: null, selected: -1);
                 }
 
                 break;
@@ -275,6 +288,11 @@ internal sealed class FormFiller
         int top = family is null
             ? DrawSimple(field, widget, appearance, (float)width, (float)height, text, alignment, multiline, list, selected)
             : DrawWithFamily(field, widget, appearance, (float)width, (float)height, text, alignment, multiline, list, selected);
+        if (family is not null && resources!.UsesNotdef)
+        {
+            throw new NotSupportedException($"The value of field '{field.Name}' has a character that no registered font of the family '{family}' (or its fallbacks) has: it would print as an empty box.");
+        }
+
         if (rotation != 0)
         {
             appearances[^1] = appearances[^1] with { Appearance = appearances[^1].Appearance with { Rotation = rotation } };
@@ -612,6 +630,24 @@ internal sealed class FormFiller
         return FinishUpdate();
     }
 
+    /// <summary>
+    /// The value of a text or choice field that has a value but a widget without a normal appearance (<c>/AP /N</c>),
+    /// which flattening must draw; null when every widget has one, or the field has nothing to draw.
+    /// </summary>
+    private string? NeedsAppearance(AcroFormField field)
+    {
+        if (field.Type is not (FormFieldType.Text or FormFieldType.ComboBox or FormFieldType.ListBox)
+            || field.Describe().Value is not { Length: > 0 } value
+            || (field.Type == FormFieldType.ListBox && !field.Choices.Any(choice => choice.Export == value)))
+        {
+            return null;
+        }
+
+        return field.Widgets.Any(widget => form.Resolve(widget.Dictionary.Data.GetValueOrDefault("AP")) is not DictionaryToken ap || ap.Data.GetValueOrDefault("N") is null)
+            ? value
+            : null;
+    }
+
     /// <summary>Replaces every changed dictionary and finishes the update.</summary>
     private byte[] FinishUpdate()
     {
@@ -651,13 +687,19 @@ internal sealed class FormFiller
 
             DictionaryToken? xObjects = form.Resolve(resources?.Data.GetValueOrDefault("XObject")) as DictionaryToken;
             List<KeyValuePair<string, string?>> added = [];
+            int index = 0;
             StringBuilder content = new("Q\n");
             List<string> kept = [];
             foreach (IToken entry in annotations.Data)
             {
                 if (!IsWidget(entry))
                 {
-                    kept.Add(PdfTokens.Serialize(entry));
+                    // An entry that names no object reads as null (ISO 32000-1 §7.3.10): it is dropped, not copied.
+                    if (form.Resolve(entry) is not null)
+                    {
+                        kept.Add(PdfTokens.Serialize(entry));
+                    }
+
                     continue;
                 }
 
@@ -676,7 +718,6 @@ internal sealed class FormFiller
                 }
 
                 string name;
-                int index = added.Count;
                 do
                 {
                     name = string.Create(CultureInfo.InvariantCulture, $"MoretusFlat{++index}");

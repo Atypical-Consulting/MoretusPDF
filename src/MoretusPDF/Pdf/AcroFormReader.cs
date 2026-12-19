@@ -86,7 +86,15 @@ internal sealed class AcroFormReader
     {
         for (int i = 0; token is IndirectReferenceToken reference && i < MaxDepth; i++)
         {
-            token = document.Structure.GetObject(reference.Data)?.Data;
+            try
+            {
+                token = document.Structure.GetObject(reference.Data)?.Data;
+            }
+            catch (InvalidOperationException)
+            {
+                // A reference to a missing or free object reads as null (ISO 32000-1 §7.3.10).
+                return null;
+            }
         }
 
         return token is IndirectReferenceToken ? null : token;
