@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Notice.Signature.Before" xml:space="preserve">
+    <value>A visual signature is only a picture: it is</value>
+    <comment>Before the bold part; a space follows.</comment>
+  </data>
+  <data name="Notice.Signature.Strong" xml:space="preserve">
+    <value>not a digital signature</value>
+    <comment>In bold.</comment>
+  </data>
+  <data name="Notice.Signature.After" xml:space="preserve">
+    <value>and proves nothing about who signed.</value>
+    <comment>After the bold part and a space.</comment>
+  </data>
+  <data name="Notice.Redraw.Before" xml:space="preserve">
+    <value>The pages are redrawn to stamp them: their text, vectors and images are kept, but</value>
+    <comment>Before the bold part; a space follows.</comment>
+  </data>
+  <data name="Notice.Redraw.Strong" xml:space="preserve">
+    <value>links, form fields and annotations of the source are not</value>
+    <comment>In bold.</comment>
+  </data>
+  <data name="Notice.Redraw.After" xml:space="preserve">
+    <value>. Nothing is uploaded.</value>
+    <comment>Right after the bold part, no space.</comment>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a PDF here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose the PDF to stamp</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try with a sample PDF</value>
+  </data>
+  <data name="NoSource" xml:space="preserve">
+    <value>No PDF yet.</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+    <comment>keep</comment>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+    <comment>keep</comment>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Stamp</value>
+  </data>
+  <data name="Mode.Group" xml:space="preserve">
+    <value>What to do</value>
+  </data>
+  <data name="Mode.Watermark" xml:space="preserve">
+    <value>Watermark</value>
+  </data>
+  <data name="Mode.Sign" xml:space="preserve">
+    <value>Sign</value>
+  </data>
+  <data name="PagesLabel" xml:space="preserve">
+    <value>Pages</value>
+    <comment>keep (fr)</comment>
+  </data>
+  <data name="Pages.Placeholder" xml:space="preserve">
+    <value>all, or 1-3,5</value>
+    <comment>Keep "all": the page field only understands that word.</comment>
+  </data>
+  <data name="Pages.Help.Before" xml:space="preserve">
+    <value>Use</value>
+    <comment>Before the code "all"; a space follows.</comment>
+  </data>
+  <data name="Pages.Help.Middle" xml:space="preserve">
+    <value>, or page numbers and ranges such as</value>
+    <comment>Between the code "all" (no space before) and the code "1-3,5" (a space after).</comment>
+  </data>
+  <data name="Pages.Help.After" xml:space="preserve">
+    <value>.</value>
+    <comment>keep: the end of the sentence, right after the code "1-3,5".</comment>
+  </data>
+  <data name="Kind.Group" xml:space="preserve">
+    <value>Watermark kind</value>
+  </data>
+  <data name="Kind.Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Kind.Image" xml:space="preserve">
+    <value>Image or SVG</value>
+  </data>
+  <data name="Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Text.Default" xml:space="preserve">
+    <value>CONFIDENTIAL</value>
+    <comment>The default watermark text, printed in the PDF.</comment>
+  </data>
+  <data name="FontSize" xml:space="preserve">
+    <value>Font size (points)</value>
+  </data>
+  <data name="Angle" xml:space="preserve">
+    <value>Angle (degrees, counter-clockwise)</value>
+  </data>
+  <data name="Colour" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="Opacity" xml:space="preserve">
+    <value>Opacity:</value>
+    <comment>Before the percentage.</comment>
+  </data>
+  <data name="Tile" xml:space="preserve">
+    <value>Tile the text over the page</value>
+  </data>
+  <data name="Tile.Help" xml:space="preserve">
+    <value>Repeats the text in a grid of tiles that stay inside the page. Off, it is stamped once, in the centre.</value>
+  </data>
+  <data name="Image.Drop.Title" xml:space="preserve">
+    <value>Drop a PNG, JPEG or SVG here</value>
+  </data>
+  <data name="Image.Drop.Button" xml:space="preserve">
+    <value>Choose an image</value>
+  </data>
+  <data name="Image.Drop.Aria" xml:space="preserve">
+    <value>Choose the image to stamp</value>
+  </data>
+  <data name="SignKind.Group" xml:space="preserve">
+    <value>Signature kind</value>
+  </data>
+  <data name="SignKind.Draw" xml:space="preserve">
+    <value>Draw</value>
+  </data>
+  <data name="SignKind.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Pad.Aria" xml:space="preserve">
+    <value>Signature pad: draw your signature with a mouse, a pen or a finger</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Pad.Empty" xml:space="preserve">
+    <value>Draw your signature above.</value>
+  </data>
+  <data name="Strokes.One" xml:space="preserve">
+    <value>{0} stroke.</value>
+  </data>
+  <data name="Strokes.Other" xml:space="preserve">
+    <value>{0} strokes.</value>
+  </data>
+  <data name="Signature" xml:space="preserve">
+    <value>Your signature</value>
+  </data>
+  <data name="Signature.Placeholder" xml:space="preserve">
+    <value>Jane Doe</value>
+    <comment>A sample name.</comment>
+  </data>
+  <data name="Ink" xml:space="preserve">
+    <value>Ink</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Stamping…</value>
+  </data>
+  <data name="Apply.Sign" xml:space="preserve">
+    <value>Add the signature</value>
+  </data>
+  <data name="Apply.Watermark" xml:space="preserve">
+    <value>Add the watermark</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>The stamp is drawn over the selected pages.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>The C# behind it</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code that stamps the pages</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the stamping code</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Settings changed: stamp again</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Summary.One" xml:space="preserve">
+    <value>Stamped {0} page of {1}: {2}</value>
+    <comment>{0} the stamped pages, {1} the page count, {2} the file name.</comment>
+  </data>
+  <data name="Summary.Other" xml:space="preserve">
+    <value>Stamped {0} pages of {1}: {2}</value>
+    <comment>{0} the stamped pages, {1} the page count, {2} the file name.</comment>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Stamped PDF preview</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Add a PDF, set the stamp and press the button: the result appears here.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Stamped in</value>
+  </data>
+  <data name="Error.TextLength" xml:space="preserve">
+    <value>Use at most 100 characters.</value>
+  </data>
+  <data name="Error.Size" xml:space="preserve">
+    <value>Enter a size from 6 to 300 points.</value>
+  </data>
+  <data name="Error.SignatureSize" xml:space="preserve">
+    <value>Enter a size from 6 to 120 points.</value>
+  </data>
+  <data name="Error.Angle" xml:space="preserve">
+    <value>Enter an angle from -360 to 360 degrees.</value>
+  </data>
+  <data name="Error.Width" xml:space="preserve">
+    <value>Enter a width from 20 to 600 points.</value>
+  </data>
+  <data name="Blocker.NoSource" xml:space="preserve">
+    <value>Add a PDF to stamp.</value>
+  </data>
+  <data name="Blocker.Pages" xml:space="preserve">
+    <value>Fix the pages first.</value>
+  </data>
+  <data name="Blocker.Draw" xml:space="preserve">
+    <value>Draw your signature first.</value>
+  </data>
+  <data name="Blocker.Width" xml:space="preserve">
+    <value>Fix the width first.</value>
+  </data>
+  <data name="Blocker.Type" xml:space="preserve">
+    <value>Type your signature first.</value>
+  </data>
+  <data name="Help.FixField" xml:space="preserve">
+    <value>Fix the highlighted field first.</value>
+  </data>
+  <data name="Blocker.Image" xml:space="preserve">
+    <value>Choose an image first.</value>
+  </data>
+  <data name="Blocker.Text" xml:space="preserve">
+    <value>Type the watermark text first.</value>
+  </data>
+  <data name="Error.Title.Default" xml:space="preserve">
+    <value>Nothing could be stamped</value>
+  </data>
+  <data name="Error.Title.Pad" xml:space="preserve">
+    <value>The signature pad did not start</value>
+  </data>
+  <data name="Error.Pad" xml:space="preserve">
+    <value>Reload the page, or type your signature instead.</value>
+  </data>
+  <data name="Error.Title.Empty" xml:space="preserve">
+    <value>Nothing to sign with</value>
+  </data>
+  <data name="Error.Empty" xml:space="preserve">
+    <value>The pad is empty: draw your signature first.</value>
+  </data>
+  <data name="Error.Title.PadRead" xml:space="preserve">
+    <value>The signature could not be read</value>
+  </data>
+  <data name="Error.PadRead" xml:space="preserve">
+    <value>The signature pad did not answer. Clear it and draw again.</value>
+  </data>
+  <data name="Error.Title.Stamp" xml:space="preserve">
+    <value>This could not be stamped</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF could not stamp this PDF. Try another file.</value>
+  </data>
+  <data name="Error.Title.Read" xml:space="preserve">
+    <value>This file cannot be read</value>
+  </data>
+  <data name="Error.Read" xml:space="preserve">
+    <value>{0}: {1} It may be damaged or protected by a password.</value>
+    <comment>{0} the file name, {1} the reason the reader gives (English).</comment>
+  </data>
+  <data name="Error.SampleFailed" xml:space="preserve">
+    <value>The sample PDF could not be generated. Reload the page and try again.</value>
+  </data>
+</root>

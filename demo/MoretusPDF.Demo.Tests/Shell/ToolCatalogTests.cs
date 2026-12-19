@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using MoretusPDF.Demo.Services;
 using MoretusPDF.Demo.Tests.Site;
 
@@ -5,7 +6,23 @@ namespace MoretusPDF.Demo.Tests.Shell;
 
 public sealed class ToolCatalogTests
 {
+    private static readonly ToolTexts English = Texts("en");
+
     private static string[] Ids(IEnumerable<ToolInfo> tools) => [.. tools.Select(tool => tool.Id)];
+
+    /// <summary>Resources/Services/ToolCatalog.resx ("en") or its .fr or .nl file: each key and its value.</summary>
+    private static Dictionary<string, string> Resx(string culture) =>
+        XDocument.Load(Path.Combine(SiteFiles.AppDirectory, "Resources", "Services", culture == "en" ? "ToolCatalog.resx" : $"ToolCatalog.{culture}.resx"))
+            .Root!.Elements("data")
+            .ToDictionary(data => (string)data.Attribute("name")!, data => (string?)data.Element("value") ?? "", StringComparer.Ordinal);
+
+    /// <summary>The tools' texts in a language as the app reads them: that language's file, then the English one.</summary>
+    private static ToolTexts Texts(string culture)
+    {
+        Dictionary<string, string> english = Resx("en");
+        Dictionary<string, string> own = Resx(culture);
+        return new ToolTexts(key => own.TryGetValue(key, out string? value) ? value : english[key], key => english[key]);
+    }
 
     [Fact]
     public void Every_tool_has_a_site_route_and_every_site_route_but_home_is_a_tool()
@@ -21,15 +38,67 @@ public sealed class ToolCatalogTests
     {
         Assert.Equal(ToolCatalog.All.Count, ToolCatalog.All.Select(tool => tool.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(ToolCatalog.All.Count, ToolCatalog.All.Select(tool => tool.Route).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(ToolCatalog.All.Count, ToolCatalog.All.Select(tool => tool.Key).Distinct(StringComparer.Ordinal).Count());
 
         string icons = File.ReadAllText(Path.Combine(SiteFiles.AppDirectory, "Components", "UiIcon.razor"));
         foreach (ToolInfo tool in ToolCatalog.All)
         {
             Assert.Contains($"case \"{tool.Icon}\":", icons, StringComparison.Ordinal);
             Assert.StartsWith("/", tool.Route, StringComparison.Ordinal);
-            Assert.False(string.IsNullOrWhiteSpace(tool.Description), tool.Id);
-            Assert.All(tool.Keywords, keyword => Assert.Equal(keyword.ToLowerInvariant(), keyword));
         }
+
+        Assert.Equal("ImagesToPdf", ToolCatalog.Find("images-to-pdf")?.Key);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("nl")]
+    public void Every_tool_and_category_has_its_texts_in_every_language(string culture)
+    {
+        Dictionary<string, string> own = Resx(culture);
+        foreach (ToolInfo tool in ToolCatalog.All)
+        {
+            foreach (string part in (string[])["Title", "Description", "Action", "Keywords"])
+            {
+                Assert.True(own.TryGetValue($"{tool.Key}.{part}", out string? value) && !string.IsNullOrWhiteSpace(value), $"{culture}: {tool.Key}.{part}");
+            }
+
+            ToolText text = Texts(culture).Of(tool);
+            Assert.NotEmpty(text.Keywords);
+            Assert.All(text.Keywords, keyword => Assert.Equal(keyword.ToLowerInvariant(), keyword));
+        }
+
+        foreach (string category in ToolCatalog.ByCategory().Select(group => group.Key))
+        {
+            Assert.True(own.TryGetValue($"Category.{category}", out string? name) && !string.IsNullOrWhiteSpace(name), $"{culture}: Category.{category}");
+        }
+    }
+
+    [Theory]
+    [InlineData("fr", "fusionner", "merge")]
+    [InlineData("fr", "facture", "invoice")]
+    [InlineData("fr", "étiquettes", "labels")]
+    [InlineData("fr", "filigrane", "watermark")]
+    [InlineData("nl", "samenvoegen", "merge")]
+    [InlineData("nl", "factuur", "invoice")]
+    [InlineData("nl", "watermerk", "watermark")]
+    [InlineData("fr", "merge", "merge")]
+    [InlineData("fr", "combine", "merge")]
+    [InlineData("nl", "booklet", "page-layout")]
+    public void Search_matches_the_localized_words_and_the_english_ones(string culture, string query, string expected)
+    {
+        Assert.Contains(expected, Ids(Texts(culture).Search(query)));
+    }
+
+    [Fact]
+    public void A_localized_title_match_comes_first()
+    {
+        Assert.Equal("merge", Texts("fr").Search("fusionner")[0].Id);
+        Assert.Equal("Fusionner des PDF", Texts("fr").Of(ToolCatalog.Find("merge")!).Title);
+        Assert.Equal("PDF's samenvoegen", Texts("nl").Of(ToolCatalog.Find("merge")!).Title);
+        Assert.Equal("Merge PDFs", English.Of(ToolCatalog.Find("merge")!).Title);
+        Assert.Equal("Organiser", Texts("fr").Category("Organize"));
     }
 
     [Fact]
@@ -61,14 +130,14 @@ public sealed class ToolCatalogTests
     [InlineData("nothing", new string[0])]
     public void Search_matches_titles_and_keywords(string? query, string[] expected)
     {
-        Assert.Equal(expected, Ids(ToolCatalog.Search(query)));
+        Assert.Equal(expected, Ids(English.Search(query)));
     }
 
     [Fact]
     public void Search_ranks_a_title_match_above_a_keyword_match()
     {
         // "PDF" and "PDFs" start a word of the Images to PDF, CSV to PDF, Markdown to PDF, Merge, Inspect and Protect titles; "pdf/a" is one of the Gallery's keywords.
-        Assert.Equal(["images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "inspect", "protect", "gallery"], Ids(ToolCatalog.Search("pdf")));
+        Assert.Equal(["images-to-pdf", "csv-to-pdf", "markdown-to-pdf", "merge", "inspect", "protect", "gallery"], Ids(English.Search("pdf")));
     }
 
     [Fact]
@@ -87,8 +156,16 @@ public sealed class ToolCatalogTests
     [InlineData("", null)]
     [InlineData("gallery/svg-vectors", null)]
     [InlineData("nothing", null)]
+    [InlineData("fr/merge", "merge")]
+    [InlineData("nl/markdown-to-pdf", "markdown-to-pdf")]
+    [InlineData("fr/merge/?x=1", "merge")]
+    [InlineData("fr/gallery/typography", null)]
+    [InlineData("fr", null)]
+    [InlineData("nl/", null)]
+    [InlineData("fra/merge", null)]
     public void FindByPath_resolves_a_base_relative_path(string path, string? expected)
     {
+        // A language prefix (fr/, nl/) is not part of the route: "fr" and "nl/" are the home page, which is no tool.
         Assert.Equal(expected, ToolCatalog.FindByPath(path)?.Id);
     }
 

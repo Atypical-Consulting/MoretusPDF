@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Images.Notice" xml:space="preserve">
+    <value>&lt;strong&gt;Les images ne sont pas chargées.&lt;/strong&gt; Rien ne quitte votre navigateur : une image comme &lt;code&gt;![logo](https://…)&lt;/code&gt; devient un espace réservé avec son texte alternatif. Le HTML intégré est affiché comme du texte.</value>
+  </data>
+  <data name="Markdown.Label" xml:space="preserve">
+    <value>Markdown</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Exemple</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Markdown.Help" xml:space="preserve">
+    <value>Titres, emphase, liens, listes, citations, code, tableaux et filets.</value>
+  </data>
+  <data name="Markdown.Count" xml:space="preserve">
+    <value>{0} sur {1} caractères</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Réglages de la page</value>
+  </data>
+  <data name="PageSize.Label" xml:space="preserve">
+    <value>Format de page</value>
+  </data>
+  <data name="Font.Label" xml:space="preserve">
+    <value>Police</value>
+  </data>
+  <data name="Preview.Heading" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Le PDF n'a pas pu être créé</value>
+  </data>
+  <data name="Error.Text" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu composer ce texte. Essayez de retirer le dernier élément ajouté.</value>
+  </data>
+  <data name="Fonts.Title" xml:space="preserve">
+    <value>Les polices n'ont pas pu être chargées</value>
+  </data>
+  <data name="Truncated.Title" xml:space="preserve">
+    <value>Le texte est très long</value>
+  </data>
+  <data name="Truncated.Text" xml:space="preserve">
+    <value>Seul le début est composé : un PDF est créé à partir de {0} caractères au plus.</value>
+  </data>
+  <data name="Images.One" xml:space="preserve">
+    <value>1 image est affichée comme un espace réservé avec son texte alternatif.</value>
+  </data>
+  <data name="Images.Other" xml:space="preserve">
+    <value>{0} images sont affichées comme des espaces réservés avec leur texte alternatif.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF</value>
+  </data>
+  <data name="Preview.Busy" xml:space="preserve">
+    <value>Composition…</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Tapez du Markdown : le document apparaît ici.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Composé en</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>La même chose en C#</value>
+  </data>
+  <data name="Code.Lead" xml:space="preserve">
+    <value>Markdig analyse le texte et chaque bloc devient un élément MoretusPDF. Cette esquisse suit le format de page et la police que vous avez choisis ; l'outil traite aussi les citations, les tableaux et les listes imbriquées de la même façon.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# des réglages actuels</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code C#</value>
+  </data>
+  <data name="Status.FontsMissing" xml:space="preserve">
+    <value>Polices manquantes</value>
+  </data>
+  <data name="Status.Typesetting" xml:space="preserve">
+    <value>Composition</value>
+  </data>
+  <data name="Status.Waiting" xml:space="preserve">
+    <value>En attente</value>
+  </data>
+  <data name="Status.UpdatingSoon" xml:space="preserve">
+    <value>Bientôt à jour</value>
+  </data>
+  <data name="Status.UpToDate" xml:space="preserve">
+    <value>À jour</value>
+  </data>
+</root>

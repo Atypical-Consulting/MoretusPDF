@@ -1,16 +1,20 @@
+@inject Locale Locale
+@inject ToolTexts Tools
+@inject IStringLocalizer<NavLinks> L
+
 @* Home, then (in the mobile menu) every tool by category, from ToolCatalog; the desktop bar has the Tools menu
-   instead. Relative hrefs: they work under any base href. *@
-<NavMenuLink Href="" Match="NavLinkMatch.All">Home</NavMenuLink>
+   instead. Relative hrefs in the page's language (fr/merge): they work under any base href. *@
+<NavMenuLink Href="@Locale.Href("")" Match="NavLinkMatch.All">@L["Home"]</NavMenuLink>
 @if (Expanded)
 {
     @foreach (IGrouping<string, ToolInfo> group in ToolCatalog.ByCategory())
     {
-        <li class="menu-title pb-1 pt-3">@group.Key</li>
+        <li class="menu-title pb-1 pt-3">@Tools.Category(group.Key)</li>
         @foreach (ToolInfo tool in group)
         {
-            <NavMenuLink Href="@tool.Href">
+            <NavMenuLink Href="@Locale.Href(tool.Href)">
                 <UiIcon Name="@tool.Icon" Class="size-4 shrink-0 text-primary" />
-                @tool.Title
+                @Tools.Of(tool).Title
             </NavMenuLink>
         }
     }

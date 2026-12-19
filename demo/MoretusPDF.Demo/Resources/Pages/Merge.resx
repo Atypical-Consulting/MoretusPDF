@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop PDF files here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose PDFs</value>
+  </data>
+  <data name="Drop.Label" xml:space="preserve">
+    <value>Choose PDF files to merge</value>
+  </data>
+  <data name="Received.One" xml:space="preserve">
+    <value>{0} sent file was not added</value>
+  </data>
+  <data name="Received.Other" xml:space="preserve">
+    <value>{0} sent files were not added</value>
+  </data>
+  <data name="Received.Limit" xml:space="preserve">
+    <value>Up to {0} files can be merged at once.</value>
+  </data>
+  <data name="Files.Heading" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Try with sample files</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>No files yet</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Add PDFs above, or try the sample files: two generated documents and one damaged scan, to see how the merge handles it.</value>
+  </data>
+  <data name="Move.Up" xml:space="preserve">
+    <value>Move {0} up</value>
+  </data>
+  <data name="Move.Up.Short" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Move.Down" xml:space="preserve">
+    <value>Move {0} down</value>
+  </data>
+  <data name="Move.Down.Short" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Remove.Short" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Bookmark.Label" xml:space="preserve">
+    <value>Bookmark title</value>
+  </data>
+  <data name="Bookmark.None" xml:space="preserve">
+    <value>Opens the merged PDF: no bookmark without a cover page.</value>
+  </data>
+  <data name="Options.Heading" xml:space="preserve">
+    <value>Options</value>
+    <comment>keep (fr): the same word</comment>
+  </data>
+  <data name="Cover.Switch" xml:space="preserve">
+    <value>Add a cover page</value>
+  </data>
+  <data name="Cover.Help" xml:space="preserve">
+    <value>A generated first page with the title and the list of merged files. Every file then gets its own bookmark.</value>
+  </data>
+  <data name="Cover.Title" xml:space="preserve">
+    <value>Cover title</value>
+  </data>
+  <data name="Merge.Busy" xml:space="preserve">
+    <value>Merging…</value>
+  </data>
+  <data name="Merge.None" xml:space="preserve">
+    <value>Merge files</value>
+  </data>
+  <data name="Merge.One" xml:space="preserve">
+    <value>Merge 1 file</value>
+  </data>
+  <data name="Merge.Other" xml:space="preserve">
+    <value>Merge {0} files</value>
+  </data>
+  <data name="Merge.Help.Empty" xml:space="preserve">
+    <value>Add at least one readable PDF to merge.</value>
+  </data>
+  <data name="Merge.Help" xml:space="preserve">
+    <value>Unreadable files are skipped and listed; they never break the merge.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Files changed: merge again</value>
+  </data>
+  <data name="Result.Download" xml:space="preserve">
+    <value>Download merged.pdf</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Nothing could be merged</value>
+  </data>
+  <data name="Merged.One" xml:space="preserve">
+    <value>Merged {0} of {1} file.</value>
+  </data>
+  <data name="Merged.Other" xml:space="preserve">
+    <value>Merged {0} of {1} files.</value>
+  </data>
+  <data name="Merged.Cover.One" xml:space="preserve">
+    <value>Merged {0} of {1} file after a cover page.</value>
+  </data>
+  <data name="Merged.Cover.Other" xml:space="preserve">
+    <value>Merged {0} of {1} files after a cover page.</value>
+  </data>
+  <data name="Skipped.One" xml:space="preserve">
+    <value>1 file was skipped</value>
+  </data>
+  <data name="Skipped.Other" xml:space="preserve">
+    <value>{0} files were skipped</value>
+  </data>
+  <data name="Skipped.Text" xml:space="preserve">
+    <value>A damaged file never breaks the merge: the others are combined and this list says why each skipped file was left out.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Merged PDF preview</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Add files and press Merge: the combined PDF appears here.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Merged in</value>
+  </data>
+  <data name="Error.Samples" xml:space="preserve">
+    <value>The sample files could not be generated. Reload the page and try again.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF could not merge these files. Remove the last file you added and try again.</value>
+  </data>
+</root>

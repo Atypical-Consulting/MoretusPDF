@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Notice.Redraw.Before" xml:space="preserve">
+    <value>Les pages sont redessinées pour y apposer le tampon : leur texte, leurs vecteurs et leurs images sont conservés, mais</value>
+  </data>
+  <data name="Notice.Redraw.Strong" xml:space="preserve">
+    <value>pas les liens, champs de formulaire et annotations de la source</value>
+  </data>
+  <data name="Notice.Redraw.After" xml:space="preserve">
+    <value>. Rien n'est envoyé.</value>
+  </data>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un PDF ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choisir le PDF à numéroter</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un PDF d'exemple</value>
+  </data>
+  <data name="NoSource" xml:space="preserve">
+    <value>Pas encore de PDF.</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Numéros de page</value>
+  </data>
+  <data name="Format" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Format.PageOfTotal.Label" xml:space="preserve">
+    <value>Page 1 sur 5</value>
+  </data>
+  <data name="Format.PageOfTotal" xml:space="preserve">
+    <value>Page {n} sur {total}</value>
+  </data>
+  <data name="Format.Custom" xml:space="preserve">
+    <value>Texte personnalisé</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="PageNumberPosition.TopLeft" xml:space="preserve">
+    <value>En haut à gauche</value>
+  </data>
+  <data name="PageNumberPosition.TopCenter" xml:space="preserve">
+    <value>En haut au centre</value>
+  </data>
+  <data name="PageNumberPosition.TopRight" xml:space="preserve">
+    <value>En haut à droite</value>
+  </data>
+  <data name="PageNumberPosition.BottomLeft" xml:space="preserve">
+    <value>En bas à gauche</value>
+  </data>
+  <data name="PageNumberPosition.BottomCenter" xml:space="preserve">
+    <value>En bas au centre</value>
+  </data>
+  <data name="PageNumberPosition.BottomRight" xml:space="preserve">
+    <value>En bas à droite</value>
+  </data>
+  <data name="Custom.Help" xml:space="preserve">
+    <value>Utilisez {n} pour le numéro de page et {total} pour le dernier.</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Commencer à</value>
+  </data>
+  <data name="FontSize" xml:space="preserve">
+    <value>Taille de police (points)</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Sauter la première page</value>
+  </data>
+  <data name="Skip.Help" xml:space="preserve">
+    <value>La première page reste sans numéro (une couverture, par exemple) ; la deuxième affiche alors le numéro de départ.</value>
+  </data>
+  <data name="HeaderFooter" xml:space="preserve">
+    <value>En-tête et pied de page</value>
+  </data>
+  <data name="Header" xml:space="preserve">
+    <value>Texte d'en-tête</value>
+  </data>
+  <data name="Header.Placeholder" xml:space="preserve">
+    <value>p. ex. Confidentiel</value>
+  </data>
+  <data name="Footer" xml:space="preserve">
+    <value>Texte de pied de page</value>
+  </data>
+  <data name="Footer.Placeholder" xml:space="preserve">
+    <value>p. ex. Acme SA</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Numérotation…</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Numéroter les pages</value>
+  </data>
+  <data name="Help.NoSource" xml:space="preserve">
+    <value>Ajoutez un PDF à numéroter.</value>
+  </data>
+  <data name="Help.FixField" xml:space="preserve">
+    <value>Corrigez d'abord le champ en surbrillance.</value>
+  </data>
+  <data name="Help.Ready" xml:space="preserve">
+    <value>L'en-tête, le pied de page et les numéros sont dessinés sur chaque page.</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>Le code C# correspondant</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# qui numérote les pages</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copier le code de numérotation</value>
+  </data>
+  <data name="Result" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>Réglages modifiés : numérotez à nouveau</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="Summary.One" xml:space="preserve">
+    <value>{0} page numérotée : {1}</value>
+  </data>
+  <data name="Summary.Other" xml:space="preserve">
+    <value>{0} pages numérotées : {1}</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF numéroté</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Ajoutez un PDF et cliquez sur Numéroter les pages : le résultat s'affiche ici.</value>
+  </data>
+  <data name="Time" xml:space="preserve">
+    <value>Numéroté en</value>
+  </data>
+  <data name="Error.Start" xml:space="preserve">
+    <value>Saisissez un nombre entier de 0 à {0}.</value>
+  </data>
+  <data name="Error.Size" xml:space="preserve">
+    <value>Saisissez une taille de 6 à 48 points.</value>
+  </data>
+  <data name="Error.TextLength" xml:space="preserve">
+    <value>200 caractères au maximum.</value>
+  </data>
+  <data name="Error.Title.Default" xml:space="preserve">
+    <value>Rien n'a pu être numéroté</value>
+  </data>
+  <data name="Error.Title.Stamp" xml:space="preserve">
+    <value>Ce fichier ne peut pas être numéroté</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu numéroter ce PDF. Essayez un autre fichier.</value>
+  </data>
+  <data name="Error.Title.Read" xml:space="preserve">
+    <value>Ce fichier est illisible</value>
+  </data>
+  <data name="Error.Read" xml:space="preserve">
+    <value>{0} : {1} Il est peut-être endommagé ou protégé par un mot de passe.</value>
+  </data>
+  <data name="Error.SampleFailed" xml:space="preserve">
+    <value>Le PDF d'exemple n'a pas pu être généré. Rechargez la page et réessayez.</value>
+  </data>
+</root>

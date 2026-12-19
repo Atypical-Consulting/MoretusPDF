@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SkipLink" xml:space="preserve">
+    <value>Naar de inhoud</value>
+  </data>
+  <data name="Nav.Main" xml:space="preserve">
+    <value>Hoofdmenu</value>
+  </data>
+  <data name="GitHub.Title" xml:space="preserve">
+    <value>MoretusPDF op GitHub</value>
+  </data>
+  <data name="GitHub.NewTab" xml:space="preserve">
+    <value>MoretusPDF op GitHub (opent in een nieuw tabblad)</value>
+  </data>
+  <data name="Menu.Open" xml:space="preserve">
+    <value>Menu openen</value>
+  </data>
+  <data name="Menu.Close" xml:space="preserve">
+    <value>Menu sluiten</value>
+  </data>
+  <data name="Fonts.Failed" xml:space="preserve">
+    <value>PDF-generatie is niet beschikbaar</value>
+  </data>
+  <data name="Footer.Private" xml:space="preserve">
+    <value>Gemaakt in je browser: er wordt niets geüpload.</value>
+  </data>
+  <data name="Footer.Links" xml:space="preserve">
+    <value>Projectlinks</value>
+  </data>
+  <data name="Footer.Commit" xml:space="preserve">
+    <value>Gebouwd vanaf commit {0}</value>
+  </data>
+  <data name="Footer.CommitNote" xml:space="preserve">
+    <value>(de commit waaruit deze site is gebouwd, opent in een nieuw tabblad)</value>
+  </data>
+</root>

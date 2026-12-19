@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Déposez un fichier CSV ici</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choisir un fichier CSV</value>
+  </data>
+  <data name="Drop.Hint" xml:space="preserve">
+    <value>Un fichier, {0} au maximum.</value>
+  </data>
+  <data name="Data.Heading" xml:space="preserve">
+    <value>Données CSV</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Essayer avec un exemple</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Text.Label" xml:space="preserve">
+    <value>Texte CSV</value>
+  </data>
+  <data name="Text.Placeholder" xml:space="preserve">
+    <value>Collez du CSV ici, ou déposez un fichier ci-dessus</value>
+  </data>
+  <data name="Parse.Title" xml:space="preserve">
+    <value>Ces données sont inutilisables</value>
+  </data>
+  <data name="Summary.Detected" xml:space="preserve">
+    <value>Séparateur détecté : {0}. {1}, {2}.</value>
+  </data>
+  <data name="Summary.Using" xml:space="preserve">
+    <value>Séparateur utilisé : {0}. {1}, {2}.</value>
+  </data>
+  <data name="DelimiterName.Comma" xml:space="preserve">
+    <value>virgule</value>
+  </data>
+  <data name="DelimiterName.Semicolon" xml:space="preserve">
+    <value>point-virgule</value>
+  </data>
+  <data name="DelimiterName.Tab" xml:space="preserve">
+    <value>tabulation</value>
+  </data>
+  <data name="Columns.One" xml:space="preserve">
+    <value>{0} colonne</value>
+  </data>
+  <data name="Columns.Other" xml:space="preserve">
+    <value>{0} colonnes</value>
+  </data>
+  <data name="Rows.One" xml:space="preserve">
+    <value>{0} ligne</value>
+  </data>
+  <data name="Rows.Other" xml:space="preserve">
+    <value>{0} lignes</value>
+  </data>
+  <data name="Pages.One" xml:space="preserve">
+    <value>{0} page</value>
+  </data>
+  <data name="Pages.Other" xml:space="preserve">
+    <value>{0} pages</value>
+  </data>
+  <data name="Numeric" xml:space="preserve">
+    <value>Alignées à droite comme des nombres : {0}.</value>
+  </data>
+  <data name="NoName" xml:space="preserve">
+    <value>(sans nom)</value>
+  </data>
+  <data name="Wide" xml:space="preserve">
+    <value>Ce tableau est large : le format paysage donne plus de place à ses colonnes.</value>
+  </data>
+  <data name="Table.Label" xml:space="preserve">
+    <value>Premières lignes des données</value>
+  </data>
+  <data name="Table.More" xml:space="preserve">
+    <value>Les {0} premières lignes sur {1}.</value>
+  </data>
+  <data name="Settings.Heading" xml:space="preserve">
+    <value>Réglages du tableau</value>
+  </data>
+  <data name="Delimiter.Label" xml:space="preserve">
+    <value>Séparateur</value>
+  </data>
+  <data name="Delimiter.Help" xml:space="preserve">
+    <value>Automatique choisit la virgule, le point-virgule ou la tabulation d'après les premières lignes.</value>
+  </data>
+  <data name="DelimiterChoice.Auto" xml:space="preserve">
+    <value>Automatique</value>
+  </data>
+  <data name="DelimiterChoice.Comma" xml:space="preserve">
+    <value>Virgule</value>
+  </data>
+  <data name="DelimiterChoice.Semicolon" xml:space="preserve">
+    <value>Point-virgule</value>
+  </data>
+  <data name="DelimiterChoice.Tab" xml:space="preserve">
+    <value>Tabulation</value>
+  </data>
+  <data name="Title.Label" xml:space="preserve">
+    <value>Titre</value>
+  </data>
+  <data name="Title.Placeholder" xml:space="preserve">
+    <value>p. ex. Ventes, janvier</value>
+  </data>
+  <data name="Title.TooLong" xml:space="preserve">
+    <value>{0} caractères au maximum.</value>
+  </data>
+  <data name="Header.Label" xml:space="preserve">
+    <value>La première ligne est l'en-tête</value>
+  </data>
+  <data name="Landscape.Label" xml:space="preserve">
+    <value>Paysage</value>
+  </data>
+  <data name="Zebra.Label" xml:space="preserve">
+    <value>Griser une ligne sur deux</value>
+  </data>
+  <data name="PageNumbers.Label" xml:space="preserve">
+    <value>Numéros de page</value>
+  </data>
+  <data name="Header.Help" xml:space="preserve">
+    <value>L'en-tête est répété en haut de chaque page.</value>
+  </data>
+  <data name="Creating" xml:space="preserve">
+    <value>Création…</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Créer le PDF</value>
+  </data>
+  <data name="Create.Empty" xml:space="preserve">
+    <value>Ajoutez des données CSV à convertir.</value>
+  </data>
+  <data name="Create.Help" xml:space="preserve">
+    <value>Un tableau réparti sur plusieurs pages, avec l'en-tête sur chacune.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Résultat</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Données ou réglages modifiés : recréez le PDF</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger {0}</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Le PDF n'a pas pu être créé</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF n'a pas pu créer le PDF. Vérifiez les données et le séparateur, puis réessayez.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Aperçu du PDF</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Ajoutez des données CSV et appuyez sur Créer le PDF : le tableau s'affiche ici.</value>
+  </data>
+  <data name="CreatedIn" xml:space="preserve">
+    <value>Créé en</value>
+  </data>
+  <data name="Code.Heading" xml:space="preserve">
+    <value>La même chose en C#</value>
+  </data>
+  <data name="Code.Text" xml:space="preserve">
+    <value>Ce programme suit vos données et vos réglages : la largeur et l'alignement des colonnes, l'en-tête répété, le grisé. Il ne reprend que les premières lignes.</value>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>Code C# des réglages actuels</value>
+  </data>
+</root>

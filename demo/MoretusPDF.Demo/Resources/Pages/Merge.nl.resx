@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Sleep je PDF's hierheen</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>PDF's kiezen</value>
+  </data>
+  <data name="Drop.Label" xml:space="preserve">
+    <value>PDF's kiezen om samen te voegen</value>
+  </data>
+  <data name="Received.One" xml:space="preserve">
+    <value>{0} ontvangen bestand is niet toegevoegd</value>
+  </data>
+  <data name="Received.Other" xml:space="preserve">
+    <value>{0} ontvangen bestanden zijn niet toegevoegd</value>
+  </data>
+  <data name="Received.Limit" xml:space="preserve">
+    <value>Je kunt maximaal {0} bestanden tegelijk samenvoegen.</value>
+  </data>
+  <data name="Files.Heading" xml:space="preserve">
+    <value>Bestanden</value>
+  </data>
+  <data name="Samples" xml:space="preserve">
+    <value>Probeer met voorbeeldbestanden</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Wissen</value>
+  </data>
+  <data name="Empty.Title" xml:space="preserve">
+    <value>Nog geen bestanden</value>
+  </data>
+  <data name="Empty.Text" xml:space="preserve">
+    <value>Voeg hierboven PDF's toe, of probeer de voorbeeldbestanden: twee gemaakte documenten en één beschadigde scan, om te zien hoe het samenvoegen daarmee omgaat.</value>
+  </data>
+  <data name="Move.Up" xml:space="preserve">
+    <value>{0} omhoog verplaatsen</value>
+  </data>
+  <data name="Move.Up.Short" xml:space="preserve">
+    <value>Omhoog</value>
+  </data>
+  <data name="Move.Down" xml:space="preserve">
+    <value>{0} omlaag verplaatsen</value>
+  </data>
+  <data name="Move.Down.Short" xml:space="preserve">
+    <value>Omlaag</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>{0} verwijderen</value>
+  </data>
+  <data name="Remove.Short" xml:space="preserve">
+    <value>Verwijderen</value>
+  </data>
+  <data name="Bookmark.Label" xml:space="preserve">
+    <value>Titel van de bladwijzer</value>
+  </data>
+  <data name="Bookmark.None" xml:space="preserve">
+    <value>Opent de samengevoegde PDF: geen bladwijzer zonder voorblad.</value>
+  </data>
+  <data name="Options.Heading" xml:space="preserve">
+    <value>Opties</value>
+  </data>
+  <data name="Cover.Switch" xml:space="preserve">
+    <value>Voorblad toevoegen</value>
+  </data>
+  <data name="Cover.Help" xml:space="preserve">
+    <value>Een gemaakte eerste pagina met de titel en de lijst van samengevoegde bestanden. Elk bestand krijgt dan een eigen bladwijzer.</value>
+  </data>
+  <data name="Cover.Title" xml:space="preserve">
+    <value>Titel van het voorblad</value>
+  </data>
+  <data name="Merge.Busy" xml:space="preserve">
+    <value>Samenvoegen…</value>
+  </data>
+  <data name="Merge.None" xml:space="preserve">
+    <value>Bestanden samenvoegen</value>
+  </data>
+  <data name="Merge.One" xml:space="preserve">
+    <value>1 bestand samenvoegen</value>
+  </data>
+  <data name="Merge.Other" xml:space="preserve">
+    <value>{0} bestanden samenvoegen</value>
+  </data>
+  <data name="Merge.Help.Empty" xml:space="preserve">
+    <value>Voeg minstens één leesbare PDF toe om samen te voegen.</value>
+  </data>
+  <data name="Merge.Help" xml:space="preserve">
+    <value>Onleesbare bestanden worden overgeslagen en vermeld; ze laten het samenvoegen nooit mislukken.</value>
+  </data>
+  <data name="Result.Heading" xml:space="preserve">
+    <value>Resultaat</value>
+  </data>
+  <data name="Result.Stale" xml:space="preserve">
+    <value>Bestanden gewijzigd: voeg opnieuw samen</value>
+  </data>
+  <data name="Result.Download" xml:space="preserve">
+    <value>merged.pdf downloaden</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>Er kon niets worden samengevoegd</value>
+  </data>
+  <data name="Merged.One" xml:space="preserve">
+    <value>{0} van {1} bestand samengevoegd.</value>
+  </data>
+  <data name="Merged.Other" xml:space="preserve">
+    <value>{0} van {1} bestanden samengevoegd.</value>
+  </data>
+  <data name="Merged.Cover.One" xml:space="preserve">
+    <value>{0} van {1} bestand samengevoegd, na een voorblad.</value>
+  </data>
+  <data name="Merged.Cover.Other" xml:space="preserve">
+    <value>{0} van {1} bestanden samengevoegd, na een voorblad.</value>
+  </data>
+  <data name="Skipped.One" xml:space="preserve">
+    <value>1 bestand is overgeslagen</value>
+  </data>
+  <data name="Skipped.Other" xml:space="preserve">
+    <value>{0} bestanden zijn overgeslagen</value>
+  </data>
+  <data name="Skipped.Text" xml:space="preserve">
+    <value>Een beschadigd bestand laat het samenvoegen nooit mislukken: de andere worden samengevoegd en deze lijst zegt waarom elk overgeslagen bestand is weggelaten.</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>Voorvertoning van de samengevoegde PDF</value>
+  </data>
+  <data name="Preview.Empty" xml:space="preserve">
+    <value>Voeg bestanden toe en klik op Samenvoegen: de samengevoegde PDF verschijnt hier.</value>
+  </data>
+  <data name="Stats.Time" xml:space="preserve">
+    <value>Samengevoegd in</value>
+  </data>
+  <data name="Error.Samples" xml:space="preserve">
+    <value>De voorbeeldbestanden konden niet worden gemaakt. Laad de pagina opnieuw en probeer het nog eens.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF kon deze bestanden niet samenvoegen. Verwijder het laatst toegevoegde bestand en probeer het opnieuw.</value>
+  </data>
+</root>

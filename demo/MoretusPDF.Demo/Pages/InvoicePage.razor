@@ -1,4 +1,6 @@
 @page "/invoice"
+@page "/fr/invoice"
+@page "/nl/invoice"
 @using System.Globalization
 @using System.Text
 @using MoretusPDF.Demo.Documents.Generation
@@ -9,36 +11,39 @@
 @inject FontStatus Fonts
 @inject ISnackbar Snackbar
 @inject ILogger<InvoicePage> Logger
+@inject IStringLocalizer<SharedText> S
+@inject Locale Locale
+@inject IStringLocalizer<InvoicePage> L
 
 <SiteHead Route="SiteRoutes.Invoice" />
 
 <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
     <div class="max-w-2xl">
-        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Invoice.Heading</h1>
-        <p class="mt-2 text-base-content/70">@SiteRoutes.Invoice.Lead</p>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.Invoice.For(Locale.Language).Heading</h1>
+        <p class="mt-2 text-base-content/70">@SiteRoutes.Invoice.For(Locale.Language).Lead</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2" aria-label="Draft actions">
+    <div class="flex flex-wrap items-center gap-2" aria-label="@L["Actions.Label"]">
         <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="() => AskConfirm(ConfirmKind.LoadSample)">
             <UiIcon Name="sparkle" />
-            Load sample
+            @L["Actions.LoadSample"]
         </button>
         <label class="btn btn-sm btn-ghost gap-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
             <UiIcon Name="upload" />
-            Import JSON
+            @L["Actions.Import"]
             <InputFile OnChange="ImportJsonAsync" accept=".json,application/json" class="sr-only" name="invoice-json" />
         </label>
         <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="ExportJsonAsync">
             <UiIcon Name="download" />
-            Export JSON
+            @L["Actions.Export"]
         </button>
         <button type="button" class="btn btn-sm btn-ghost gap-1.5 text-error" @onclick="() => AskConfirm(ConfirmKind.Reset)">
             <UiIcon Name="trash" />
-            Reset
+            @L["Actions.Reset"]
         </button>
         @* On narrow screens the preview sits below the whole form. *@
         <button type="button" class="btn btn-sm btn-outline gap-1.5 lg:hidden" @onclick="GoToPreviewAsync">
             <UiIcon Name="down" />
-            Preview and download
+            @L["Actions.Preview"]
         </button>
     </div>
 </div>
@@ -46,18 +51,18 @@
 <div class="mt-4 space-y-3">
     @if (_importError is not null)
     {
-        <ProblemAlert Title="This file could not be imported" Message="@_importError" OnDismiss="() => _importError = null" />
+        <ProblemAlert Title="@L["Import.Failed"]" Message="@_importError" OnDismiss="() => _importError = null" />
     }
     @if (_storageWarning is not null)
     {
-        <ProblemAlert Warning="true" Title="The draft is not saved" Message="@_storageWarning" OnDismiss="() => _storageWarning = null" />
+        <ProblemAlert Warning="true" Title="@L["Storage.Title"]" Message="@_storageWarning" OnDismiss="() => _storageWarning = null" />
     }
     @if (_showSampleNotice)
     {
         <div class="alert alert-soft alert-info flex items-start gap-3 text-left">
             <UiIcon Name="info" Class="mt-0.5 size-5 shrink-0" />
-            <p class="flex-1 text-sm">This is a sample invoice. Replace the details with your own: every change is saved in this browser. <strong class="font-semibold">Reset</strong> clears the form.</p>
-            <button type="button" class="btn btn-ghost btn-xs btn-square -my-1" @onclick="() => _showSampleNotice = false" aria-label="Dismiss this message">
+            <p class="flex-1 text-sm">@L["Notice.Text"] <strong class="font-semibold">@L["Actions.Reset"]</strong> @L["Notice.Reset"]</p>
+            <button type="button" class="btn btn-ghost btn-xs btn-square -my-1" @onclick="() => _showSampleNotice = false" aria-label="@L["Notice.Dismiss"]">
                 <UiIcon Name="x" />
             </button>
         </div>
@@ -85,78 +90,78 @@ else
         @* ---------- The form ---------- *@
         <div class="min-w-0 space-y-6">
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Your details</legend>
+                <legend class="px-1.5 text-base font-semibold">@L["Issuer.Legend"]</legend>
                 <div class="grid gap-x-4 sm:grid-cols-2">
-                    <FormText Label="Name or company" @bind-Value="_invoice.Issuer.Name" @bind-Value:after="Changed"
-                              HelperText="@(Blank(_invoice.Issuer.Name) ? "Heads the invoice: add it before sending." : null)" AutoComplete="organization" />
-                    <FormText Label="Email" @bind-Value="_invoice.Issuer.Email" @bind-Value:after="Changed" InputType="InputType.Email"
+                    <FormText Label="@L["Field.Name"]" @bind-Value="_invoice.Issuer.Name" @bind-Value:after="Changed"
+                              HelperText="@(Blank(_invoice.Issuer.Name) ? L["Issuer.NameHelp"].Value : null)" AutoComplete="organization" />
+                    <FormText Label="@L["Field.Email"]" @bind-Value="_invoice.Issuer.Email" @bind-Value:after="Changed" InputType="InputType.Email"
                               ErrorText="@EmailError(_invoice.Issuer.Email)" AutoComplete="email" />
-                    <FormText Label="Address" @bind-Value="_invoice.Issuer.AddressLines" @bind-Value:after="Changed" Lines="3"
-                              HelperText="One line per address line." Class="sm:col-span-2" AutoComplete="street-address" />
-                    <FormText Label="VAT number" @bind-Value="_invoice.Issuer.VatNumber" @bind-Value:after="Changed" Placeholder="BE0123456789" Spellcheck="false" />
-                    <FormText Label="Country" @bind-Value="_invoice.Issuer.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
-                              HelperText="Two-letter code (ISO 3166), e.g. BE." Spellcheck="false" AutoComplete="country" />
+                    <FormText Label="@L["Field.Address"]" @bind-Value="_invoice.Issuer.AddressLines" @bind-Value:after="Changed" Lines="3"
+                              HelperText="@L["Issuer.AddressHelp"]" Class="sm:col-span-2" AutoComplete="street-address" />
+                    <FormText Label="@L["Field.Vat"]" @bind-Value="_invoice.Issuer.VatNumber" @bind-Value:after="Changed" Placeholder="BE0123456789" Spellcheck="false" />
+                    <FormText Label="@L["Field.Country"]" @bind-Value="_invoice.Issuer.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
+                              HelperText="@L["Field.CountryHelp"]" Spellcheck="false" AutoComplete="country" />
                     <FormText Label="IBAN" @bind-Value="_invoice.Issuer.Iban" @bind-Value:after="Changed" Placeholder="BE68 5390 0754 7034" Spellcheck="false" />
                     <FormText Label="BIC" @bind-Value="_invoice.Issuer.Bic" @bind-Value:after="Changed" Placeholder="GKCCBEBB" Spellcheck="false" />
                 </div>
             </fieldset>
 
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Client</legend>
+                <legend class="px-1.5 text-base font-semibold">@L["Client.Legend"]</legend>
                 <div class="grid gap-x-4 sm:grid-cols-2">
-                    <FormText Label="Name or company" @bind-Value="_invoice.Client.Name" @bind-Value:after="Changed"
-                              HelperText="@(Blank(_invoice.Client.Name) ? "Who the invoice is for." : null)" />
-                    <FormText Label="Email" @bind-Value="_invoice.Client.Email" @bind-Value:after="Changed" InputType="InputType.Email"
+                    <FormText Label="@L["Field.Name"]" @bind-Value="_invoice.Client.Name" @bind-Value:after="Changed"
+                              HelperText="@(Blank(_invoice.Client.Name) ? L["Client.NameHelp"].Value : null)" />
+                    <FormText Label="@L["Field.Email"]" @bind-Value="_invoice.Client.Email" @bind-Value:after="Changed" InputType="InputType.Email"
                               ErrorText="@EmailError(_invoice.Client.Email)" />
-                    <FormText Label="Address" @bind-Value="_invoice.Client.AddressLines" @bind-Value:after="Changed" Lines="3" Class="sm:col-span-2" />
-                    <FormText Label="VAT number" @bind-Value="_invoice.Client.VatNumber" @bind-Value:after="Changed" Spellcheck="false" />
-                    <FormText Label="Country" @bind-Value="_invoice.Client.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
-                              HelperText="Two-letter code (ISO 3166), e.g. BE." Spellcheck="false" />
+                    <FormText Label="@L["Field.Address"]" @bind-Value="_invoice.Client.AddressLines" @bind-Value:after="Changed" Lines="3" Class="sm:col-span-2" />
+                    <FormText Label="@L["Field.Vat"]" @bind-Value="_invoice.Client.VatNumber" @bind-Value:after="Changed" Spellcheck="false" />
+                    <FormText Label="@L["Field.Country"]" @bind-Value="_invoice.Client.CountryCode" @bind-Value:after="Changed" Placeholder="BE" MaxLength="2"
+                              HelperText="@L["Field.CountryHelp"]" Spellcheck="false" />
                 </div>
             </fieldset>
 
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Invoice</legend>
+                <legend class="px-1.5 text-base font-semibold">@L["Invoice.Legend"]</legend>
                 <div class="grid gap-x-4 sm:grid-cols-2">
-                    <FormText Label="Invoice number" @bind-Value="_invoice.Number" @bind-Value:after="Changed" Placeholder="2026-014"
-                              HelperText="@(Blank(_invoice.Number) ? "Each invoice needs a unique number." : "Also names the downloaded file.")" Spellcheck="false" />
-                    <FormText Label="Payment reference" @bind-Value="_invoice.PaymentReference" @bind-Value:after="Changed"
+                    <FormText Label="@L["Invoice.Number"]" @bind-Value="_invoice.Number" @bind-Value:after="Changed" Placeholder="2026-014"
+                              HelperText="@(Blank(_invoice.Number) ? L["Invoice.NumberMissing"] : L["Invoice.NumberHelp"])" Spellcheck="false" />
+                    <FormText Label="@L["Invoice.Reference"]" @bind-Value="_invoice.PaymentReference" @bind-Value:after="Changed"
                               Placeholder="+++123/4567/89012+++" Spellcheck="false" />
 
                     <div class="fieldset">
-                        <label class="label" for="issue-date"><span class="label-text">Issue date</span></label>
+                        <label class="label" for="issue-date"><span class="label-text">@L["Invoice.IssueDate"]</span></label>
                         <input id="issue-date" type="date" class="input w-full" value="@IsoDate(_invoice.IssueDate)" @onchange="OnIssueDateChanged" />
                     </div>
                     <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
                         <div class="fieldset">
-                            <label class="label" for="payment-terms"><span class="label-text">Terms</span></label>
+                            <label class="label" for="payment-terms"><span class="label-text">@L["Invoice.Terms"]</span></label>
                             <select id="payment-terms" class="select w-full" @onchange="OnTermsChanged">
-                                @foreach ((int days, string label) in Terms)
+                                @foreach (int days in Terms)
                                 {
-                                    <option value="@days.ToString(CultureInfo.InvariantCulture)" selected="@(CurrentTerms == days)">@label</option>
+                                    <option value="@days.ToString(CultureInfo.InvariantCulture)" selected="@(CurrentTerms == days)">@(days == 0 ? L["Terms.Receipt"] : L["Terms.Days", days])</option>
                                 }
-                                <option value="custom" selected="@(CurrentTerms is null)">Custom</option>
+                                <option value="custom" selected="@(CurrentTerms is null)">@L["Terms.Custom"]</option>
                             </select>
                         </div>
                         <div class="fieldset">
-                            <label class="label" for="due-date"><span class="label-text">Due date</span></label>
+                            <label class="label" for="due-date"><span class="label-text">@L["Invoice.DueDate"]</span></label>
                             <input id="due-date" type="date" class="input w-full @(DueBeforeIssue ? "input-error" : null)" value="@IsoDate(_invoice.DueDate)"
                                    @onchange="OnDueDateChanged" aria-invalid="@(DueBeforeIssue ? "true" : null)" aria-describedby="@(DueBeforeIssue ? "due-date-error" : null)" />
                         </div>
                         @if (DueBeforeIssue)
                         {
-                            <p id="due-date-error" class="col-span-2 -mt-1 text-xs text-error">The due date is before the issue date.</p>
+                            <p id="due-date-error" class="col-span-2 -mt-1 text-xs text-error">@L["Invoice.DueBeforeIssue"]</p>
                         }
                     </div>
 
-                    <Select T="string" Label="Currency" @bind-Value="_invoice.Currency" @bind-Value:after="Changed">
+                    <Select T="string" Label="@L["Invoice.Currency"]" @bind-Value="_invoice.Currency" @bind-Value:after="Changed">
                         @foreach (string currency in CurrencyChoices)
                         {
                             <SelectItem Value="@currency">@CurrencyLabel(currency)</SelectItem>
                         }
                     </Select>
-                    <Select T="InvoiceLanguage" Label="Document language" @bind-Value="_invoice.Language" @bind-Value:after="Changed"
-                            HelperText="Labels, numbers and dates in the PDF.">
+                    <Select T="InvoiceLanguage" Label="@L["Invoice.Language"]" @bind-Value="_invoice.Language" @bind-Value:after="Changed"
+                            HelperText="@L["Invoice.LanguageHelp"]">
                         <SelectItem Value="InvoiceLanguage.English">English</SelectItem>
                         <SelectItem Value="InvoiceLanguage.French">Français</SelectItem>
                         <SelectItem Value="InvoiceLanguage.Dutch">Nederlands</SelectItem>
@@ -165,14 +170,14 @@ else
             </fieldset>
 
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-5 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Lines</legend>
+                <legend class="px-1.5 text-base font-semibold">@L["Lines.Legend"]</legend>
 
                 @if (_invoice.Lines.Count == 0)
                 {
                     <div class="mt-2 flex flex-col items-center gap-2 rounded-box border border-dashed border-base-300 px-4 py-8 text-center">
                         <UiIcon Name="invoice" Class="size-8 text-base-content/30" StrokeWidth="1.5" />
-                        <p class="font-medium">No lines yet</p>
-                        <p class="max-w-xs text-sm text-base-content/60">Add what you are invoicing: one line per product or service.</p>
+                        <p class="font-medium">@L["Lines.Empty"]</p>
+                        <p class="max-w-xs text-sm text-base-content/60">@L["Lines.EmptyHint"]</p>
                     </div>
                 }
                 else
@@ -191,27 +196,27 @@ else
                                    (same order as the DOM, so tabbing follows what is seen); from sm up, one row. *@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="w-6 shrink-0 text-right text-sm tabular-nums text-base-content/60" aria-hidden="true">@number</span>
-                                    <label for="@($"{id}-description")" class="sr-only">Description, line @number</label>
-                                    <input id="@($"{id}-description")" class="input input-sm min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0" placeholder="What you are invoicing"
+                                    <label for="@($"{id}-description")" class="sr-only">@L["Line.Description", number]</label>
+                                    <input id="@($"{id}-description")" class="input input-sm min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0" placeholder="@L["Line.Placeholder"]"
                                            value="@line.Description" @oninput="e => SetDescription(line, e)" autocomplete="off" />
                                     <div class="ml-auto flex shrink-0">
                                         <button type="button" id="@($"{id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
-                                                @onclick="() => MoveLine(index, -1)" aria-label="@($"Move line {number} up")" title="Move up">
+                                                @onclick="() => MoveLine(index, -1)" aria-label="@L["Line.MoveUp", number]" title="@L["Line.Up"]">
                                             <UiIcon Name="up" />
                                         </button>
                                         <button type="button" id="@($"{id}-down")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == _invoice.Lines.Count - 1)"
-                                                @onclick="() => MoveLine(index, 1)" aria-label="@($"Move line {number} down")" title="Move down">
+                                                @onclick="() => MoveLine(index, 1)" aria-label="@L["Line.MoveDown", number]" title="@L["Line.Down"]">
                                             <UiIcon Name="down" />
                                         </button>
                                         <button type="button" class="btn btn-ghost btn-sm btn-square hover:text-error"
-                                                @onclick="() => RemoveLine(index)" aria-label="@($"Remove line {number}")" title="Remove">
+                                                @onclick="() => RemoveLine(index)" aria-label="@L["Line.RemoveLine", number]" title="@L["Line.Remove"]">
                                             <UiIcon Name="trash" />
                                         </button>
                                     </div>
                                 </div>
                                 <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 sm:pl-8 @(custom ? "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_5rem_minmax(0,1fr)]" : "sm:grid-cols-[5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)]")">
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                                        Quantity
+                                        @L["Line.Quantity"]
                                         <input id="@($"{id}-quantity")" type="number" step="any" inputmode="decimal"
                                                class="input input-sm w-full tabular-nums @(quantityError is not null ? "input-error" : null)"
                                                aria-invalid="@(quantityError is not null ? "true" : null)"
@@ -219,7 +224,7 @@ else
                                                value="@Number(line.Quantity)" @oninput="e => SetQuantity(line, e)" />
                                     </label>
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                                        Unit price (@InvoiceCulture.CurrencySymbol(_invoice.Currency))
+                                        @L["Line.UnitPrice", InvoiceCulture.CurrencySymbol(_invoice.Currency)]
                                         <input id="@($"{id}-price")" type="number" step="any" inputmode="decimal"
                                                class="input input-sm w-full tabular-nums @(priceError is not null ? "input-error" : null)"
                                                aria-invalid="@(priceError is not null ? "true" : null)"
@@ -227,38 +232,39 @@ else
                                                value="@Number(line.UnitPrice)" @oninput="e => SetUnitPrice(line, e)" />
                                     </label>
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                                        VAT
+                                        @L["Line.Vat"]
                                         <select id="@($"{id}-vat")" class="select select-sm w-full" @onchange="e => SetVatChoice(line, e)">
+                                            @* The rates in the document's numbers, like the totals beside them (FormatRate's digits, the " %" as before). *@
                                             @foreach (decimal rate in VatRates.Presets)
                                             {
-                                                <option value="@Number(rate)" selected="@(!custom && line.VatRate == rate)">@Number(rate) %</option>
+                                                <option value="@Number(rate)" selected="@(!custom && line.VatRate == rate)">@rate.ToString("0.##", culture.Numbers) %</option>
                                             }
-                                            <option value="custom" selected="@custom">Custom…</option>
+                                            <option value="custom" selected="@custom">@L["Line.VatCustom"]</option>
                                         </select>
                                     </label>
                                     @if (custom)
                                     {
                                         <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                                            Rate (%)
+                                            @L["Line.Rate"]
                                             <input id="@($"{id}-rate")" type="number" step="any" min="0" max="100" inputmode="decimal"
                                                    class="input input-sm w-full tabular-nums @(line.VatRate is < 0 or > 100 ? "input-error" : null)"
                                                    value="@Number(line.VatRate)" @oninput="e => SetCustomRate(line, e)"
-                                                   aria-label="@($"Custom VAT rate for line {number}, in percent")" />
+                                                   aria-label="@L["Line.RateLabel", number]" />
                                         </label>
                                     }
                                     <div class="flex flex-col gap-1 text-xs text-base-content/70 sm:text-right">
-                                        <span id="@($"{id}-net-label")">Net</span>
+                                        <span id="@($"{id}-net-label")">@L["Line.Net"]</span>
                                         <span class="flex h-8 items-center text-sm font-medium tabular-nums text-base-content sm:justify-end"
                                               aria-describedby="@($"{id}-net-label")">@culture.FormatAmount(line.Net, _invoice.Currency)</span>
                                     </div>
                                 </div>
                                 @if (quantityError is not null)
                                 {
-                                    <p id="@($"{id}-quantity-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@quantityError The last valid quantity is kept.</p>
+                                    <p id="@($"{id}-quantity-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@L["Line.QuantityKept", quantityError]</p>
                                 }
                                 @if (priceError is not null)
                                 {
-                                    <p id="@($"{id}-price-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@priceError The last valid price is kept.</p>
+                                    <p id="@($"{id}-price-error")" class="mt-1.5 text-xs text-error sm:pl-8" role="alert">@L["Line.PriceKept", priceError]</p>
                                 }
                             </li>
                         }
@@ -267,25 +273,25 @@ else
 
                 <button type="button" id="add-line" class="btn btn-sm btn-outline mt-3 gap-1.5" @onclick="AddLine">
                     <UiIcon Name="plus" />
-                    Add a line
+                    @L["Lines.Add"]
                 </button>
 
                 @if (_invoice.Lines.Count > 0)
                 {
-                    <dl class="ml-auto mt-5 w-full max-w-sm space-y-1.5 border-t border-base-300 pt-4 text-sm" aria-label="Totals">
+                    <dl class="ml-auto mt-5 w-full max-w-sm space-y-1.5 border-t border-base-300 pt-4 text-sm" aria-label="@L["Totals.Label"]">
                         <div class="flex justify-between gap-4">
-                            <dt class="text-base-content/70">Net total</dt>
+                            <dt class="text-base-content/70">@L["Totals.Net"]</dt>
                             <dd class="tabular-nums">@culture.FormatAmount(totals.TotalNet, _invoice.Currency)</dd>
                         </div>
                         @foreach (VatBreakdown vat in totals.ByRate)
                         {
                             <div class="flex justify-between gap-4">
-                                <dt class="text-base-content/70">VAT @culture.FormatRate(vat.Rate) <span class="text-base-content/60">on @culture.FormatAmount(vat.NetBase, _invoice.Currency)</span></dt>
+                                <dt class="text-base-content/70">@L["Totals.Vat", culture.FormatRate(vat.Rate)] <span class="text-base-content/60">@L["Totals.VatBase", culture.FormatAmount(vat.NetBase, _invoice.Currency)]</span></dt>
                                 <dd class="tabular-nums">@culture.FormatAmount(vat.VatAmount, _invoice.Currency)</dd>
                             </div>
                         }
                         <div class="flex justify-between gap-4 border-t border-base-300 pt-2 text-base font-semibold">
-                            <dt>Total</dt>
+                            <dt>@L["Totals.Total"]</dt>
                             <dd class="tabular-nums">@culture.FormatAmount(totals.GrandTotal, _invoice.Currency)</dd>
                         </div>
                     </dl>
@@ -293,18 +299,18 @@ else
             </fieldset>
 
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-4 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Notes</legend>
-                <FormText Label="Notes on the invoice" @bind-Value="_invoice.Notes" @bind-Value:after="Changed" Lines="3"
-                          Placeholder="Thank you for your business." HelperText="Payment instructions, legal mentions, a thank-you." />
+                <legend class="px-1.5 text-base font-semibold">@L["Notes.Legend"]</legend>
+                <FormText Label="@L["Notes.Label"]" @bind-Value="_invoice.Notes" @bind-Value:after="Changed" Lines="3"
+                          Placeholder="@L["Notes.Placeholder"]" HelperText="@L["Notes.Help"]" />
             </fieldset>
 
             <fieldset class="rounded-box border border-base-300 bg-base-100 px-4 pb-5 sm:px-5">
-                <legend class="px-1.5 text-base font-semibold">Logo and archival</legend>
+                <legend class="px-1.5 text-base font-semibold">@L["Logo.Legend"]</legend>
                 <div class="mt-2 flex flex-wrap items-center gap-4">
                     <div class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-box border border-base-300 bg-base-200">
                         @if (_logoDataUrl is not null)
                         {
-                            <img src="@_logoDataUrl" alt="@($"Logo: {_invoice.Logo?.FileName}")" class="max-h-full max-w-full object-contain p-1.5" />
+                            <img src="@_logoDataUrl" alt="@L["Logo.Alt", _invoice.Logo?.FileName ?? ""]" class="max-h-full max-w-full object-contain p-1.5" />
                         }
                         else
                         {
@@ -315,14 +321,14 @@ else
                         <div class="flex flex-wrap gap-2">
                             <label class="btn btn-sm btn-outline gap-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
                                 <UiIcon Name="upload" />
-                                @(_invoice.Logo is null ? "Upload a logo" : "Replace the logo")
+                                @(_invoice.Logo is null ? L["Logo.Upload"] : L["Logo.Replace"])
                                 <InputFile OnChange="UploadLogoAsync" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" class="sr-only" name="logo" />
                             </label>
                             @if (_invoice.Logo is not null)
                             {
                                 <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="RemoveLogo">
                                     <UiIcon Name="x" />
-                                    Remove
+                                    @L["Logo.Remove"]
                                 </button>
                             }
                         </div>
@@ -330,11 +336,11 @@ else
                             @if (_invoice.Logo is { } logo)
                             {
                                 <span class="font-medium text-base-content/80">@logo.FileName</span>
-                                <span>· @(logo.IsSvg ? "SVG, drawn as vectors" : "embedded as an image") · @Formatting.Bytes(logo.Data.LongLength)</span>
+                                <span>· @(logo.IsSvg ? L["Logo.Svg"] : L["Logo.Image"]) · @Locale.Bytes(logo.Data.LongLength)</span>
                             }
                             else
                             {
-                                <span>SVG (drawn as vectors, sharp at any zoom), PNG or JPEG, up to 1 MB.</span>
+                                <span>@L["Logo.Hint", Locale.Bytes(MaxLogoBytes)]</span>
                             }
                         </p>
                         @if (_logoError is not null)
@@ -346,19 +352,18 @@ else
 
                 <div class="mt-5 border-t border-base-300 pt-4">
                     @* A Factur-X invoice is always PDF/A-3b: the switch then reads as on and cannot be turned off. *@
-                    <Switch Label="@(_invoice.FacturX ? "PDF/A-3b (required by Factur-X)" : "Archival PDF (PDF/A-2b)")" Color="Color.Primary"
+                    <Switch Label="@(_invoice.FacturX ? L["Archival.FacturXLabel"] : L["Archival.Label"])" Color="Color.Primary"
                             Value="@(_invoice.Archival || _invoice.FacturX)" ValueChanged="SetArchival" Disabled="_invoice.FacturX"
                             aria-describedby="archival-help" name="archival" />
                     <p id="archival-help" class="mt-1 pl-14 text-xs text-base-content/60">
-                        For long-term storage: fonts and colour profile are embedded, and characters the fonts lack (such as emoji) are refused.
+                        @L["Archival.Help"]
                     </p>
                 </div>
                 <div class="mt-4">
-                    <Switch Label="Factur-X (EN 16931)" Color="Color.Primary" @bind-Value="_invoice.FacturX" @bind-Value:after="Changed"
+                    <Switch Label="@L["FacturX.Label"]" Color="Color.Primary" @bind-Value="_invoice.FacturX" @bind-Value:after="Changed"
                             aria-describedby="facturx-help" name="facturx" />
                     <p id="facturx-help" class="mt-1 pl-14 text-xs text-base-content/60">
-                        An e-invoice: the invoice data is embedded as XML (BASIC profile) that accounting software reads without retyping.
-                        It needs your VAT number and both country codes.
+                        @L["FacturX.Help"]
                     </p>
                 </div>
             </fieldset>
@@ -368,16 +373,16 @@ else
         <section class="min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="preview-heading">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
-                    <h2 id="preview-heading" tabindex="-1" class="scroll-mt-20 text-lg font-semibold focus:outline-none">Preview</h2>
+                    <h2 id="preview-heading" tabindex="-1" class="scroll-mt-20 text-lg font-semibold focus:outline-none">@L["Preview.Heading"]</h2>
                     <span class="badge badge-sm @StatusBadgeClass" role="status">@StatusText</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <Switch Label="Live preview" Size="Size.Small" Color="Color.Primary" @bind-Value="_live" @bind-Value:after="OnLiveChanged" Class="text-sm" name="live-preview" />
+                    <Switch Label="@L["Preview.Live"]" Size="Size.Small" Color="Color.Primary" @bind-Value="_live" @bind-Value:after="OnLiveChanged" Class="text-sm" name="live-preview" />
                     @if (!_live)
                     {
                         <button type="button" class="btn btn-sm btn-ghost gap-1.5" @onclick="GenerateAsync" disabled="@(_generating || !IsStale)">
                             <UiIcon Name="refresh" />
-                            Update
+                            @L["Preview.Update"]
                         </button>
                     }
                     <FontLoadingHint />
@@ -392,7 +397,7 @@ else
                         {
                             <UiIcon Name="download" />
                         }
-                        Download PDF
+                        @L["Preview.Download"]
                     </button>
                 </div>
             </div>
@@ -401,8 +406,8 @@ else
             {
                 @* The PDF still previews; only the download waits for a complete e-invoice. *@
                 <div id="facturx-problems">
-                    <ProblemAlert Warning="true" Title="Not a valid Factur-X invoice yet"
-                                  Message="The download is available once these are fixed, or with Factur-X turned off.">
+                    <ProblemAlert Warning="true" Title="@L["FacturX.ProblemsTitle"]"
+                                  Message="@L["FacturX.ProblemsText"]">
                         <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm">
                             @foreach (string problem in facturXProblems)
                             {
@@ -415,19 +420,19 @@ else
 
             @if (_generationError is not null)
             {
-                <ProblemAlert Title="@(_generationErrorTitle ?? "The PDF could not be generated")" Message="@_generationError">
+                <ProblemAlert Title="@(_generationErrorTitle ?? L["Generation.Failed"])" Message="@_generationError">
                     @if (_generationDetail is not null)
                     {
-                        <p class="mt-1 text-xs opacity-80">Details: @_generationDetail</p>
+                        <p class="mt-1 text-xs opacity-80">@L["Generation.Details", _generationDetail]</p>
                     }
                 </ProblemAlert>
             }
 
-            <PdfPreview Pdf="_result?.Pdf" Busy="_generating" Title="Invoice preview"
+            <PdfPreview Pdf="_result?.Pdf" Busy="_generating" Title="@L["Preview.Title"]"
                         HeightClass="h-72 md:h-[75vh] md:min-h-[30rem] lg:h-[calc(100dvh-16rem)]">
                 <EmptyContent>
                     <UiIcon Name="invoice" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                    <p class="max-w-xs text-sm text-base-content/60">Your invoice appears here as soon as it is generated.</p>
+                    <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
                 </EmptyContent>
             </PdfPreview>
             <GenerationStats Result="_result" />
@@ -436,23 +441,16 @@ else
 }
 
 <Modal Open="_confirm is not null" OpenChanged="OnConfirmOpenChanged" AlertDialog="true"
-       Title="@(_confirm == ConfirmKind.Reset ? "Clear the invoice?" : "Replace with the sample?")">
+       Title="@(_confirm == ConfirmKind.Reset ? L["Confirm.ResetTitle"] : L["Confirm.SampleTitle"])">
     <ChildContent>
         <p class="text-sm text-base-content/80">
-            @if (_confirm == ConfirmKind.Reset)
-            {
-                @:Every field, line and the logo are removed, and so is the draft saved in this browser. Export JSON first to keep a copy.
-            }
-            else
-            {
-                @:The form is replaced by a sample invoice. Export JSON first if you want to keep your current draft.
-            }
+            @(_confirm == ConfirmKind.Reset ? L["Confirm.ResetText"] : L["Confirm.SampleText"])
         </p>
     </ChildContent>
     <DialogActions>
-        <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">Cancel</button>
+        <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">@S["Cancel"]</button>
         <button type="button" class="btn @(_confirm == ConfirmKind.Reset ? "btn-error" : "btn-primary")" @onclick="ConfirmAsync">
-            @(_confirm == ConfirmKind.Reset ? "Clear the invoice" : "Load the sample")
+            @(_confirm == ConfirmKind.Reset ? L["Confirm.Reset"] : L["Confirm.Sample"])
         </button>
     </DialogActions>
 </Modal>
@@ -465,13 +463,8 @@ else
 
     private static readonly string[] Currencies = ["EUR", "USD", "GBP", "CHF"];
 
-    private static readonly (int Days, string Label)[] Terms =
-    [
-        (0, "On receipt"),
-        (14, "14 days"),
-        (30, "30 days"),
-        (60, "60 days"),
-    ];
+    /// <summary>The payment terms offered, in days; 0 is "on receipt".</summary>
+    private static readonly int[] Terms = [0, 14, 30, 60];
 
     private enum ConfirmKind { Reset, LoadSample }
 
@@ -525,16 +518,16 @@ else
         get
         {
             int days = _invoice.DueDate.DayNumber - _invoice.IssueDate.DayNumber;
-            return Terms.Any(term => term.Days == days) ? days : null;
+            return Terms.Contains(days) ? days : null;
         }
     }
 
     private string StatusText =>
-        _generating ? "Updating…"
-        : _generationError is not null && _attemptedVersion == _version ? "Not updated"
-        : _result is null ? "Waiting"
-        : IsStale ? (_live ? "Updating soon" : "Out of date")
-        : "Up to date";
+        _generating ? L["Status.Updating"]
+        : _generationError is not null && _attemptedVersion == _version ? L["Status.Failed"]
+        : _result is null ? L["Status.Waiting"]
+        : IsStale ? (_live ? L["Status.Soon"] : L["Status.Stale"])
+        : L["Status.Current"];
 
     private string StatusBadgeClass =>
         _generating ? "badge-info badge-soft"
@@ -619,7 +612,7 @@ else
         if (invoice.Logo is { } logo && !logo.TryValidate(out string? error))
         {
             invoice.Logo = null;
-            _logoError = $"The saved logo was removed: {error}";
+            _logoError = L["Logo.SavedRemoved", error ?? ""];
         }
 
         _logoDataUrl = LogoDataUrl(invoice.Logo);
@@ -673,7 +666,7 @@ else
             saved = false;
         }
 
-        string? warning = saved ? null : "This browser refused to store the draft (storage full or disabled). Use Export JSON to keep a copy.";
+        string? warning = saved ? null : L["Storage.Refused"].Value;
         if (warning != _storageWarning && !_disposed)
         {
             _storageWarning = warning;
@@ -690,10 +683,10 @@ else
 
     private static bool Blank(string? value) => string.IsNullOrWhiteSpace(value);
 
-    private static string? EmailError(string email) =>
+    private string? EmailError(string email) =>
         Blank(email) || (email.Contains('@', StringComparison.Ordinal) && !email.Trim().Contains(' ', StringComparison.Ordinal))
             ? null
-            : "This does not look like an email address.";
+            : L["Field.EmailError"].Value;
 
     private static string IsoDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -707,10 +700,10 @@ else
 
     private string CurrencyLabel(string code) => code switch
     {
-        "EUR" => "EUR · euro (€)",
-        "USD" => "USD · US dollar ($)",
-        "GBP" => "GBP · pound sterling (£)",
-        "CHF" => "CHF · Swiss franc",
+        "EUR" => L["Currency.EUR"],
+        "USD" => L["Currency.USD"],
+        "GBP" => L["Currency.GBP"],
+        "CHF" => L["Currency.CHF"],
         _ => code,
     };
 
@@ -794,6 +787,7 @@ else
     /// </summary>
     private bool Accept(string inputId, string? error)
     {
+
         if (error is null)
         {
             _fieldErrors.Remove(inputId);
@@ -804,9 +798,18 @@ else
         return false;
     }
 
+    // InvoiceLimits decides; its English message is said again in the interface language, with the same limits.
+    private string? QuantityError(decimal value) => InvoiceLimits.QuantityError(value) is null
+        ? null
+        : L["Line.QuantityRange", Locale.Integer((long)InvoiceLimits.MaxQuantity)].Value;
+
+    private string? UnitPriceError(decimal value) => InvoiceLimits.UnitPriceError(value) is null
+        ? null
+        : L["Line.PriceRange", Locale.Integer((long)InvoiceLimits.MaxUnitPrice)].Value;
+
     private void SetQuantity(InvoiceLine line, ChangeEventArgs e)
     {
-        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-quantity", InvoiceLimits.QuantityError(value)))
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-quantity", QuantityError(value)))
         {
             line.Quantity = value;
             Changed();
@@ -815,7 +818,7 @@ else
 
     private void SetUnitPrice(InvoiceLine line, ChangeEventArgs e)
     {
-        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-price", InvoiceLimits.UnitPriceError(value)))
+        if (TryParseNumber(e, out decimal value) && Accept($"{LineId(line)}-price", UnitPriceError(value)))
         {
             line.UnitPrice = value;
             Changed();
@@ -910,13 +913,13 @@ else
 
         if (contentType is null)
         {
-            _logoError = $"{file.Name} is not an SVG, PNG or JPEG file.";
+            _logoError = L["Logo.WrongType", file.Name];
             return;
         }
 
         if (file.Size > MaxLogoBytes)
         {
-            _logoError = $"{file.Name} is {Formatting.Bytes(file.Size)}: a logo can be up to 1 MB.";
+            _logoError = L["Logo.TooLarge", file.Name, Locale.Bytes(file.Size), Locale.Bytes(MaxLogoBytes)];
             return;
         }
 
@@ -928,14 +931,14 @@ else
         catch (IOException exception)
         {
             AppLog.FileReadFailed(Logger, exception, file.Name);
-            _logoError = $"{file.Name} could not be read. Try saving it again or choose another file.";
+            _logoError = L["Logo.Unreadable", file.Name];
             return;
         }
 
         InvoiceLogo logo = new() { FileName = file.Name, ContentType = contentType, Data = data };
         if (!logo.TryValidate(out string? error))
         {
-            _logoError = error ?? $"{file.Name} cannot be drawn.";
+            _logoError = error ?? L["Logo.CannotDraw", file.Name];
             return;
         }
 
@@ -1007,7 +1010,7 @@ else
             _importError = null;
             Changed();
             await SaveDraftAsync();
-            Snackbar.Add("Invoice cleared", Severity.Normal, Quiet);
+            Snackbar.Add(L["Snack.Cleared"], Severity.Normal, Quiet);
         }
         else if (kind == ConfirmKind.LoadSample)
         {
@@ -1015,7 +1018,7 @@ else
             _showSampleNotice = true;
             _importError = null;
             Changed();
-            Snackbar.Add("Sample invoice loaded", Severity.Normal, Quiet);
+            Snackbar.Add(L["Snack.Sample"], Severity.Normal, Quiet);
         }
     }
 
@@ -1031,7 +1034,7 @@ else
         _importError = null;
         if (file.Size > MaxJsonBytes)
         {
-            _importError = $"{file.Name} is {Formatting.Bytes(file.Size)}: an exported invoice is far smaller. Choose a file made with Export JSON.";
+            _importError = L["Import.TooLarge", file.Name, Locale.Bytes(file.Size)];
             return;
         }
 
@@ -1049,14 +1052,14 @@ else
         catch (IOException exception)
         {
             AppLog.FileReadFailed(Logger, exception, file.Name);
-            _importError = $"{file.Name} could not be read. Try again or choose another file.";
+            _importError = L["Import.Unreadable", file.Name];
             return;
         }
 
         Load(invoice);
         _showSampleNotice = false;
         Changed();
-        Snackbar.Add($"Imported {file.Name}", Severity.Success, Quiet);
+        Snackbar.Add(L["Snack.Imported", file.Name], Severity.Success, Quiet);
     }
 
     private static void Quiet(SnackbarOptions options)
@@ -1161,21 +1164,21 @@ else
         catch (InvoiceLogoException exception)
         {
             AppLog.GenerationFailed(Logger, exception, "invoice");
-            _generationErrorTitle = "The logo cannot be drawn";
-            _generationError = $"{exception.Message} Remove it or upload another file.";
+            _generationErrorTitle = L["Generation.LogoTitle"];
+            _generationError = L["Generation.LogoFix", exception.Message];
         }
         catch (DocumentDrawingException exception) when (_invoice.FacturX)
         {
             AppLog.GenerationFailed(Logger, exception, "invoice");
-            _generationErrorTitle = "This invoice cannot be a Factur-X PDF (PDF/A-3b)";
-            _generationError = "Factur-X is PDF/A-3b, which needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Factur-X off.";
+            _generationErrorTitle = L["Generation.FacturXTitle"];
+            _generationError = L["Generation.FacturX"];
             _generationDetail = exception.Message;
         }
         catch (DocumentDrawingException exception) when (_invoice.Archival)
         {
             AppLog.GenerationFailed(Logger, exception, "invoice");
-            _generationErrorTitle = "This invoice cannot be archival (PDF/A-2b)";
-            _generationError = "PDF/A-2b needs every character in the embedded fonts and RGB images. Remove emoji or unusual symbols, use an RGB logo, or turn Archival off.";
+            _generationErrorTitle = L["Generation.ArchivalTitle"];
+            _generationError = L["Generation.Archival"];
             _generationDetail = exception.Message;
         }
 #pragma warning disable CA1031 // Any failure becomes a friendly message; the details go to the console.
@@ -1183,7 +1186,7 @@ else
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "invoice");
-            _generationError = "Something in this invoice stopped MoretusPDF. Your draft is safe: undo the last change, or export the JSON and report it on GitHub.";
+            _generationError = L["Generation.Unexpected"];
         }
     }
 

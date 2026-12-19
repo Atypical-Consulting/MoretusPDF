@@ -1,6 +1,8 @@
 @* The width of an image or a drawn signature, in points: a number field with its error under it. *@
+@inject IStringLocalizer<WidthField> L
+
 <label class="flex flex-col gap-1 text-sm">
-    Width (points)
+    @L["Label"]
     <input id="stamp-width" name="stamp-width" type="number" step="any" inputmode="decimal" class="input input-sm w-full tabular-nums @(Error is not null ? "input-error" : null)"
            aria-invalid="@(Error is not null ? "true" : null)" aria-describedby="@(Error is not null ? "stamp-width-error" : null)"
            value="@Text" @oninput="e => TextChanged.InvokeAsync(e.Value as string ?? string.Empty)" />

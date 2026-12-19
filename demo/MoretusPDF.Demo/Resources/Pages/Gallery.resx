@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Unknown.Title" xml:space="preserve">
+    <value>There is no sample called “{0}”</value>
+  </data>
+  <data name="Unknown.Message" xml:space="preserve">
+    <value>Pick one of the samples below.</value>
+  </data>
+  <data name="Nav.Label" xml:space="preserve">
+    <value>Samples</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download PDF</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>This sample could not be generated</value>
+  </data>
+  <data name="Error.Font" xml:space="preserve">
+    <value>A font this sample needs could not be downloaded. Check your connection and reload the page. Its source is still in the C# source tab.</value>
+  </data>
+  <data name="Error.Failed" xml:space="preserve">
+    <value>MoretusPDF stopped while making this document. Its source is still in the C# source tab.</value>
+  </data>
+  <data name="Tabs.Label" xml:space="preserve">
+    <value>Sample views</value>
+  </data>
+  <data name="Tab.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Tab.Source" xml:space="preserve">
+    <value>C# source</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>{0} preview</value>
+  </data>
+  <data name="Source.Copy" xml:space="preserve">
+    <value>Copy the sample's C# source</value>
+  </data>
+  <data name="Source.Label" xml:space="preserve">
+    <value>C# source of {0}</value>
+  </data>
+  <data name="Sample.report-with-toc.Title" xml:space="preserve">
+    <value>Report with a table of contents</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.report-with-toc.Description" xml:space="preserve">
+    <value>A four-chapter report on the Plantin press. The contents are clickable and know the page each chapter starts on.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.report-with-toc.Feature" xml:space="preserve">
+    <value>Section · SectionLink · page numbers</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.newsletter.Title" xml:space="preserve">
+    <value>Newsletter in two columns</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.newsletter.Description" xml:space="preserve">
+    <value>Three short articles flowing through two balanced columns under a full-width masthead.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.newsletter.Feature" xml:space="preserve">
+    <value>MultiColumn · BalanceHeight</value>
+    <comment>dynamic: built from the sample id; keep: code names</comment>
+  </data>
+  <data name="Sample.catalogue.Title" xml:space="preserve">
+    <value>Catalogue with a grid</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.catalogue.Description" xml:space="preserve">
+    <value>Eighteen teas in a two-column grid over two pages; the section header is repeated on each page.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.catalogue.Feature" xml:space="preserve">
+    <value>Grid · Decoration (repeating header)</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.svg-vectors.Title" xml:space="preserve">
+    <value>SVG drawn as vectors</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.svg-vectors.Description" xml:space="preserve">
+    <value>A logo, a bar chart and a line chart built as SVG markup in C# and drawn as PDF vectors. Zoom in as far as you like.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.svg-vectors.Feature" xml:space="preserve">
+    <value>Svg(markup) · vector graphics</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.pdfa-letter.Title" xml:space="preserve">
+    <value>Archival letter (PDF/A-2b)</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.pdfa-letter.Description" xml:space="preserve">
+    <value>A one-page business letter generated as PDF/A-2b, ready for long-term archiving.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.pdfa-letter.Feature" xml:space="preserve">
+    <value>DocumentSettings.PDFA_Conformance</value>
+    <comment>dynamic: built from the sample id; keep: a code name</comment>
+  </data>
+  <data name="Sample.typography.Title" xml:space="preserve">
+    <value>Typography</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.typography.Description" xml:space="preserve">
+    <value>Kerning pairs, justified text, Roboto’s weights and per-character font fallback between Source Sans 3 and Roboto.</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+  <data name="Sample.typography.Feature" xml:space="preserve">
+    <value>Kerning · Justify · FontFamily fallback · weights</value>
+    <comment>dynamic: built from the sample id</comment>
+  </data>
+</root>

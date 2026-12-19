@@ -1,38 +1,42 @@
 @page "/images-to-pdf"
+@page "/fr/images-to-pdf"
+@page "/nl/images-to-pdf"
 @using MoretusPDF.Demo.Documents.Tools
 @implements IAsyncDisposable
 @inject PdfInterop Interop
 @inject ILogger<ImagesToPdfPage> Logger
+@inject Locale Locale
+@inject IStringLocalizer<ImagesToPdfPage> L
 
 <SiteHead Route="SiteRoutes.ImagesToPdf" />
 
 <div class="max-w-2xl">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.ImagesToPdf.Heading</h1>
-    <p class="mt-2 text-base-content/70">@SiteRoutes.ImagesToPdf.Lead</p>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">@SiteRoutes.ImagesToPdf.For(Locale.Language).Heading</h1>
+    <p class="mt-2 text-base-content/70">@SiteRoutes.ImagesToPdf.For(Locale.Language).Lead</p>
 </div>
 
 <div class="mt-8 grid items-start gap-8 lg:grid-cols-2">
     @* ---------- Images and settings ---------- *@
     <div class="min-w-0 space-y-6">
         <FileDropZone Accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" MaxFiles="MaxFiles" FileCount="_images.Count" MaxFileBytes="MaxFileBytes"
-                      Title="Drop images here" ButtonLabel="Choose images" AriaLabel="Choose PNG, JPEG or SVG files" Name="image-files" Icon="image"
-                      TypeLabel="PNG, JPEG or SVG" OnFilesAdded="AddFilesAsync" />
+                      Title="@L["Drop.Title"]" ButtonLabel="@L["Drop.Button"]" AriaLabel="@L["Drop.Aria"]" Name="image-files" Icon="image"
+                      TypeLabel="@L["Drop.Type"]" OnFilesAdded="AddFilesAsync" />
 
         <section aria-labelledby="images-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="images-heading" class="text-lg font-semibold">
-                    Images <span class="text-base-content/60 font-normal tabular-nums">(@_images.Count)</span>
+                    @L["Images.Heading"] <span class="text-base-content/60 font-normal tabular-nums">(@_images.Count)</span>
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" class="btn btn-ghost btn-sm gap-1.5" @onclick="AddSamplesAsync">
                         <UiIcon Name="sparkle" />
-                        Try with sample files
+                        @L["Samples"]
                     </button>
                     @if (_images.Count > 0)
                     {
                         <button type="button" class="btn btn-ghost btn-sm gap-1.5 text-error" @onclick="ClearAsync">
                             <UiIcon Name="trash" />
-                            Clear
+                            @L["Clear"]
                         </button>
                     }
                 </div>
@@ -41,9 +45,9 @@
             @if (_images.Count == 0)
             {
                 <div class="mt-3 flex flex-col items-center gap-2 rounded-box border border-base-300 bg-base-200/40 px-6 py-8 text-center">
-                    <p class="font-medium">No images yet</p>
+                    <p class="font-medium">@L["Empty.Title"]</p>
                     <p class="max-w-sm text-sm text-base-content/60">
-                        Add PNG, JPEG or SVG files above, or try the sample files: two PNGs, an SVG and one damaged scan, to see how a bad file is reported.
+                        @L["Empty.Text"]
                     </p>
                 </div>
             }
@@ -71,25 +75,25 @@
                                     @if (problem is null)
                                     {
                                         <p class="text-xs text-base-content/60">
-                                            @(entry.Input.IsSvg ? "SVG, stays vector" : "Image") · @Formatting.Bytes(entry.Input.Data.LongLength)
+                                            @(entry.Input.IsSvg ? L["Item.Svg"] : L["Item.Image"]) · @Locale.Bytes(entry.Input.Data.LongLength)
                                         </p>
                                     }
                                     else
                                     {
-                                        <p class="break-words text-xs text-warning-content/80 text-warning">Cannot be used, it will be left out: @problem</p>
+                                        <p class="break-words text-xs text-warning-content/80 text-warning">@L["Item.Problem", problem]</p>
                                     }
                                 </div>
                                 <div class="flex shrink-0">
                                     <button type="button" id="@($"{entry.Id}-up")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == 0)"
-                                            @onclick="() => Move(index, -1)" aria-label="@($"Move {entry.Input.FileName} up")" title="Move up">
+                                            @onclick="() => Move(index, -1)" aria-label="@L["Item.Up.Aria", entry.Input.FileName]" title="@L["Item.Up.Title"]">
                                         <UiIcon Name="up" />
                                     </button>
                                     <button type="button" id="@($"{entry.Id}-down")" class="btn btn-ghost btn-sm btn-square" disabled="@(index == _images.Count - 1)"
-                                            @onclick="() => Move(index, 1)" aria-label="@($"Move {entry.Input.FileName} down")" title="Move down">
+                                            @onclick="() => Move(index, 1)" aria-label="@L["Item.Down.Aria", entry.Input.FileName]" title="@L["Item.Down.Title"]">
                                         <UiIcon Name="down" />
                                     </button>
                                     <button type="button" id="@($"{entry.Id}-remove")" class="btn btn-ghost btn-sm btn-square hover:text-error"
-                                            @onclick="() => RemoveAsync(index)" aria-label="@($"Remove {entry.Input.FileName}")" title="Remove">
+                                            @onclick="() => RemoveAsync(index)" aria-label="@L["Item.Remove.Aria", entry.Input.FileName]" title="@L["Item.Remove.Title"]">
                                         <UiIcon Name="x" />
                                     </button>
                                 </div>
@@ -101,30 +105,30 @@
         </section>
 
         <section class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-5" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" class="text-base font-semibold">Page settings</h2>
+            <h2 id="settings-heading" class="text-base font-semibold">@L["Settings.Heading"]</h2>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <Select T="ImagesPageSize" Label="Page size" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
+                <Select T="ImagesPageSize" Label="@L["PageSize.Label"]" @bind-Value="_options.PageSize" @bind-Value:after="Changed" name="page-size">
                     <SelectItem Value="ImagesPageSize.A4">A4</SelectItem>
                     <SelectItem Value="ImagesPageSize.Letter">Letter</SelectItem>
-                    <SelectItem Value="ImagesPageSize.FitToImage">Fit to image</SelectItem>
+                    <SelectItem Value="ImagesPageSize.FitToImage">@L["ImagesPageSize.FitToImage"]</SelectItem>
                 </Select>
-                <Select T="ImagesOrientation" Label="Orientation" @bind-Value="_options.Orientation" @bind-Value:after="Changed" name="orientation"
+                <Select T="ImagesOrientation" Label="@L["Orientation.Label"]" @bind-Value="_options.Orientation" @bind-Value:after="Changed" name="orientation"
                         Disabled="@(_options.PageSize == ImagesPageSize.FitToImage)"
-                        HelperText="@(_options.PageSize == ImagesPageSize.FitToImage ? "Each page takes its image's shape." : "Auto turns a wide image to landscape.")">
-                    <SelectItem Value="ImagesOrientation.Auto">Auto</SelectItem>
-                    <SelectItem Value="ImagesOrientation.Portrait">Portrait</SelectItem>
-                    <SelectItem Value="ImagesOrientation.Landscape">Landscape</SelectItem>
+                        HelperText="@(_options.PageSize == ImagesPageSize.FitToImage ? L["Orientation.FitToImage"] : L["Orientation.Help"])">
+                    <SelectItem Value="ImagesOrientation.Auto">@L["ImagesOrientation.Auto"]</SelectItem>
+                    <SelectItem Value="ImagesOrientation.Portrait">@L["ImagesOrientation.Portrait"]</SelectItem>
+                    <SelectItem Value="ImagesOrientation.Landscape">@L["ImagesOrientation.Landscape"]</SelectItem>
                 </Select>
-                <Select T="ImagesFit" Label="Image" @bind-Value="_options.Fit" @bind-Value:after="Changed" name="fit"
-                        HelperText="Fit keeps the proportions. Fill stretches a PNG or JPEG to the whole area; an SVG always keeps its proportions.">
-                    <SelectItem Value="ImagesFit.Fit">Fit inside the margins</SelectItem>
-                    <SelectItem Value="ImagesFit.Fill">Fill the margins</SelectItem>
+                <Select T="ImagesFit" Label="@L["Fit.Label"]" @bind-Value="_options.Fit" @bind-Value:after="Changed" name="fit"
+                        HelperText="@L["Fit.Help"]">
+                    <SelectItem Value="ImagesFit.Fit">@L["ImagesFit.Fit"]</SelectItem>
+                    <SelectItem Value="ImagesFit.Fill">@L["ImagesFit.Fill"]</SelectItem>
                 </Select>
                 <div>
-                    <label for="margin" class="text-sm">Margin (mm)</label>
+                    <label for="margin" class="text-sm">@L["Margin.Label"]</label>
                     <input id="margin" name="margin" type="number" inputmode="decimal" min="0" max="@ImagesToPdfOptions.MaxMarginMillimetres" step="1"
                            class="input mt-1 w-full" @bind="_margin" @bind:after="Changed" @bind:event="oninput" aria-describedby="margin-help" />
-                    <p id="margin-help" class="mt-1 text-xs text-base-content/60">From 0 to @ImagesToPdfOptions.MaxMarginMillimetres mm.</p>
+                    <p id="margin-help" class="mt-1 text-xs text-base-content/60">@L["Margin.Help", Locale.Integer((long)ImagesToPdfOptions.MaxMarginMillimetres)]</p>
                 </div>
             </div>
             <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-base-300 pt-4">
@@ -132,16 +136,16 @@
                     @if (_busy)
                     {
                         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-                        <span>Creating…</span>
+                        <span>@L["Creating"]</span>
                     }
                     else
                     {
                         <UiIcon Name="image" />
-                        <span>Create PDF</span>
+                        <span>@L["Create"]</span>
                     }
                 </button>
                 <p id="create-help" class="text-xs text-base-content/60">
-                    @(_images.Count == 0 ? "Add at least one image to convert." : "One image per page, in the order of the list. Unreadable files are left out and listed.")
+                    @(_images.Count == 0 ? L["Create.Empty"] : L["Create.Help"])
                 </p>
             </div>
         </section>
@@ -151,17 +155,17 @@
     <section id="images-result" class="scroll-mt-20 min-w-0 space-y-3 lg:sticky lg:top-20" aria-labelledby="result-heading" tabindex="-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <h2 id="result-heading" class="text-lg font-semibold">Result</h2>
+                <h2 id="result-heading" class="text-lg font-semibold">@L["Result.Heading"]</h2>
                 @if (_result is not null && _resultVersion != _version)
                 {
-                    <span class="badge badge-sm badge-warning badge-soft">Settings changed: create again</span>
+                    <span class="badge badge-sm badge-warning badge-soft">@L["Result.Stale"]</span>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <ContinueWithMenu From="@ToolId" File="@(_result is null || _busy ? null : new WorkFile(ResultName, _result.Pdf, ToolCatalog.Pdf))" />
                 <button type="button" class="btn btn-sm btn-primary gap-1.5" @onclick="DownloadAsync" disabled="@(_result is null || _busy)">
                     <UiIcon Name="download" />
-                    Download @ResultName
+                    @L["Download", ResultName]
                 </button>
             </div>
         </div>
@@ -169,13 +173,13 @@
         <div aria-live="polite" class="space-y-3">
             @if (_error is not null)
             {
-                <ProblemAlert Title="Nothing could be converted" Message="@_error" OnDismiss="() => _error = null" />
+                <ProblemAlert Title="@L["Error.Title"]" Message="@_error" OnDismiss="() => _error = null" />
             }
             @if (_result is not null)
             {
                 <p class="flex items-center gap-2 text-sm">
                     <UiIcon Name="check" Class="size-4 text-success" />
-                    <span>@_pageCount @(_pageCount == 1 ? "page" : "pages"), one per image.</span>
+                    <span>@(_pageCount == 1 ? L["Result.One", Locale.Integer(_pageCount)] : L["Result.Other", Locale.Integer(_pageCount)])</span>
                 </p>
             }
             @if (_skipped.Count > 0)
@@ -183,8 +187,8 @@
                 <div class="alert alert-soft alert-warning flex items-start gap-3 text-left">
                     <UiIcon Name="warning" Class="mt-0.5 size-5 shrink-0" />
                     <div class="min-w-0 flex-1">
-                        <p class="font-semibold">@(_skipped.Count == 1 ? "1 file was left out" : $"{_skipped.Count} files were left out")</p>
-                        <p class="text-sm">A file that cannot be read never stops the others: each is named here with the reason.</p>
+                        <p class="font-semibold">@(_skipped.Count == 1 ? L["Skipped.One"] : L["Skipped.Other", Locale.Integer(_skipped.Count)])</p>
+                        <p class="text-sm">@L["Skipped.Text"]</p>
                         <ul class="mt-2 space-y-1 text-sm">
                             @foreach (ImageSkip skip in _skipped)
                             {
@@ -196,23 +200,23 @@
             }
         </div>
 
-        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="PDF preview" BusyLabel="Creating…"
+        <PdfPreview Pdf="_result?.Pdf" Busy="_busy" Title="@L["Preview.Title"]" BusyLabel="@L["Creating"]"
                     HeightClass="h-72 md:h-[70vh] md:min-h-[30rem] lg:h-[calc(100dvh-18rem)]">
             <EmptyContent>
                 <UiIcon Name="image" Class="size-10 text-base-content/30" StrokeWidth="1.5" />
-                <p class="max-w-xs text-sm text-base-content/60">Add images and press Create PDF: the document appears here.</p>
+                <p class="max-w-xs text-sm text-base-content/60">@L["Preview.Empty"]</p>
             </EmptyContent>
         </PdfPreview>
-        <GenerationStats Result="_result" TimeLabel="Created in" />
+        <GenerationStats Result="_result" TimeLabel="@L["CreatedIn"]" />
     </section>
 </div>
 
 <section class="mt-10" aria-labelledby="code-heading">
-    <h2 id="code-heading" class="text-lg font-semibold">The same in C#</h2>
+    <h2 id="code-heading" class="text-lg font-semibold">@L["Code.Heading"]</h2>
     <p class="mt-1 max-w-2xl text-sm text-base-content/70">
-        This program follows your files and settings, one page per usable file. Run it in a console project that references MoretusPDF, next to the files.
+        @L["Code.Text"]
     </p>
-    <CodePanel Class="mt-3" Source="@_code" FileName="ImagesToPdf.cs" AriaLabel="C# code for the current settings" CopyLabel="Copy the C# code" CodeClass="max-h-96 overflow-y-auto" />
+    <CodePanel Class="mt-3" Source="@_code" FileName="ImagesToPdf.cs" AriaLabel="@L["Code.Aria"]" CodeClass="max-h-96 overflow-y-auto" />
 </section>
 
 @code {
@@ -373,7 +377,7 @@
         catch (ImagesToPdfException exception)
         {
             AppLog.GenerationFailed(Logger, exception, "images-to-pdf");
-            _error = exception.Message;
+            _error = inputs.Count == 0 ? L["Error.NoImages"] : L["Error.NoneReadable"]; // the two cases ImagesToPdf.Create throws for
             _skipped = exception.Skipped;
             _result = null;
         }
@@ -382,7 +386,7 @@
 #pragma warning restore CA1031
         {
             AppLog.GenerationFailed(Logger, exception, "images-to-pdf");
-            _error = "MoretusPDF could not create the PDF. Remove the last image you added and try again.";
+            _error = L["Error.Failed"];
             _result = null;
             _skipped = [];
         }

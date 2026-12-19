@@ -1,24 +1,23 @@
 namespace MoretusPDF.Demo.Services;
 
-/// <summary>A tool of MoretusPDF Studio, as the Home grid, the navbar's Tools menu and the search palette show it.</summary>
+/// <summary>
+/// A tool of MoretusPDF Studio, as the Home grid, the navbar's Tools menu and the search palette show it. Its title,
+/// description, link text and keywords are in the interface language: <see cref="ToolTexts"/>.
+/// </summary>
 /// <param name="Id">Stable identifier, e.g. "merge": what <see cref="Workspace"/> addresses files to.</param>
-/// <param name="Title">Short name, e.g. "Merge PDFs".</param>
-/// <param name="Category">The group the tool is listed under; groups appear in the order of their first tool.</param>
+/// <param name="Category">
+/// The id of the group the tool is listed under, the same in every language ("Create"); groups appear in the order of
+/// their first tool. <see cref="ToolTexts.Category"/> gives its name.
+/// </param>
 /// <param name="Route">The page's route as written in Site/Site.targets, e.g. "/merge".</param>
 /// <param name="Icon">A <c>UiIcon</c> name.</param>
-/// <param name="Description">One or two sentences for the Home card and the palette.</param>
-/// <param name="Keywords">Other words a visitor may type in the palette to find the tool (lower case).</param>
-public sealed record ToolInfo(
-    string Id,
-    string Title,
-    string Category,
-    string Route,
-    string Icon,
-    string Description,
-    IReadOnlyList<string> Keywords)
+public sealed record ToolInfo(string Id, string Category, string Route, string Icon)
 {
-    /// <summary>The link text of the Home card, e.g. "Merge files".</summary>
-    public string Action { get; init; } = "Open";
+    /// <summary>
+    /// The start of the tool's keys in Resources/Services/ToolCatalog.resx: its id in PascalCase, "ImagesToPdf" for
+    /// images-to-pdf, whose texts are ImagesToPdf.Title, .Description, .Action and .Keywords (<see cref="ToolTexts"/>).
+    /// </summary>
+    public string Key => string.Concat(Id.Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
     /// <summary>
     /// Media types the tool takes as input from another tool's result ("Continue with..."), e.g. "application/pdf".
@@ -32,7 +31,7 @@ public sealed record ToolInfo(
     /// </summary>
     public bool NeedsPdfReader { get; init; }
 
-    /// <summary>The route relative to the base href, for a link: "merge".</summary>
+    /// <summary>The route relative to the base href, for a link in English: "merge" (<c>Locale.Href</c> gives it in the page's language).</summary>
     public string Href => Route.TrimStart('/');
 
     /// <summary>True when the tool takes a file of this media type.</summary>
@@ -47,9 +46,24 @@ public sealed record ToolInfo(
 
 /// <summary>
 /// Every tool of the Studio, in one place: the Home tools grid, the navbar's Tools menu, the Ctrl+K palette, the
-/// "Continue with..." menu and the router's lazy loading all read this list. Adding a tool is one entry here, its
-/// page, and its route in Site/Site.targets (a test checks the two lists agree).
+/// "Continue with..." menu and the router's lazy loading all read this list.
 /// </summary>
+/// <remarks>
+/// Adding a tool, in English, French and Dutch (the demo section of the repository's README.md says the same):
+/// <list type="number">
+/// <item>An entry here, and its texts under its <see cref="ToolInfo.Key"/> in Resources/Services/ToolCatalog.resx,
+/// ToolCatalog.fr.resx and ToolCatalog.nl.resx: Key.Title, Key.Description, Key.Action and Key.Keywords
+/// (<see cref="ToolTexts"/>).</item>
+/// <item>Its page in Pages/, answering <c>@page "/x"</c>, <c>@page "/fr/x"</c> and <c>@page "/nl/x"</c>, with
+/// <c>@inject IStringLocalizer&lt;Page&gt; L</c> and its texts in Resources/Pages/Page.resx, Page.fr.resx and
+/// Page.nl.resx (a value meant to stay English in a translation carries the comment <c>keep</c>).</item>
+/// <item>Its route in Site/Site.targets (SiteRoute: title, description, heading, lead), its French and Dutch texts in
+/// Site/Site.i18n.targets (SiteRouteText fr:/x and nl:/x), and a static property in Site/SiteRoutes.cs, which the page
+/// passes to SiteHead.</item>
+/// <item>Its icon, a case of Components/UiIcon.razor.</item>
+/// <item>The demo tests: ToolCatalogTests, SiteRoutesTests and ResourceCompletenessTests fail on anything missing.</item>
+/// </list>
+/// </remarks>
 public static class ToolCatalog
 {
     /// <summary>The media type of a PDF file.</summary>
@@ -58,113 +72,21 @@ public static class ToolCatalog
     /// <summary>Every tool, in display order.</summary>
     public static IReadOnlyList<ToolInfo> All { get; } =
     [
-        new("invoice", "Invoice", "Create", "/invoice", "invoice",
-            "Fill in a form and watch the PDF update as you type. VAT per rate, three languages, your logo. The draft stays in this browser.",
-            ["bill", "receipt", "quote", "vat", "form", "logo", "billing"])
-        {
-            Action = "Create an invoice",
-        },
-        new("images-to-pdf", "Images to PDF", "Create", "/images-to-pdf", "image",
-            "Turn PNG, JPEG and SVG files into one PDF, one image per page. Choose the page size, margin and fit; SVG stays vector.",
-            ["photo", "picture", "scan", "png", "jpeg", "jpg", "svg", "convert", "vector", "logo"])
-        {
-            Action = "Convert images",
-        },
-        new("csv-to-pdf", "CSV to PDF", "Create", "/csv-to-pdf", "table",
-            "Turn pasted or dropped CSV into a clean PDF table: delimiter detected, numbers right-aligned, the header repeated on every page.",
-            ["table", "spreadsheet", "excel", "data", "tsv", "comma", "semicolon", "rows", "columns", "convert"])
-        {
-            Action = "Convert a CSV",
-        },
-        new("labels", "Labels and QR codes", "Create", "/labels", "qr",
-            "Print address, product or shelf labels on A4 sheet stock, from a CSV or a list, with an optional QR code on each. Nothing is uploaded.",
-            ["label", "labels", "qr", "qr code", "avery", "herma", "sticker", "address", "shelf", "barcode", "sheet", "csv"])
-        {
-            Action = "Make labels",
-        },
-        new("mail-merge", "Mail merge", "Create", "/mail-merge", "files",
-            "Make personalised letters or certificates from a CSV: write the text with {column} fields and get one PDF, or a ZIP of one PDF per person.",
-            ["letters", "certificates", "invitations", "personalise", "template", "batch", "csv", "zip", "names", "bulk", "fields"])
-        {
-            Action = "Merge a CSV",
-        },
-        new("markdown-to-pdf", "Markdown to PDF", "Create", "/markdown-to-pdf", "file",
-            "Write or paste Markdown and get a typeset PDF as you type: headings, lists, links, tables and code. Nothing is uploaded.",
-            ["md", "text", "document", "write", "convert", "readme", "notes", "table", "heading", "code"])
-        {
-            Action = "Write Markdown",
-            NeedsMarkdown = true,
-        },
-        new("merge", "Merge PDFs", "Organize", "/merge", "merge",
-            "Combine PDF files into one, in the order you choose, with a bookmark per file. A damaged file never breaks the merge.",
-            ["combine", "join", "append", "concatenate", "bookmarks", "cover page"])
-        {
-            Action = "Merge files",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("organize", "Organize pages", "Organize", "/organize", "files",
-            "Reorder, rotate, delete and extract pages across PDFs, or split one into several. Pages are copied whole: links and bookmarks stay.",
-            ["reorder", "rotate", "delete", "remove", "extract", "split", "pages", "sort", "zip", "thumbnails"])
-        {
-            Action = "Organize pages",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("inspect", "Inspect PDF", "Organize", "/inspect", "search",
-            "See what a PDF contains: pages, metadata, fonts, images, bookmarks. Extract its text, or repair a damaged file.",
-            ["info", "metadata", "text", "extract", "repair", "fix", "damaged", "fonts", "properties", "pdf/a"])
-        {
-            Action = "Inspect a file",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("page-layout", "Page layout", "Organize", "/page-layout", "layout",
-            "Print-ready layouts: several pages per sheet, a folded booklet, or every page fitted to A4 or Letter. Vector pages stay sharp.",
-            ["n-up", "booklet", "imposition", "print", "a4", "letter", "pages per sheet", "fit", "resize", "paper"])
-        {
-            Action = "Lay out pages",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("metadata", "Metadata", "Organize", "/metadata", "info",
-            "Read a PDF's title, author, keywords and dates, edit them or strip them all. Pages, links and bookmarks are untouched.",
-            ["author", "title", "keywords", "properties", "info", "strip", "privacy", "xmp", "producer", "clean"])
-        {
-            Action = "Edit metadata",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("page-numbers", "Page numbers", "Edit", "/page-numbers", "hash",
-            "Number the pages of a PDF, with a header and a footer if you like: six positions, your format, your start number.",
-            ["pagination", "header", "footer", "stamp", "number pages", "paginate"])
-        {
-            Action = "Number pages",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("watermark", "Watermark and sign", "Edit", "/watermark", "stamp",
-            "Stamp a text watermark, an image or a signature, drawn or typed, on the pages you choose. A visual signature, not a digital one.",
-            ["sign", "signature", "stamp", "draft", "confidential", "logo", "seal", "image"])
-        {
-            Action = "Watermark or sign",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("protect", "Protect PDF", "Edit", "/protect", "lock",
-            "Add a password and restrictions to a PDF with AES-256. Nothing is uploaded: the file is encrypted in this browser.",
-            ["password", "encrypt", "lock", "secure", "aes", "restrict", "permissions", "print", "copy"])
-        {
-            Action = "Protect a file",
-            Accepts = [Pdf],
-            NeedsPdfReader = true,
-        },
-        new("gallery", "Gallery", "Learn", "/gallery", "gallery",
-            "Six documents, one feature each: table of contents, columns, SVG vectors, PDF/A, typography. With the C# that made them.",
-            ["samples", "examples", "code", "source", "typography", "svg", "pdf/a", "table of contents"])
-        {
-            Action = "See the samples",
-        },
+        new("invoice", "Create", "/invoice", "invoice"),
+        new("images-to-pdf", "Create", "/images-to-pdf", "image"),
+        new("csv-to-pdf", "Create", "/csv-to-pdf", "table"),
+        new("labels", "Create", "/labels", "qr"),
+        new("mail-merge", "Create", "/mail-merge", "files"),
+        new("markdown-to-pdf", "Create", "/markdown-to-pdf", "file") { NeedsMarkdown = true },
+        new("merge", "Organize", "/merge", "merge") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("organize", "Organize", "/organize", "files") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("inspect", "Organize", "/inspect", "search") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("page-layout", "Organize", "/page-layout", "layout") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("metadata", "Organize", "/metadata", "info") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("page-numbers", "Edit", "/page-numbers", "hash") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("watermark", "Edit", "/watermark", "stamp") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("protect", "Edit", "/protect", "lock") { Accepts = [Pdf], NeedsPdfReader = true },
+        new("gallery", "Learn", "/gallery", "gallery"),
     ];
 
     /// <summary>The tools grouped by category, the groups in the order of their first tool.</summary>
@@ -175,62 +97,15 @@ public static class ToolCatalog
 
     /// <summary>
     /// The tool whose page is at <paramref name="path"/>, a path relative to the base href ("merge", "/merge/",
-    /// "merge?x=1"), or null.
+    /// "merge?x=1", "fr/merge" in another language), or null.
     /// </summary>
     public static ToolInfo? FindByPath(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        string route = path.Split('?', '#')[0].Trim('/');
+        string route = UiLanguages.PagePath(path).Trim('/');
         return All.FirstOrDefault(tool => string.Equals(tool.Href, route, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The tools that take a file of this media type, in display order.</summary>
     public static IReadOnlyList<ToolInfo> Accepting(string mediaType) => [.. All.Where(tool => tool.AcceptsMediaType(mediaType))];
-
-    /// <summary>
-    /// The tools matching <paramref name="query"/>, best first: every word of the query must start a word of the
-    /// title or of a keyword, or appear in the title. A match in the title ranks above a match in the keywords; ties
-    /// keep display order. An empty query returns every tool.
-    /// </summary>
-    public static IReadOnlyList<ToolInfo> Search(string? query)
-    {
-        string[] terms = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (terms.Length == 0)
-        {
-            return All;
-        }
-
-        return
-        [
-            .. All
-                .Select(tool => (Tool: tool, Scores: terms.Select(term => Score(tool, term)).ToArray()))
-                .Where(match => match.Scores.All(score => score > 0))
-                .OrderByDescending(match => match.Scores.Sum())
-                .Select(match => match.Tool),
-        ];
-    }
-
-    private static int Score(ToolInfo tool, string term)
-    {
-        if (tool.Title.StartsWith(term, StringComparison.OrdinalIgnoreCase))
-        {
-            return 4;
-        }
-
-        if (StartsAWord(tool.Title, term))
-        {
-            return 3;
-        }
-
-        if (tool.Keywords.Any(keyword => StartsAWord(keyword, term)))
-        {
-            return 2;
-        }
-
-        return tool.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-    }
-
-    private static bool StartsAWord(string text, string term) =>
-        text.Split(' ', '/', '-').Any(word => word.StartsWith(term, StringComparison.OrdinalIgnoreCase))
-        || text.StartsWith(term, StringComparison.OrdinalIgnoreCase);
 }

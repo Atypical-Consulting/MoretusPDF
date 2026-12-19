@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Drop.Title" xml:space="preserve">
+    <value>Drop a PDF here</value>
+  </data>
+  <data name="Drop.Button" xml:space="preserve">
+    <value>Choose a PDF</value>
+  </data>
+  <data name="Drop.Aria" xml:space="preserve">
+    <value>Choose a PDF to protect with a password</value>
+  </data>
+  <data name="Sample" xml:space="preserve">
+    <value>Try with a sample</value>
+  </data>
+  <data name="Error.Title" xml:space="preserve">
+    <value>This file cannot be protected</value>
+  </data>
+  <data name="Intro" xml:space="preserve">
+    <value>The file is encrypted with AES-256 in this browser: the passwords and the file never leave it. Keep the password safe: there is no way to open the file without it.</value>
+  </data>
+  <data name="Password.Label" xml:space="preserve">
+    <value>Open password</value>
+  </data>
+  <data name="Password.Help" xml:space="preserve">
+    <value>Needed to open the file. Leave it empty to only restrict what the file allows.</value>
+  </data>
+  <data name="Confirm.Label" xml:space="preserve">
+    <value>Confirm the open password</value>
+  </data>
+  <data name="Owner.Label" xml:space="preserve">
+    <value>Owner password</value>
+  </data>
+  <data name="Owner.Optional" xml:space="preserve">
+    <value>(optional)</value>
+  </data>
+  <data name="Owner.Help" xml:space="preserve">
+    <value>Lifts the restrictions below. Left empty, it is the open password, so whoever opens the file can lift them.</value>
+  </data>
+  <data name="Allows" xml:space="preserve">
+    <value>The file allows</value>
+  </data>
+  <data name="Allow.Printing" xml:space="preserve">
+    <value>Printing</value>
+  </data>
+  <data name="Allow.Copying" xml:space="preserve">
+    <value>Copying text and images</value>
+  </data>
+  <data name="Allow.Comments" xml:space="preserve">
+    <value>Adding comments</value>
+  </data>
+  <data name="Allow.Forms" xml:space="preserve">
+    <value>Filling in forms</value>
+  </data>
+  <data name="Allow.Editing" xml:space="preserve">
+    <value>Editing the content</value>
+  </data>
+  <data name="Allow.Pages" xml:space="preserve">
+    <value>Inserting, rotating or deleting pages</value>
+  </data>
+  <data name="Allows.Note" xml:space="preserve">
+    <value>Restrictions are honoured by PDF readers that respect them; the password is what keeps the content private.</value>
+  </data>
+  <data name="Run" xml:space="preserve">
+    <value>Protect</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download {0}</value>
+    <comment>{0} the file name.</comment>
+  </data>
+  <data name="Code.Aria" xml:space="preserve">
+    <value>C# code that encrypts a PDF with a password</value>
+  </data>
+  <data name="Code.Copy" xml:space="preserve">
+    <value>Copy the protect code</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Preview.Title" xml:space="preserve">
+    <value>PDF preview</value>
+  </data>
+  <data name="Busy" xml:space="preserve">
+    <value>Encrypting…</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Drop a PDF: choose its password and what it allows, then protect it.</value>
+  </data>
+  <data name="TooLarge" xml:space="preserve">
+    <value>{0} is larger than {1}.</value>
+    <comment>{0} the file name, {1} the size limit.</comment>
+  </data>
+  <data name="Error.NoPassword" xml:space="preserve">
+    <value>Set an open password, an owner password, or both.</value>
+  </data>
+  <data name="Error.Mismatch" xml:space="preserve">
+    <value>The open password and its confirmation are not the same.</value>
+  </data>
+  <data name="EncryptFailed" xml:space="preserve">
+    <value>The file could not be encrypted: {0}</value>
+    <comment>{0} the reason (English, from the PDF writer).</comment>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>Encrypted with AES-256; {0}; {1}.</value>
+    <comment>{0} how the file opens (Opens.*), {1} what it allows (Allowed.All or Denied).</comment>
+  </data>
+  <data name="Opens.Password" xml:space="preserve">
+    <value>opens with the password</value>
+  </data>
+  <data name="Opens.PasswordLifts" xml:space="preserve">
+    <value>opens with the password, which also lifts the restrictions (set an owner password to keep them)</value>
+  </data>
+  <data name="Opens.OwnerOnly" xml:space="preserve">
+    <value>opens without a password, and the owner password lifts the restrictions</value>
+  </data>
+  <data name="Allowed.All" xml:space="preserve">
+    <value>everything is allowed</value>
+  </data>
+  <data name="Denied" xml:space="preserve">
+    <value>{0} not allowed</value>
+    <comment>{0} the list of what the file does not allow, e.g. "printing and copying".</comment>
+  </data>
+  <data name="Denied.Printing" xml:space="preserve">
+    <value>printing</value>
+  </data>
+  <data name="Denied.Copying" xml:space="preserve">
+    <value>copying</value>
+  </data>
+  <data name="Denied.Comments" xml:space="preserve">
+    <value>comments</value>
+  </data>
+  <data name="Denied.Forms" xml:space="preserve">
+    <value>form filling</value>
+  </data>
+  <data name="Denied.Editing" xml:space="preserve">
+    <value>editing</value>
+  </data>
+  <data name="Denied.Pages" xml:space="preserve">
+    <value>page changes</value>
+  </data>
+  <data name="List.And" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>{0} all but the last item, separated by ", "; {1} the last item.</comment>
+  </data>
+</root>

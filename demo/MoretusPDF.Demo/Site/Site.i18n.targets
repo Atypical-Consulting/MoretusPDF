@@ -1,0 +1,211 @@
+<Project>
+  <!-- The French and Dutch texts of the site's routes and of the loading shell, imported by Site.targets. English stays
+       in Site.targets (SiteRoute) and in wwwroot/index.html.
+
+       SiteRouteText: "<language>:<route>" (a SiteRoute's Include) with the same Title (at most 60 characters),
+       Description (120 to 160), Heading and Lead as the English route. The build puts them in the French and Dutch
+       satellite assemblies, where the app reads them (Site.targets, Site/SiteRoutes.cs), and the publish writes
+       fr/merge.html, nl/merge.html... from them (Site/GenerateSitePages.cs).
+       SiteShellText: "<language>:<key>", the Text replacing an element of wwwroot/index.html marked data-shell="<key>"
+       (its text), data-shell-title="<key>" (its title) or data-shell-label="<key>" (its aria-label).
+       SiteLanguage ImageAlt: the share card's og:image:alt in that language (English: SiteImageAlt in Site.targets).
+
+       French: "vous", and a no-break space (&#xA0;) before a colon. Dutch: "je". Product names, file formats and code
+       stay in English; "PDF" is written in capitals in both languages (Dutch plural "PDF's"). -->
+  <ItemGroup>
+    <SiteRouteText Include="fr:/"
+                   Title="MoretusPDF Studio · PDF depuis C#, dans votre navigateur"
+                   Description="Générez et fusionnez des PDF avec MoretusPDF, une bibliothèque .NET à l'API fluide compatible QuestPDF, dans votre navigateur&#xA0;: rien n'est envoyé."
+                   Heading="Des documents PDF depuis C#, dans votre navigateur"
+                   Lead="MoretusPDF est une bibliothèque PDF pour .NET à l'API fluide compatible QuestPDF, écrite entièrement en code managé. Ce site l'exécute en WebAssembly&#xA0;: chaque facture, fusion et exemple est généré sur votre propre machine." />
+    <SiteRouteText Include="fr:/invoice"
+                   Title="Facture PDF mise à jour en direct · MoretusPDF Studio"
+                   Description="Remplissez une facture et le PDF se met à jour pendant la saisie, généré par MoretusPDF dans votre navigateur. Votre brouillon ne quitte jamais ce navigateur."
+                   Heading="Facture"
+                   Lead="Remplissez le formulaire&#xA0;: le PDF se met à jour pendant la saisie. Votre brouillon est conservé dans ce navigateur et ne le quitte jamais." />
+    <SiteRouteText Include="fr:/merge"
+                   Title="Fusionner des PDF dans votre navigateur · MoretusPDF Studio"
+                   Description="Réunissez des fichiers PDF en un seul, dans l'ordre de votre choix, avec un signet par fichier. Seule cette page lit les fichiers&#xA0;: rien n'est envoyé."
+                   Heading="Fusionner des PDF"
+                   Lead="Réunissez des fichiers PDF en un seul, dans l'ordre de votre choix, avec un signet par fichier. Les fichiers sont lus par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/organize"
+                   Title="Réordonner, pivoter et scinder un PDF · MoretusPDF Studio"
+                   Description="Réordonnez, pivotez, supprimez et extrayez les pages de vos PDF, ou scindez-en un en plusieurs. Les liens et les signets sont conservés, et rien n'est envoyé."
+                   Heading="Organiser les pages"
+                   Lead="Réordonnez, pivotez et supprimez les pages d'un ou de plusieurs PDF, puis enregistrez-les en un seul fichier, gardez une sélection ou scindez-les. Rien n'est envoyé." />
+    <SiteRouteText Include="fr:/images-to-pdf"
+                   Title="Images et SVG en PDF · MoretusPDF Studio"
+                   Description="Transformez des PNG, JPEG et SVG en un seul PDF, une image par page, avec le format, la marge et l'ajustement voulus. Le SVG reste vectoriel. Rien n'est envoyé."
+                   Heading="Images en PDF"
+                   Lead="Transformez des fichiers PNG, JPEG et SVG en un seul PDF, une image par page. Le SVG reste vectoriel. Les fichiers sont lus par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/csv-to-pdf"
+                   Title="Du CSV à un tableau PDF · MoretusPDF Studio"
+                   Description="Transformez un CSV en tableau PDF soigné&#xA0;: séparateur détecté, nombres alignés à droite, en-tête sur chaque page, paysage et numéros de page. Rien n'est envoyé."
+                   Heading="CSV en PDF"
+                   Lead="Collez ou déposez un CSV et obtenez un tableau PDF soigné, avec l'en-tête répété sur chaque page. Les données sont lues par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/labels"
+                   Title="Étiquettes et codes QR sur planches A4 · MoretusPDF Studio"
+                   Description="Imprimez des étiquettes d'adresse ou de produit sur planches A4 depuis un CSV, avec un code QR sur chacune et un départ en milieu de planche. Rien n'est envoyé."
+                   Heading="Étiquettes et codes QR"
+                   Lead="Remplissez une planche d'étiquettes d'adresse, de produit ou de rayon depuis un CSV ou une liste, avec un code QR facultatif sur chacune. La planche est mise en page dans votre navigateur&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/mail-merge"
+                   Title="Publipostage depuis un CSV · MoretusPDF Studio"
+                   Description="Créez lettres, certificats et invitations personnalisés depuis un CSV&#xA0;: un modèle à champs {colonne}, un PDF ou un ZIP d'un PDF par ligne. Rien n'est envoyé."
+                   Heading="Publipostage"
+                   Lead="Rédigez une lettre ou un certificat avec des champs {colonne}, ajoutez un CSV et obtenez un PDF, ou un ZIP avec un PDF par personne. Les données sont lues par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/markdown-to-pdf"
+                   Title="Markdown en PDF, aperçu en direct · MoretusPDF Studio"
+                   Description="Écrivez ou collez du Markdown et obtenez un PDF composé pendant la saisie&#xA0;: titres, listes, liens, tableaux et code. Dans votre navigateur&#xA0;: rien n'est envoyé."
+                   Heading="Markdown en PDF"
+                   Lead="Écrivez ou collez du Markdown et voyez le PDF se mettre à jour pendant la saisie. Titres, listes, liens, tableaux et code sont composés dans votre navigateur&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/inspect"
+                   Title="Inspecter, lire et réparer un PDF · MoretusPDF Studio"
+                   Description="Voyez ce que contient un PDF&#xA0;: pages, version, métadonnées, polices, images et signets. Extrayez son texte ou réparez-le. Seule cette page lit votre fichier."
+                   Heading="Inspecter un PDF"
+                   Lead="Voyez ce que contient un PDF, extrayez son texte ou réparez un fichier endommagé. Le fichier est lu par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/metadata"
+                   Title="Modifier ou effacer les métadonnées PDF · MoretusPDF Studio"
+                   Description="Consultez le titre, l'auteur, les mots-clés et les dates d'un PDF, modifiez-les ou effacez-les tous, sans toucher à ses pages ni à ses liens. Rien n'est envoyé."
+                   Heading="Métadonnées PDF"
+                   Lead="Consultez le titre, l'auteur, les mots-clés et les dates d'un PDF, modifiez-les ou effacez tout. Les pages, les liens et les signets restent tels quels. Rien n'est envoyé." />
+    <SiteRouteText Include="fr:/page-layout"
+                   Title="Mise en page&#xA0;: N-up, livret, A4 · MoretusPDF Studio"
+                   Description="Préparez un PDF pour l'impression&#xA0;: plusieurs pages par feuille, un livret plié ou chaque page ajustée au format A4 ou Letter. Rien n'est envoyé."
+                   Heading="Mise en page"
+                   Lead="Préparez un PDF pour l'impression&#xA0;: plusieurs pages par feuille, un livret plié, ou chaque page ajustée au format A4 ou Letter. Le fichier est lu par cette page uniquement&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/page-numbers"
+                   Title="Numéroter les pages d'un PDF · MoretusPDF Studio"
+                   Description="Ajoutez des numéros de page, un en-tête et un pied de page à un PDF&#xA0;: six positions, votre format et votre numéro de départ. Rien n'est envoyé."
+                   Heading="Numéros de page"
+                   Lead="Ajoutez des numéros de page, un en-tête et un pied de page à un PDF, dans votre navigateur. Choisissez le format, la position et le numéro de départ&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/watermark"
+                   Title="Filigrane et signature sur un PDF · MoretusPDF Studio"
+                   Description="Apposez un filigrane texte, une image ou une signature, dessinée ou saisie, sur les pages d'un PDF que vous choisissez. Rien n'est envoyé."
+                   Heading="Filigrane et signature"
+                   Lead="Apposez un filigrane, une image ou une signature sur les pages de votre choix, dans votre navigateur. Une signature visuelle n'est qu'une image&#xA0;: ce n'est pas une signature numérique." />
+    <SiteRouteText Include="fr:/protect"
+                   Title="Protéger un PDF par mot de passe · MoretusPDF Studio"
+                   Description="Ajoutez un mot de passe et des restrictions à un PDF&#xA0;: ni impression, ni copie. Chiffrement AES-256 dans votre navigateur, sans aucun envoi du fichier."
+                   Heading="Protéger un PDF"
+                   Lead="Définissez un mot de passe d'ouverture et choisissez ce que le fichier permet&#xA0;: impression, copie, commentaires. AES-256, dans votre navigateur&#xA0;: rien n'est envoyé." />
+    <SiteRouteText Include="fr:/gallery"
+                   Title="Galerie&#xA0;: exemples PDF et leur C# · MoretusPDF Studio"
+                   Description="Six documents PDF, une fonctionnalité de MoretusPDF chacun. Choisissez-en un pour le générer ici dans votre navigateur, puis lisez le C# qui l'a produit."
+                   Heading="Galerie"
+                   Lead="Six documents, une fonctionnalité chacun. Choisissez-en un pour le générer ici, puis lisez le C# qui l'a produit." />
+
+    <SiteRouteText Include="nl:/"
+                   Title="MoretusPDF Studio · PDF's maken met C#, in je browser"
+                   Description="Maak en voeg PDF's samen met MoretusPDF, een .NET-bibliotheek met een vloeiende, QuestPDF-compatibele API, in je browser: er wordt niets geüpload."
+                   Heading="PDF-documenten vanuit C#, in je browser"
+                   Lead="MoretusPDF is een PDF-bibliotheek voor .NET met een vloeiende, QuestPDF-compatibele API, volledig in managed code geschreven. Deze site draait ze in WebAssembly: elke factuur, samenvoeging en elk voorbeeld wordt op je eigen computer gemaakt." />
+    <SiteRouteText Include="nl:/invoice"
+                   Title="Factuur als PDF, live bijgewerkt · MoretusPDF Studio"
+                   Description="Vul een factuur in en de PDF wordt bijgewerkt terwijl je typt, gemaakt door MoretusPDF in je browser. Je concept blijft in deze browser en verlaat hem nooit."
+                   Heading="Factuur"
+                   Lead="Vul het formulier in: de PDF wordt bijgewerkt terwijl je typt. Je concept wordt in deze browser bewaard en verlaat hem nooit." />
+    <SiteRouteText Include="nl:/merge"
+                   Title="PDF's samenvoegen in je browser · MoretusPDF Studio"
+                   Description="Voeg PDF-bestanden samen tot één, in de volgorde die je kiest, met een bladwijzer per bestand. Alleen deze pagina leest de bestanden: er wordt niets geüpload."
+                   Heading="PDF's samenvoegen"
+                   Lead="Voeg PDF-bestanden samen tot één bestand, in de volgorde die je kiest, met een bladwijzer per bestand. Alleen deze pagina leest de bestanden: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/organize"
+                   Title="Pagina's ordenen, draaien en splitsen · MoretusPDF Studio"
+                   Description="Herschik, draai, verwijder en extraheer de pagina's van je PDF's, of splits er een in meerdere. Links en bladwijzers blijven en er wordt niets geüpload."
+                   Heading="Pagina's ordenen"
+                   Lead="Herschik, draai en verwijder de pagina's van een of meer PDF's en bewaar ze als één bestand, houd alleen een selectie over of splits ze. Er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/images-to-pdf"
+                   Title="Afbeeldingen en SVG naar PDF · MoretusPDF Studio"
+                   Description="Maak één PDF van PNG-, JPEG- en SVG-bestanden, één afbeelding per pagina, met formaat, marge en schaling naar keuze. SVG blijft vector. Er wordt niets geüpload."
+                   Heading="Afbeeldingen naar PDF"
+                   Lead="Zet PNG-, JPEG- en SVG-bestanden om in één PDF, één afbeelding per pagina. SVG blijft vector. Alleen deze pagina leest de bestanden: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/csv-to-pdf"
+                   Title="Van CSV naar PDF-tabel in je browser · MoretusPDF Studio"
+                   Description="Zet CSV om in een nette PDF-tabel: scheidingsteken herkend, getallen rechts uitgelijnd, kop op elke pagina, liggend, paginanummers. Er wordt niets geüpload."
+                   Heading="CSV naar PDF"
+                   Lead="Plak of sleep CSV en krijg een nette PDF-tabel, met de kop op elke pagina herhaald. Alleen deze pagina leest de gegevens: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/labels"
+                   Title="Etiketten en QR-codes op A4-vellen · MoretusPDF Studio"
+                   Description="Druk adres- of productetiketten af op A4-vellen vanuit een CSV, met een QR-code op elk etiket en een startpositie voor een deels gebruikt vel. Niets geüpload."
+                   Heading="Etiketten en QR-codes"
+                   Lead="Vul een vel adres-, product- of schapetiketten vanuit een CSV of een lijst, met een optionele QR-code op elk etiket. Het vel wordt in je browser opgemaakt: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/mail-merge"
+                   Title="Afdruk samenvoegen vanuit een CSV · MoretusPDF Studio"
+                   Description="Maak persoonlijke brieven, certificaten en uitnodigingen uit een CSV: een sjabloon met {kolom}-velden, één PDF of een ZIP met een PDF per rij. Niets geüpload."
+                   Heading="Afdruk samenvoegen"
+                   Lead="Schrijf een brief of certificaat met {kolom}-velden, voeg een CSV toe en krijg één PDF, of een ZIP met een PDF per persoon. Alleen deze pagina leest de gegevens: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/markdown-to-pdf"
+                   Title="Markdown naar PDF, live voorbeeld · MoretusPDF Studio"
+                   Description="Schrijf of plak Markdown en krijg een opgemaakte PDF terwijl je typt: koppen, lijsten, links, tabellen en code. Alles in je browser: er wordt niets geüpload."
+                   Heading="Markdown naar PDF"
+                   Lead="Schrijf of plak Markdown en zie de PDF bijwerken terwijl je typt. Koppen, lijsten, links, tabellen en code worden in je browser opgemaakt: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/inspect"
+                   Title="Een PDF inspecteren, lezen en herstellen · MoretusPDF Studio"
+                   Description="Bekijk wat een PDF bevat: pagina's, versie, metadata, lettertypen, afbeeldingen en bladwijzers. Haal de tekst eruit of herstel hem. Er wordt niets geüpload."
+                   Heading="Een PDF inspecteren"
+                   Lead="Bekijk wat een PDF bevat, haal de tekst eruit of herstel een beschadigd bestand. Alleen deze pagina leest het bestand: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/metadata"
+                   Title="PDF-metadata bewerken of wissen · MoretusPDF Studio"
+                   Description="Bekijk de titel, auteur, trefwoorden en datums van een PDF, bewerk ze of wis ze allemaal, zonder aan de pagina's of links te komen. Er wordt niets geüpload."
+                   Heading="PDF-metadata"
+                   Lead="Bekijk de titel, auteur, trefwoorden en datums van een PDF, bewerk ze of wis alles. Pagina's, links en bladwijzers blijven zoals ze zijn. Er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/page-layout"
+                   Title="Paginaopmaak: N-up, boekje, A4 · MoretusPDF Studio"
+                   Description="Maak een PDF klaar om af te drukken: meerdere pagina's per vel, een gevouwen boekje of elke pagina passend op A4 of Letter. Er wordt niets geüpload."
+                   Heading="Paginaopmaak"
+                   Lead="Maak een PDF klaar om af te drukken: meerdere pagina's per vel, een gevouwen boekje, of elke pagina passend op A4 of Letter. Alleen deze pagina leest het bestand: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/page-numbers"
+                   Title="Paginanummers toevoegen aan een PDF · MoretusPDF Studio"
+                   Description="Voeg paginanummers, een koptekst en een voettekst toe aan een PDF: zes posities, je eigen notatie en beginnummer. Er wordt niets geüpload."
+                   Heading="Paginanummers"
+                   Lead="Voeg paginanummers, een koptekst en een voettekst toe aan een PDF, in je browser. Kies de notatie, de positie en het beginnummer: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/watermark"
+                   Title="Watermerk en handtekening op een PDF · MoretusPDF Studio"
+                   Description="Plaats een tekstwatermerk, een afbeelding of een handtekening, getekend of getypt, op de pagina's van een PDF die je kiest. Er wordt niets geüpload."
+                   Heading="Watermerk en handtekening"
+                   Lead="Plaats een watermerk, een afbeelding of een handtekening op de pagina's die je kiest, in je browser. Een visuele handtekening is alleen een afbeelding, geen digitale handtekening." />
+    <SiteRouteText Include="nl:/protect"
+                   Title="Een PDF beveiligen met een wachtwoord · MoretusPDF Studio"
+                   Description="Voeg een openingswachtwoord en beperkingen toe aan een PDF: niet afdrukken, niet kopiëren. AES-256, versleuteld in je browser: er wordt niets geüpload."
+                   Heading="Een PDF beveiligen"
+                   Lead="Stel een wachtwoord in waarmee het bestand opent en kies wat het toestaat: afdrukken, kopiëren, opmerkingen. AES-256, in je browser: er wordt niets geüpload." />
+    <SiteRouteText Include="nl:/gallery"
+                   Title="Galerij: PDF-voorbeelden en hun C# · MoretusPDF Studio"
+                   Description="Zes PDF-documenten, elk met één functie van MoretusPDF. Kies er een om hem hier in je browser te maken en lees daarna de C#-broncode die hem heeft gemaakt."
+                   Heading="Galerij"
+                   Lead="Zes documenten, elk met één functie. Kies er een om hem hier te maken en lees daarna de C# die hem heeft gemaakt." />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SiteLanguage Update="fr"
+                  ImageAlt="MoretusPDF&#xA0;: génération de PDF déterministe pour .NET, avec une API fluide de style QuestPDF. Une planche technique montre du code C# devenir des octets PDF." />
+    <SiteLanguage Update="nl"
+                  ImageAlt="MoretusPDF: deterministische PDF-generatie voor .NET, met een vloeiende API in QuestPDF-stijl. Een technische tekening toont C#-code die PDF-bytes wordt." />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SiteShellText Include="fr:main-nav" Text="Principale" />
+    <SiteShellText Include="fr:home" Text="Accueil" />
+    <SiteShellText Include="fr:tools" Text="Outils" />
+    <SiteShellText Include="fr:search" Text="Rechercher" />
+    <SiteShellText Include="fr:github" Text="MoretusPDF sur GitHub" />
+    <SiteShellText Include="fr:github-new-tab" Text="MoretusPDF sur GitHub (s'ouvre dans un nouvel onglet)" />
+    <SiteShellText Include="fr:loading" Text="Chargement de MoretusPDF Studio…" />
+    <SiteShellText Include="fr:error" Text="Une erreur s'est produite. Rechargez la page pour recommencer." />
+    <SiteShellText Include="fr:reload" Text="Recharger" />
+    <SiteShellText Include="fr:update" Text="Une nouvelle version de MoretusPDF Studio est prête." />
+    <SiteShellText Include="fr:later" Text="Plus tard" />
+
+    <SiteShellText Include="nl:main-nav" Text="Hoofdmenu" />
+    <SiteShellText Include="nl:home" Text="Startpagina" />
+    <SiteShellText Include="nl:tools" Text="Hulpmiddelen" />
+    <SiteShellText Include="nl:search" Text="Zoeken" />
+    <SiteShellText Include="nl:github" Text="MoretusPDF op GitHub" />
+    <SiteShellText Include="nl:github-new-tab" Text="MoretusPDF op GitHub (opent in een nieuw tabblad)" />
+    <SiteShellText Include="nl:loading" Text="MoretusPDF Studio wordt geladen…" />
+    <SiteShellText Include="nl:error" Text="Er ging iets mis. Laad de pagina opnieuw om van voren af aan te beginnen." />
+    <SiteShellText Include="nl:reload" Text="Opnieuw laden" />
+    <SiteShellText Include="nl:update" Text="Er is een nieuwe versie van MoretusPDF Studio." />
+    <SiteShellText Include="nl:later" Text="Later" />
+  </ItemGroup>
+</Project>

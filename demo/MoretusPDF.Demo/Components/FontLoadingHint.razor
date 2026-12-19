@@ -3,13 +3,14 @@
    late (main.css) so a quick download never flashes it. A font failure is the layout's alert, not this hint. *@
 @implements IDisposable
 @inject FontStatus Fonts
+@inject IStringLocalizer<FontLoadingHint> L
 
 <span role="status" class="@($"empty:hidden {Class}")">
     @if (Fonts.IsLoading)
     {
         <span class="font-loading-hint inline-flex items-center gap-1.5 text-xs text-base-content/60">
             <span class="loading loading-dots loading-xs" aria-hidden="true"></span>
-            Loading fonts…
+            @L["Loading"]
         </span>
     }
 </span>
