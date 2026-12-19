@@ -1368,6 +1368,43 @@ function normalize(text) {
       await p.keyboard.press('Enter');
       await p.waitForURL(/\/MoretusPDF\/fr\/[a-z-]+$/, { timeout: 10000 });
       check('the French palette opens the tool in French', /\/MoretusPDF\/fr\/[a-z-]+$/.test(p.url()), p.url());
+
+      // The French palette still finds a tool by its English name: "merge" lists the French Merge title.
+      await load('fr/');
+      await p.keyboard.press('Control+k');
+      await p.locator('#palette-input').waitFor({ timeout: 10000 });
+      await p.locator('#palette-input').fill('merge');
+      const mergeTitle = source.toolTitles.fr.Merge;
+      const foundMerge = await p.waitForFunction(title => [...document.querySelectorAll('#palette-results [role="option"]')].some(o => o.innerText.includes(title)),
+        mergeTitle, { timeout: 10000 }).then(() => true, () => false);
+      const searched = await options.allInnerTexts();
+      check('the French palette finds a tool by its English keyword ("merge")', !!mergeTitle && foundMerge, searched.map(t => t.split('\n')[0]).join(' | '));
+      await p.keyboard.press('Escape');
+
+      // "Continuer avec…" on the French invoice hands the PDF to the French Merge page.
+      await load('fr/invoice', invoiceReady);
+      await p.waitForFunction(() => /\d+ ms/.test(document.querySelector('[data-testid="generation-stats"]')?.innerText ?? ''), null, { timeout: 60000 });
+      await p.waitForFunction(() => [...document.querySelectorAll('summary')].some(s => /Continuer avec/.test(s.textContent) && !s.hasAttribute('aria-disabled')), null, { timeout: 60000 });
+      await p.locator('summary', { hasText: 'Continuer avec' }).click();
+      await p.locator('details[open] .dropdown-content button', { hasText: mergeTitle }).click();
+      await p.waitForURL(/\/MoretusPDF\/fr\/merge$/, { timeout: 30000 }).catch(() => {});
+      await p.locator('#files-heading').waitFor({ timeout: 60000 }).catch(() => {});
+      const handed = await p.locator('section[aria-labelledby="files-heading"] ol > li p.truncate').allInnerTexts();
+      check('"Continuer avec…" opens the French Merge page with the invoice', /\/MoretusPDF\/fr\/merge$/.test(p.url())
+        && handed.length === 1 && /^invoice-.*\.pdf$/.test(handed[0]), `${p.url()}: ${handed.join(' | ')}`);
+
+      // A dropped file's size, in French: a decimal comma (41,9 KB), not a point.
+      const frPdf = fs.readdirSync(path.join(shots, '..')).find(f => /^invoice-.*\.pdf$/.test(f));
+      let frAdded = '';
+      if (frPdf) {
+        await p.locator('input[name="pdf-files"]').setInputFiles([
+          { name: frPdf, mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(shots, '..', frPdf)) },
+        ]);
+        await p.waitForFunction(name => (document.querySelector('[data-testid="drop-zone-added"]')?.innerText ?? '').includes(name), frPdf, { timeout: 10000 }).catch(() => {});
+        frAdded = await p.locator('[data-testid="drop-zone-added"]').innerText().catch(() => '');
+      }
+      check('the French drop zone writes the size with a decimal comma', !!frPdf && frAdded.includes(frPdf)
+        && /\d+,\d\s?(KB|MB)/.test(frAdded) && !/\d\.\d\s?(KB|MB)/.test(frAdded), frAdded || 'no invoice PDF to drop');
       await p.setViewportSize({ width: 390, height: 844 });
       await load('fr/');
       await p.locator('button[aria-controls="mobile-nav"]').click();
@@ -1410,6 +1447,26 @@ function normalize(text) {
       check('a stored choice redirects nothing but "/"', new URL(p.url()).pathname === '/MoretusPDF/invoice', p.url());
     } finally {
       await french.close();
+    }
+
+    // A browser that prefers Dutch (nl-BE), on the English home page: the offer is in Dutch, and taking it opens "/nl/"
+    // and stores the choice.
+    const dutch = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'nl-BE', serviceWorkers: 'block' });
+    try {
+      const p = await dutch.newPage();
+      await p.goto(`${base}/MoretusPDF/`);
+      await booted(p);
+      const offer = p.locator('section[role="region"][lang="nl"]');
+      const offered = await offer.waitFor({ timeout: 10000 }).then(() => true, () => false);
+      check('a Dutch browser is offered the Dutch site on the English home page', offered && new URL(p.url()).pathname === '/MoretusPDF/', p.url());
+      if (offered) {
+        await Promise.all([p.waitForURL(/\/MoretusPDF\/nl\/$/, { timeout: 30000 }).catch(() => {}), offer.locator('button:not([lang="en"])').click()]);
+        await booted(p);
+      }
+      check('taking the Dutch offer opens /nl/ and stores the choice', new URL(p.url()).pathname === '/MoretusPDF/nl/'
+        && await p.evaluate(() => localStorage.getItem('moretus.lang')) === 'nl', `${p.url()} stored ${await p.evaluate(() => localStorage.getItem('moretus.lang'))}`);
+    } finally {
+      await dutch.close();
     }
   });
 

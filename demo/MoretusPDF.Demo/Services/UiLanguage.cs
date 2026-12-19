@@ -33,7 +33,7 @@ public static class UiLanguages
 
     /// <summary>
     /// The language of a path relative to the base URI ("", "merge", "fr/", "nl/gallery/typography"): French or Dutch
-    /// when the first segment is exactly "fr" or "nl", English otherwise.
+    /// when the first segment is "fr" or "nl" in any case (the router ignores case), English otherwise.
     /// </summary>
     public static UiLanguage FromPath(string baseRelativePath) => Split(baseRelativePath).Language;
 
@@ -51,8 +51,17 @@ public static class UiLanguages
         return language == UiLanguage.En ? path : Code(language) + "/" + path;
     }
 
-    /// <summary>The page <paramref name="baseRelativePath"/> shows, in <paramref name="language"/> (query and fragment dropped).</summary>
-    public static string Alternate(string baseRelativePath, UiLanguage language) => Href(language, PagePath(baseRelativePath));
+    /// <summary>
+    /// The page <paramref name="baseRelativePath"/> shows, in <paramref name="language"/>, keeping its query and fragment:
+    /// "merge?x=1#y" in French is "fr/merge?x=1#y". Not for hreflang links, which carry no query.
+    /// </summary>
+    public static string Alternate(string baseRelativePath, UiLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(baseRelativePath);
+        int end = baseRelativePath.IndexOfAny(['?', '#']);
+        string suffix = end < 0 ? string.Empty : baseRelativePath[end..];
+        return Href(language, PagePath(baseRelativePath)) + suffix;
+    }
 
     /// <summary>A number with group separators and up to three decimals: 1,234.5 · 1 234,5 · 1.234,5.</summary>
     public static string Number(UiLanguage language, decimal value) => value.ToString("#,##0.###", Numbers(language));
@@ -101,15 +110,16 @@ public static class UiLanguages
             path = path[..end];
         }
 
+        // The Blazor router matches routes case-insensitively, so "FR/merge" is the French Merge page too.
         int slash = path.IndexOf('/', StringComparison.Ordinal);
         string first = slash < 0 ? path : path[..slash];
         string rest = slash < 0 ? string.Empty : path[(slash + 1)..];
-        return first switch
+        if (string.Equals(first, "fr", StringComparison.OrdinalIgnoreCase))
         {
-            "fr" => (UiLanguage.Fr, rest),
-            "nl" => (UiLanguage.Nl, rest),
-            _ => (UiLanguage.En, path),
-        };
+            return (UiLanguage.Fr, rest);
+        }
+
+        return string.Equals(first, "nl", StringComparison.OrdinalIgnoreCase) ? (UiLanguage.Nl, rest) : (UiLanguage.En, path);
     }
 
     /// <summary>A duration in whole milliseconds, like <c>Formatting.Milliseconds</c> with the language's separators: "&lt; 1 ms", "84 ms", "1,240 ms" · "1 240 ms" · "1.240 ms".</summary>

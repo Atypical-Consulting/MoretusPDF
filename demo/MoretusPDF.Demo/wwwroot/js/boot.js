@@ -30,7 +30,8 @@ async function loadBrotli(type, defaultUri, integrity) {
 // French or Dutch satellite assembly; English passes no culture and fetches none.
 const basePath = new URL(document.baseURI).pathname;
 const relativePath = location.pathname.startsWith(basePath) ? location.pathname.slice(basePath.length) : '';
-const language = ['fr', 'nl'].find(code => relativePath.split('/')[0] === code);
+// The router ignores case (/FR/merge is the Merge page), so the prefix does too, as UiLanguages.FromPath does.
+const language = ['fr', 'nl'].find(code => relativePath.split('/')[0].toLowerCase() === code);
 
 // A visitor who picked French or Dutch (the switcher or the suggestion, stored under the key js/shell.js uses) and comes
 // back to the bare home page gets the home page in that language, without an extra history entry. Only "/": every

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using System.Resources;
@@ -15,8 +16,8 @@ namespace MoretusPDF.Demo.Site;
 /// <param name="Url">The route's absolute URL on the published site in this language (its canonical URL): .../merge, .../fr/merge, .../fr/ for home.</param>
 public sealed record SiteRoute(string Path, UiLanguage Language, string Title, string Description, string Heading, string Lead, Uri Url)
 {
-    /// <summary>The same route in <paramref name="language"/>: its texts and its URL in that language.</summary>
-    public SiteRoute For(UiLanguage language) => language == Language ? this : SiteRoutes.Read(Path, language);
+    /// <summary>The same route in <paramref name="language"/>: its texts and its URL in that language, read once.</summary>
+    public SiteRoute For(UiLanguage language) => language == Language ? this : SiteRoutes.Localized(Path, language);
 
     /// <summary>
     /// The route's URL in every language, then x-default (the English one): the page's hreflang links. Only the URLs:
@@ -59,6 +60,9 @@ public static class SiteRoutes
     // The French and Dutch texts: resources the build writes from Site/Site.i18n.targets into the fr and nl satellite
     // assemblies only (AddSiteRouteResources in Site/Site.targets), so the main assembly carries none of them.
     private static readonly ResourceManager TranslatedValues = new("MoretusPDF.Demo.Site.SiteRoutes", typeof(SiteRoutes).Assembly);
+
+    // The French and Dutch routes already read (Localized): the texts and URL never change while the app runs.
+    private static readonly ConcurrentDictionary<(string Route, UiLanguage Language), SiteRoute> LocalizedRoutes = new();
 
     /// <summary>The published site's absolute URL, ending with a slash.</summary>
     public static Uri SiteUrl { get; } = new(RouteValues["SiteUrl"]);
@@ -107,13 +111,32 @@ public static class SiteRoutes
         string Text(string name)
         {
             string key = "SiteRoute." + name + ":" + route;
-            return language == UiLanguage.En
-                ? RouteValues[key]
-                : TranslatedValues.GetString(key, culture) ?? throw new KeyNotFoundException($"{key} has no {culture.Name} text.");
+            if (language == UiLanguage.En)
+            {
+                return RouteValues[key];
+            }
+
+            // A key missing from the satellite falls back to the main assembly, which has none of these resources: the
+            // ResourceManager then throws without naming the key.
+            try
+            {
+                return TranslatedValues.GetString(key, culture) ?? throw new KeyNotFoundException($"{key} has no {culture.Name} text.");
+            }
+            catch (MissingManifestResourceException exception)
+            {
+                throw new KeyNotFoundException($"{key} has no {culture.Name} text.", exception);
+            }
         }
 
         return new(route, language, Text("Title"), Text("Description"), Text("Heading"), Text("Lead"), Url(route, language));
     }
+
+    /// <summary>
+    /// <see cref="Read"/>, once per route and language: a page asks for its localized route on every render (each
+    /// keystroke on the invoice form), and the texts and URL never change while the app runs.
+    /// </summary>
+    internal static SiteRoute Localized(string route, UiLanguage language) =>
+        LocalizedRoutes.GetOrAdd((route, language), static key => Read(key.Route, key.Language));
 
     /// <summary>A route's URL in a language: .../merge, .../fr/merge, .../fr/ for home.</summary>
     internal static Uri Url(string route, UiLanguage language) => new(SiteUrl, UiLanguages.Href(language, route.TrimStart('/')));

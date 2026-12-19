@@ -17,6 +17,8 @@ public sealed class LocaleTests
     [InlineData("nl/gallery/typography", UiLanguage.Nl)]
     [InlineData("fra/x", UiLanguage.En)]
     [InlineData("gallery/fr", UiLanguage.En)]
+    [InlineData("FR/merge", UiLanguage.Fr)]
+    [InlineData("Nl/", UiLanguage.Nl)]
     public void The_language_is_the_first_segment_under_the_base(string path, UiLanguage expected) =>
         Assert.Equal(expected, UiLanguages.FromPath(path));
 
@@ -56,7 +58,11 @@ public sealed class LocaleTests
     [InlineData("fr/merge", UiLanguage.Nl, "nl/merge")]
     [InlineData("nl/gallery/typography", UiLanguage.Fr, "fr/gallery/typography")]
     [InlineData("nl/gallery/typography", UiLanguage.En, "gallery/typography")]
-    [InlineData("merge?x=1", UiLanguage.Fr, "fr/merge")]
+    [InlineData("merge?x=1", UiLanguage.Fr, "fr/merge?x=1")]
+    [InlineData("merge?x=1#y", UiLanguage.Fr, "fr/merge?x=1#y")]
+    [InlineData("fr/merge#y", UiLanguage.En, "merge#y")]
+    [InlineData("nl/?x=1", UiLanguage.Fr, "fr/?x=1")]
+    [InlineData("FR/merge", UiLanguage.Nl, "nl/merge")]
     [InlineData("fra/x", UiLanguage.Nl, "nl/fra/x")]
     public void Alternate_is_the_same_page_in_another_language(string path, UiLanguage language, string expected) =>
         Assert.Equal(expected, UiLanguages.Alternate(path, language));

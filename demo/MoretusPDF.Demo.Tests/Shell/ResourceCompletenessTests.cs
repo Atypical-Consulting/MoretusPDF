@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using MoretusPDF.Demo.Documents.Samples;
 using MoretusPDF.Demo.Tests.Site;
 
 namespace MoretusPDF.Demo.Tests.Shell;
@@ -224,4 +225,24 @@ public sealed partial class ResourceCompletenessTests
 
     [GeneratedRegex(@"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$")]
     private static partial Regex KeyPattern();
+
+    // Pages/Gallery.razor builds its keys from the sample ids (Sample.<id>.Title...), so no literal lookup names them and
+    // Every_lookup_exists_in_the_file_of_its_component cannot see a sample without its texts.
+    [Fact]
+    public void Every_gallery_sample_has_its_texts_in_every_language()
+    {
+        string neutral = Path.Combine(ResourcesDirectory, "Pages", "Gallery.resx");
+        string[] files = [neutral, .. Translations.Select(culture => TranslationOf(neutral, culture))];
+        foreach (string file in files)
+        {
+            Dictionary<string, Entry> entries = Read(file);
+            string[] missing =
+            [
+                .. SampleCatalog.All
+                    .SelectMany(sample => new[] { "Title", "Description", "Feature" }.Select(field => $"Sample.{sample.Id}.{field}"))
+                    .Where(key => !entries.ContainsKey(key)),
+            ];
+            Assert.True(missing.Length == 0, $"{Relative(file)}: missing [{string.Join(", ", missing)}]");
+        }
+    }
 }

@@ -229,9 +229,10 @@ else
                                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
                                         @L["Line.Vat"]
                                         <select id="@($"{id}-vat")" class="select select-sm w-full" @onchange="e => SetVatChoice(line, e)">
+                                            @* The rates in the document's numbers, like the totals beside them (FormatRate's digits, the " %" as before). *@
                                             @foreach (decimal rate in VatRates.Presets)
                                             {
-                                                <option value="@Number(rate)" selected="@(!custom && line.VatRate == rate)">@Locale.Number(rate) %</option>
+                                                <option value="@Number(rate)" selected="@(!custom && line.VatRate == rate)">@rate.ToString("0.##", culture.Numbers) %</option>
                                             }
                                             <option value="custom" selected="@custom">@L["Line.VatCustom"]</option>
                                         </select>

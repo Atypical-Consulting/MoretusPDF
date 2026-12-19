@@ -39,12 +39,12 @@ const inScope = url => url.origin === scope.origin && url.pathname.startsWith(sc
  */
 const fingerprinted = url => /\/_framework\/(?:[a-z]{2,3}(?:-[A-Za-z0-9]+)*\/)?[^/]+\.[0-9a-z]{10}\.(?:js|wasm|dat)(?:\.br)?$/.test(url.pathname);
 
-/** The interface languages with a folder of their own (js/boot.js and Program.cs read the same first segment). */
+/** The interface languages with a folder of their own (js/boot.js and Program.cs read the same first segment, in any case). */
 const languages = ['fr', 'nl'];
 
 /** The home page of a page's language, as the boot set caches it: <scope>fr/, <scope>nl/, else <scope>. */
 function languageHome(url) {
-    const language = languages.find(code => url.pathname.startsWith(`${scope.pathname}${code}/`));
+    const language = languages.find(code => url.pathname.toLowerCase().startsWith(`${scope.pathname.toLowerCase()}${code}/`));
     return language ? new URL(`${language}/`, scope).href : scope.href;
 }
 
