@@ -56,12 +56,17 @@ internal static class AesCipher
         return new Restore(previous);
     }
 
-    /// <summary>False when <paramref name="create"/> throws <see cref="PlatformNotSupportedException"/>.</summary>
+    /// <summary>
+    /// False when <paramref name="create"/>, or the first encryption with what it returns, throws
+    /// <see cref="PlatformNotSupportedException"/>: browser-wasm creates the object and only throws when it is used.
+    /// </summary>
     internal static bool Probe(Func<Aes> create)
     {
         try
         {
             using Aes aes = create();
+            aes.Key = new byte[32];
+            _ = aes.EncryptEcb(new byte[16], PaddingMode.None);
             return true;
         }
         catch (PlatformNotSupportedException)

@@ -116,6 +116,23 @@ public sealed class AesTests
     {
         Assert.True(AesCipher.Probe(Aes.Create));
         Assert.False(AesCipher.Probe(() => throw new PlatformNotSupportedException()));
+        // browser-wasm: Aes.Create() succeeds, and the first encryption throws.
+        Assert.False(AesCipher.Probe(() => new AesThatThrowsWhenUsed()));
+    }
+
+    /// <summary>An <see cref="Aes"/> that can be created but not used, as on browser-wasm.</summary>
+    private sealed class AesThatThrowsWhenUsed : Aes
+    {
+        public override ICryptoTransform CreateDecryptor(byte[] rgbKey, byte[]? rgbIV) => throw new PlatformNotSupportedException();
+
+        public override ICryptoTransform CreateEncryptor(byte[] rgbKey, byte[]? rgbIV) => throw new PlatformNotSupportedException();
+
+        public override void GenerateIV() => IVValue = new byte[16];
+
+        public override void GenerateKey() => KeyValue = new byte[32];
+
+        protected override bool TryEncryptEcbCore(ReadOnlySpan<byte> plaintext, Span<byte> destination, PaddingMode paddingMode, out int bytesWritten) =>
+            throw new PlatformNotSupportedException();
     }
 
     [Fact]
