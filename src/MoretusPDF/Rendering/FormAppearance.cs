@@ -42,6 +42,9 @@ internal static class FormAppearance
     /// <summary>The space between the field edge and its text.</summary>
     public const float Padding = 2;
 
+    /// <summary>The bar behind the selected option of a list box (the light blue viewers use).</summary>
+    private static readonly PdfColor Highlight = new(153, 193, 218, 255);
+
     /// <summary>
     /// The appearance of a text field or of a combo box showing <paramref name="value"/>.
     /// </summary>
@@ -74,16 +77,93 @@ internal static class FormAppearance
     }
 
     /// <summary>
-    /// The appearance of a list box: its options, one per line from the top.
+    /// The appearance of a list box: from <paramref name="topIndex"/>, as many options as fit whole, one per line from the top
+    /// (at least one), the option at <paramref name="selected"/> (-1 for none) on a highlight bar.
     /// </summary>
-    public static FieldAppearance Options(DocumentResources resources, ResolvedStyle style, float fontSize, float width, float height, IReadOnlyList<string> options)
+    public static FieldAppearance Options(DocumentResources resources, ResolvedStyle style, float fontSize, float width, float height, IReadOnlyList<string> options, int selected, int topIndex)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return Text(resources, style, fontSize, width, height, string.Join('\n', options.Select(o => o.ReplaceLineEndings(" "))), FieldAlignment.Left, multiline: true);
+        Canvas canvas = new(resources, height);
+        ResolvedStyle sized = Sized(style, fontSize);
+        int end = Math.Min(options.Count, topIndex + VisibleOptions(sized, height));
+        float top = Padding;
+        for (int i = topIndex; i < end; i++)
+        {
+            if (i == selected)
+            {
+                canvas.FillRectangle(1, top, Math.Max(0, width - 2), sized.LineHeight, Highlight);
+            }
+
+            DrawRun(canvas, sized, Padding, top + sized.Ascent, options[i].ReplaceLineEndings(" "));
+            top += sized.LineHeight;
+        }
+
+        return Wrap(canvas, width, height);
     }
 
-    /// <summary>An appearance that draws nothing (a placeholder state).</summary>
-    public static FieldAppearance Empty(float width, float height) => new(width, height, []);
+    /// <summary>
+    /// The first option a list box shows (/TI): 0, or the first that keeps <paramref name="selected"/> on the last visible line.
+    /// </summary>
+    public static int TopIndex(ResolvedStyle style, float fontSize, float height, int selected) =>
+        Math.Max(0, selected - VisibleOptions(Sized(style, fontSize), height) + 1);
+
+    /// <summary>The number of whole lines a list box of this height shows, at least one.</summary>
+    private static int VisibleOptions(ResolvedStyle sized, float height) =>
+        Math.Max(1, (int)Math.Floor(((height - (2 * Padding)) / sized.LineHeight) + 0.001));
+
+    /// <summary>
+    /// The appearance of a check box in one state: a 1 pt border in <paramref name="color"/> and, when <paramref name="on"/>,
+    /// a stroked check mark in the centred square. Vector paths only, so no font (no ZapfDingbats) is needed.
+    /// </summary>
+    public static FieldAppearance CheckBox(float width, float height, PdfColor color, bool on)
+    {
+        StringBuilder content = new();
+        content.Append(CultureInfo.InvariantCulture, $"q\n{color.Operands} RG\n1 w\n0.5 0.5 {Num(Math.Max(0, width - 1))} {Num(Math.Max(0, height - 1))} re\nS\nQ\n");
+        if (on)
+        {
+            float side = Math.Min(width, height);
+            float left = (width - side) / 2;
+            float bottom = (height - side) / 2;
+            string Point(double x, double y) => $"{Num(left + (x * side))} {Num(bottom + (y * side))}";
+            content.Append(CultureInfo.InvariantCulture, $"q\n{color.Operands} RG\n{Num(side * 0.12)} w\n1 J\n1 j\n{Point(0.22, 0.52)} m\n{Point(0.42, 0.3)} l\n{Point(0.78, 0.74)} l\nS\nQ\n");
+        }
+
+        return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content.ToString()));
+    }
+
+    /// <summary>
+    /// The appearance of a radio button in one state: a 1 pt circle in <paramref name="color"/> and, when <paramref name="on"/>,
+    /// a filled dot at its centre. Vector paths only, so no font is needed.
+    /// </summary>
+    public static FieldAppearance RadioButton(float width, float height, PdfColor color, bool on)
+    {
+        float centreX = width / 2;
+        float centreY = height / 2;
+        float radius = Math.Max(0, (Math.Min(width, height) / 2) - 0.5f);
+        StringBuilder content = new();
+        content.Append(CultureInfo.InvariantCulture, $"q\n{color.Operands} RG\n1 w\n");
+        Circle(content, centreX, centreY, radius);
+        content.Append("S\nQ\n");
+        if (on)
+        {
+            content.Append(CultureInfo.InvariantCulture, $"q\n{color.Operands} rg\n");
+            Circle(content, centreX, centreY, radius * 0.45f);
+            content.Append("f\nQ\n");
+        }
+
+        return new FieldAppearance(width, height, Encoding.ASCII.GetBytes(content.ToString()));
+    }
+
+    /// <summary>Appends a closed circle path made of four Bézier arcs.</summary>
+    private static void Circle(StringBuilder content, float x, float y, float r)
+    {
+        double k = r * 0.5523;
+        content.Append(CultureInfo.InvariantCulture, $"{Num(x + r)} {Num(y)} m\n");
+        content.Append(CultureInfo.InvariantCulture, $"{Num(x + r)} {Num(y + k)} {Num(x + k)} {Num(y + r)} {Num(x)} {Num(y + r)} c\n");
+        content.Append(CultureInfo.InvariantCulture, $"{Num(x - k)} {Num(y + r)} {Num(x - r)} {Num(y + k)} {Num(x - r)} {Num(y)} c\n");
+        content.Append(CultureInfo.InvariantCulture, $"{Num(x - r)} {Num(y - k)} {Num(x - k)} {Num(y - r)} {Num(x)} {Num(y - r)} c\n");
+        content.Append(CultureInfo.InvariantCulture, $"{Num(x + k)} {Num(y - r)} {Num(x + r)} {Num(y - k)} {Num(x + r)} {Num(y)} c\nh\n");
+    }
 
     /// <summary>The style at the drawing size. A new instance: a copy would keep the space and hyphen shaped at the old size.</summary>
     private static ResolvedStyle Sized(ResolvedStyle style, float fontSize) =>
@@ -100,6 +180,15 @@ internal static class FormAppearance
             _ => Padding,
         };
         float baseline = ((height - (style.Ascent + style.Descent)) / 2) + style.Ascent;
+        DrawPieces(canvas, pieces, x, baseline);
+    }
+
+    /// <summary>Draws one line of text from <paramref name="x"/> on <paramref name="baseline"/> (canvas space, from the top).</summary>
+    private static void DrawRun(Canvas canvas, ResolvedStyle style, float x, float baseline, string text) =>
+        DrawPieces(canvas, style.Shape(text), x, baseline);
+
+    private static void DrawPieces(Canvas canvas, Piece[] pieces, float x, float baseline)
+    {
         foreach (Piece piece in pieces)
         {
             canvas.DrawText(piece.Font, piece.Style.Size, piece.Style.Color, x, baseline, piece.Glyphs, piece.Style.LetterSpacing);

@@ -312,7 +312,7 @@ public sealed partial class FormFieldOutputTests
     }
 
     /// <summary>Terminal fields with their fully qualified names (a radio group is one field).</summary>
-    private static IEnumerable<(string Name, AcroFieldBase Field)> Named(IEnumerable<AcroFieldBase> fields, string prefix)
+    internal static IEnumerable<(string Name, AcroFieldBase Field)> Named(IEnumerable<AcroFieldBase> fields, string prefix)
     {
         foreach (AcroFieldBase field in fields)
         {
@@ -333,13 +333,13 @@ public sealed partial class FormFieldOutputTests
     }
 
     /// <summary>The dictionary of the field whose partial name is <paramref name="partialName"/>.</summary>
-    private static string Field(byte[] pdf, string partialName) =>
+    internal static string Field(byte[] pdf, string partialName) =>
         Typography.Objects(pdf).Values.Single(o => o.Contains($"/T ({partialName})", StringComparison.Ordinal));
 
     private static string Raw(byte[] pdf, string partialName, string key) =>
         Regex.Match(Field(pdf, partialName), $@"/{key} (/[^\s/>]+|\([^)]*\))").Groups[1].Value;
 
-    private static int Reference(string dictionary, string key) =>
+    internal static int Reference(string dictionary, string key) =>
         int.Parse(Regex.Match(dictionary, $@"/{key} (\d+) 0 R").Groups[1].Value, CultureInfo.InvariantCulture);
 
     private static string AcroFormDictionary(byte[] pdf)
@@ -357,7 +357,7 @@ public sealed partial class FormFieldOutputTests
     }
 
     /// <summary>The text shown by the normal appearance of a field, decoded through the ToUnicode maps of its fonts.</summary>
-    private static string AppearanceText(byte[] pdf, string partialName)
+    internal static string AppearanceText(byte[] pdf, string partialName)
     {
         Dictionary<int, string> objects = Typography.Objects(pdf);
         int stream = Reference(Field(pdf, partialName), "N");

@@ -207,4 +207,43 @@ public sealed class OutputPdfATests
     }
 
     private const string GoldenSha256 = "DA7208361F809358C4C5ECF7F1F862741F4FBB55655577C7EC11A061D39C3183";
+
+    /// <summary>Acceptance criterion 7 of #84: text, multi-line, check box, radio group, combo and list box, in a TrueType and a CFF face.</summary>
+    [Fact]
+    public void A_form_with_every_field_type_is_PDFA_2B()
+    {
+        byte[] pdf = Build(
+            page =>
+            {
+                page.Size(400, 600);
+                page.Margin(20);
+                page.DefaultTextStyle(style => style.FontFamily("Roboto"));
+                page.Content().Column(column =>
+                {
+                    column.Spacing(6);
+                    column.Item().TextField("applicant.name").Value("Jane Doe").Required().Tooltip("Full name");
+                    column.Item().TextField("applicant.address").Multiline().Value("Line one\nLine two");
+                    column.Item().DefaultTextStyle(style => style.FontFamily("Source Sans 3")).TextField("cff").Value("CFF face");
+                    column.Item().Width(14).Height(14).CheckBox("consent").Checked();
+                    column.Item().Width(14).Height(14).CheckBox("newsletter");
+                    column.Item().Row(row =>
+                    {
+                        row.ConstantItem(14).Height(14).RadioButton("plan", "basic");
+                        row.ConstantItem(14).Height(14).RadioButton("plan", "premium").Selected();
+                        row.ConstantItem(14).Height(14).RadioButton("plan", "gold");
+                    });
+                    column.Item().ComboBox("country", ["Belgium", "France", "Netherlands"]).Value("France");
+                    column.Item().ComboBox("city", ["Antwerp"]).Editable().Value("Ghent");
+                    column.Item().ListBox("language", ["EN", "FR", "NL", "DE", "ES"]).Value("NL").ReadOnly();
+                });
+            },
+            PDFA_Conformance.PDFA_2B).GeneratePdf();
+        Assets.Save("pdfa-form.pdf", pdf);
+
+        string text = Encoding.Latin1.GetString(pdf);
+        Assert.Contains("/AcroForm", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/NeedAppearances", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZapfDingbats", text, StringComparison.Ordinal);
+        Assert.Empty(PdfValidation.CheckPdfA(pdf, "2b"));
+    }
 }

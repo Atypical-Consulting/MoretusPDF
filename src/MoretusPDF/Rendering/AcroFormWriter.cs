@@ -242,6 +242,18 @@ internal sealed class AcroFormWriter
             entries.Append(" /Opt [").AppendJoin(' ', definition.Options.Select(TextString)).Append(']');
         }
 
+        FieldWidget first = node.Widgets[0].Widget;
+        if (definition.Kind is FieldKind.ListBox && SelectedIndex(definition) is int selected and >= 0)
+        {
+            int topIndex = TopIndex(first, selected);
+            if (topIndex > 0)
+            {
+                entries.Append(CultureInfo.InvariantCulture, $" /TI {topIndex}");
+            }
+
+            entries.Append(CultureInfo.InvariantCulture, $" /I [{selected}]");
+        }
+
         if (definition.MaxLength is int maxLength)
         {
             entries.Append(CultureInfo.InvariantCulture, $" /MaxLen {maxLength}");
@@ -252,7 +264,6 @@ internal sealed class AcroFormWriter
             entries.Append(CultureInfo.InvariantCulture, $" /Q {(int)definition.Alignment}");
         }
 
-        FieldWidget first = node.Widgets[0].Widget;
         entries.Append(" /DA ").Append(TextString(FontFor(first).DefaultAppearance(first.FontSize, first.Style.Color)));
         return entries.ToString();
     }
@@ -265,6 +276,8 @@ internal sealed class AcroFormWriter
         entries.Append(CultureInfo.InvariantCulture, $" /Rect [{Num(widget.Left)} {Num(widget.Bottom)} {Num(widget.Right)} {Num(widget.Top)}] /F 4 /P {pageIds[slot.Page]} 0 R");
         if (node.Definition!.Kind is FieldKind.CheckBox or FieldKind.RadioButton)
         {
+            // The border colour (/MK /BC) is the one the appearance draws, for viewers that redraw a button.
+            entries.Append(CultureInfo.InvariantCulture, $" /MK << /BC [{widget.Style.Color.Operands}] >>");
             string state = widget.Definition.IsOn ? widget.Definition.ExportValue : Off;
             entries.Append(" /AS ").Append(Name(state)).Append(" /AP << /N <<");
             foreach ((string name, FieldAppearance appearance) in slot.Appearances)
@@ -286,14 +299,29 @@ internal sealed class AcroFormWriter
     {
         float width = widget.Width;
         float height = widget.Height;
+        PdfColor color = widget.Style.Color;
         return field.Kind switch
         {
             FieldKind.Text => [(string.Empty, FormAppearance.Text(resources, widget.Style, widget.FontSize, width, height, field.Value, field.Alignment, field.IsMultiline))],
             FieldKind.ComboBox => [(string.Empty, FormAppearance.Text(resources, widget.Style, widget.FontSize, width, height, field.Value, FieldAlignment.Left, multiline: false))],
-            FieldKind.ListBox => [(string.Empty, FormAppearance.Options(resources, widget.Style, widget.FontSize, width, height, field.Options))],
-            _ => [(widget.Definition.ExportValue, FormAppearance.Empty(width, height)), (Off, FormAppearance.Empty(width, height))],
+            FieldKind.ListBox => [(string.Empty, ListAppearance(resources, field, widget))],
+            FieldKind.CheckBox => [(widget.Definition.ExportValue, FormAppearance.CheckBox(width, height, color, on: true)), (Off, FormAppearance.CheckBox(width, height, color, on: false))],
+            _ => [(widget.Definition.ExportValue, FormAppearance.RadioButton(width, height, color, on: true)), (Off, FormAppearance.RadioButton(width, height, color, on: false))],
         };
     }
+
+    /// <summary>The list box appearance of one widget, scrolled to <see cref="TopIndex"/> with the selected option highlighted.</summary>
+    private static FieldAppearance ListAppearance(DocumentResources resources, FieldDefinition field, FieldWidget widget)
+    {
+        int selected = SelectedIndex(field);
+        return FormAppearance.Options(resources, widget.Style, widget.FontSize, widget.Width, widget.Height, field.Options, selected, TopIndex(widget, selected));
+    }
+
+    /// <summary>The index of the value among the options (/I), or -1 when there is none.</summary>
+    private static int SelectedIndex(FieldDefinition field) => field.Value is string value ? field.Options.ToList().IndexOf(value) : -1;
+
+    /// <summary>The first option a list box widget shows (/TI), so its selected option is visible.</summary>
+    private static int TopIndex(FieldWidget widget, int selected) => FormAppearance.TopIndex(widget.Style, widget.FontSize, widget.Height, selected);
 
     /// <summary>The form font of a widget's primary face, created (named in order of first use) when new.</summary>
     private FormFont FontFor(FieldWidget widget)
