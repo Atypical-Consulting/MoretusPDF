@@ -25,7 +25,15 @@ async function loadBrotli(type, defaultUri, integrity) {
     return fetch(defaultUri, { integrity });
 }
 
+// The interface language: French under fr/, Dutch under nl/ (the first segment after the base, e.g. /MoretusPDF/fr/merge),
+// English otherwise. Program.cs reads the same URL and sets the .NET culture, which is what makes Blazor fetch the
+// French or Dutch satellite assembly; English passes no culture and fetches none.
+const basePath = new URL(document.baseURI).pathname;
+const relativePath = location.pathname.startsWith(basePath) ? location.pathname.slice(basePath.length) : '';
+const language = ['fr', 'nl'].find(code => relativePath.split('/')[0] === code);
+
 await Blazor.start({
+    ...(language ? { applicationCulture: language } : {}),
     loadBootResource(type, name, defaultUri, integrity) {
         if (skipped.has(type) || location.hostname === 'localhost') {
             return undefined;

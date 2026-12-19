@@ -9,6 +9,7 @@
 @inject FontStatus Fonts
 @inject ISnackbar Snackbar
 @inject ILogger<InvoicePage> Logger
+@inject IStringLocalizer<SharedText> S
 
 <SiteHead Route="SiteRoutes.Invoice" />
 
@@ -418,7 +419,7 @@ else
         </p>
     </ChildContent>
     <DialogActions>
-        <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">Cancel</button>
+        <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">@S["Cancel"]</button>
         <button type="button" class="btn @(_confirm == ConfirmKind.Reset ? "btn-error" : "btn-primary")" @onclick="ConfirmAsync">
             @(_confirm == ConfirmKind.Reset ? "Clear the invoice" : "Load the sample")
         </button>

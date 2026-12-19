@@ -16,6 +16,6 @@
   <ItemGroup>
     <!-- The Studio's shell services are plain C# with no Blazor dependency: compiled in here, so they are tested
          without referencing the WebAssembly app. -->
-    <Compile Include="../MoretusPDF.Demo/Services/ToolCatalog.cs;../MoretusPDF.Demo/Services/Workspace.cs" LinkBase="Shell" />
+    <Compile Include="../MoretusPDF.Demo/Services/ToolCatalog.cs;../MoretusPDF.Demo/Services/Workspace.cs;../MoretusPDF.Demo/Services/UiLanguage.cs" LinkBase="Shell" />
   </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@
 @inject PdfInterop Interop
 @inject FontStatus Fonts
 @inject ILogger<MailMergePage> Logger
+@inject IStringLocalizer<SharedText> S
 
 <SiteHead Route="SiteRoutes.MailMerge" />
 
@@ -155,7 +156,7 @@
                 </button>
                 @if (_busy && _busyZip)
                 {
-                    <button type="button" class="btn btn-ghost" @onclick="Cancel">Cancel</button>
+                    <button type="button" class="btn btn-ghost" @onclick="Cancel">@S["Cancel"]</button>
                 }
                 <FontLoadingHint />
                 <p id="create-help" class="text-xs text-base-content/60">
