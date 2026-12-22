@@ -13,17 +13,18 @@
 - **Source:** git config, matching the recent log authors (no CLAUDE.md commit rule)
 
 ## Build & test
-- **Build:** `dotnet build -c Release` (builds the whole `MoretusPDF.slnx`: library, tests, benchmarks)
-- **Full test:** `dotnet test --project tests/MoretusPDF.Tests -c Release` (runs net10.0 and net11.0)
+- **Build:** `dotnet run build.cs -- compile` (Isotope; builds the whole `MoretusPDF.slnx`: library, tests, benchmarks)
+- **Full test:** `dotnet run build.cs -- test` (runs net10.0 and net11.0)
 - **Single-suite filter (per-task, fast):** `dotnet test --project tests/MoretusPDF.Tests -f net10.0 -- --filter-class "*<TestClass>"`
 - **Format/lint apply:** `dotnet format MoretusPDF.slnx`
 - **Format/lint verify (the gate):** the build itself — `TreatWarningsAsErrors`, `AnalysisLevel=latest-all` and `EnforceCodeStyleInBuild` (Directory.Build.props) make every analyzer/style warning a build error
 - **Prerequisites / caveats:** `qpdf` on PATH — every PDF saved by the tests is checked with `qpdf --check`; CI sets `MORETUS_REQUIRE_QPDF=1` so a missing qpdf fails there, while locally it is skipped when absent. Generated test PDFs go to `MORETUS_TEST_OUTPUT` or the temp dir. Benchmarks (`benchmarks/MoretusPDF.Benchmarks`) are compiled by CI, never run.
 
 ## CI gates (the exact commands CI fails on — satisfy these locally before ready/merge)
-- `dotnet build -c Release`
-- `dotnet test --project tests/MoretusPDF.Tests -c Release --no-build` (Ubuntu and Windows, with qpdf required; coverage threshold 92% lines / 79% branches of the library)
-- `dotnet publish tests/MoretusPDF.Tests -f net11.0 -c Release -r linux-x64 --self-contained false` then the test app run in a read-only Linux container (`docker run --read-only --tmpfs /tmp`)
+- `dotnet run build.cs -- coverage pack` (Ubuntu; coverage threshold 92% lines / 79% branches of the library) and `dotnet run build.cs -- test pack` (Windows), both with qpdf required; `pack` validates the API against the last release
+- `dotnet run build.cs -- test-pdf-a` (veraPDF required)
+- `dotnet run build.cs -- test-read-only-container` (the test app in a read-only Linux container)
+- `dotnet run build.cs -- demo-test` and `demo-publish` (demo.yml)
 
 ## Integration style
 - **Merge mode:** squash
@@ -50,7 +51,7 @@
 - none — `create-issue` / `implement-issue` fall back to house terminology.
 
 ## ADRs
-- **Root:** none
+- **Root:** `docs/adr/` (portfolio decisions, copied verbatim: never edit them here)
 - **Server:** via AdrMcp (claude mcp list names 'adr') — on this machine only, not a fact about the repo.
 
 ## Out-of-scope records
@@ -63,9 +64,9 @@
 ## Conflict hot-spots (merge-with-main resolutions)
 | File | Why it collides | Resolution |
 |------|-----------------|------------|
-| `CHANGELOG.md` (`[Unreleased]`) | every change adds an entry | **union** |
+| `CHANGELOG.md` | written by release-please from the commit titles; never add an entry by hand | take the **default branch** |
 | `README.md` (Supported API, Known limits), `docs/porting-from-questpdf.md` | parallel features document themselves | **union** |
-| `src/MoretusPDF/MoretusPDF.csproj` (`<Version>`) | release bumps | take the **higher** |
+| `src/MoretusPDF/MoretusPDF.csproj` (`<Version>`), `.release-please-manifest.json` | release-please bumps | take the **higher** |
 | `Directory.Packages.props`, `MoretusPDF.slnx` | both add packages/projects | **union** |
 | Visual goldens (`tests/MoretusPDF.Tests/Assets/Goldens/…`) and manifest goldens | derived from output | **regenerate** (re-run the test), never hand-merge |
 | Test files | both append tests | **union** |

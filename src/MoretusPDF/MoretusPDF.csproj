@@ -10,9 +10,14 @@
     <PackageIcon>icon.png</PackageIcon>
     <PackageTags>pdf;pdf-generation;merge;questpdf-alternative</PackageTags>
     <RepositoryUrl>https://github.com/Atypical-Consulting/MoretusPDF</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageProjectUrl>https://github.com/Atypical-Consulting/MoretusPDF</PackageProjectUrl>
     <IsAotCompatible>true</IsAotCompatible>
     <Version>0.1.0</Version>
+    <!-- Pack fails on an API break against this release (ADR 0044). Renovate bumps it once a release is on nuget.org;
+         the release pull request cannot, because the version it names is not published yet. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageReleaseNotes>See https://github.com/Atypical-Consulting/MoretusPDF/blob/main/CHANGELOG.md</PackageReleaseNotes>

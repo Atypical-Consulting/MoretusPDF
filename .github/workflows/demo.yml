@@ -1,7 +1,7 @@
 name: Demo
 
 # MoretusPDF Studio, the Blazor WebAssembly demo in demo/. It is built from the library's own source
-# (ProjectReference), so it always shows main's features. The library's CI (ci.yml) does not build it.
+# (ProjectReference), so it always shows the default branch's features. The library's CI (ci.yml) does not build it.
 on:
   pull_request:
     paths:
@@ -10,9 +10,10 @@ on:
       - 'Directory.Build.props'
       - 'Directory.Packages.props'
       - 'global.json'
+      - 'build.cs'
       - '.github/workflows/demo.yml'
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ permissions:
 
 concurrency:
   group: demo-${{ github.ref }}
-  # Never cancel a run on main half-way through a deployment.
+  # Never cancel a run on the default branch half-way through a deployment.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -39,8 +40,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qpdf
 
       # The first build downloads the standalone Tailwind CLI (DaisyBlazor's CSS pipeline); no Node.
-      - run: dotnet build demo/MoretusPDF.Demo.slnx -c Release
-      - run: dotnet test --solution demo/MoretusPDF.Demo.slnx -c Release --no-build
+      - run: dotnet run build.cs -- demo-test
 
       # The tests check the Factur-X invoice's structure; Mustang, the reference ZUGFeRD/Factur-X validator, checks the
       # rest: PDF/A-3b (veraPDF inside), the XML schema and the EN 16931 and Factur-X business rules. The jar is pinned
@@ -86,7 +86,7 @@ jobs:
       - name: Publish
         env:
           SOURCE_BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: dotnet publish demo/MoretusPDF.Demo/MoretusPDF.Demo.csproj -c Release -o publish "-p:SourceBranch=$SOURCE_BRANCH"
+        run: dotnet run build.cs -- demo-publish --source-branch "$SOURCE_BRANCH"
 
       # GitHub Pages serves the site under /MoretusPDF/. The publish wrote one page per route and language
       # (invoice.html is served for /MoretusPDF/invoice, fr/invoice.html for /MoretusPDF/fr/invoice) and 404.html,

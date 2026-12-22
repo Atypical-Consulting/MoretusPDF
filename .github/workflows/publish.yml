@@ -1,9 +1,12 @@
 name: Publish
 
-# Pushing a tag such as v0.1.0 builds, tests, packs and publishes MoretusPDF to nuget.org.
+# Builds, tests, packs and publishes MoretusPDF to nuget.org from a version tag such as v0.1.0. release-please.yml
+# starts it on the tag it creates (a tag made with GITHUB_TOKEN triggers no workflow by itself). It stays a workflow
+# of its own because the Trusted Publishing policy on nuget.org names this file and the `nuget` environment.
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,6 +14,7 @@ permissions:
 
 jobs:
   publish:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: nuget
     steps:
@@ -18,12 +22,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          dotnet-version: 11.0.x
-      - run: dotnet build -c Release -p:Version=${GITHUB_REF_NAME#v}
-      - run: dotnet test --project tests/MoretusPDF.Tests -c Release --no-build
-      - run: dotnet pack src/MoretusPDF -c Release --no-build -p:Version=${GITHUB_REF_NAME#v} -o artifacts
+          dotnet-version: 10.0.x # the runtime of the net10.0 tests; global.json gives the SDK
+      - run: dotnet run build.cs -- test pack
+      # The version is the <Version> of MoretusPDF.csproj, which release-please writes before it tags.
+      - name: Check that the package has the version of the tag
+        run: test -f "artifacts/pkg/MoretusPDF.${GITHUB_REF_NAME#v}.nupkg"
       - uses: NuGet/login@v1
         id: login
         with:
           user: ${{ secrets.NUGET_USER }}
-      - run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
+      - run: dotnet nuget push "artifacts/pkg/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json

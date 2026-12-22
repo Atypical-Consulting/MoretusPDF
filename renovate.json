@@ -1,6 +1,23 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["local>Atypical-Consulting/.github:renovate-ci"],
+  "packageRules": [
+    {
+      "description": "The dotnet-version of the workflows is the .NET 10 runtime that the net10.0 tests run on.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["dotnet-sdk"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "PackageValidationBaselineVersion follows the last release on nuget.org (ADR 0044).",
+      "managerFilePatterns": ["/^src/.+\\.csproj$/"],
+      "matchStrings": [
+        "<PackageId>(?<depName>[^<]+)</PackageId>[\\s\\S]*?<PackageValidationBaselineVersion>(?<currentValue>[^<]+)</PackageValidationBaselineVersion>"
+      ],
+      "datasourceTemplate": "nuget"
+    }
   ]
 }

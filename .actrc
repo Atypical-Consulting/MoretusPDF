@@ -1,0 +1,3 @@
+# Built from .github/act/Dockerfile: docker build -t moretuspdf-act .github/act
+-P ubuntu-latest=moretuspdf-act
+--pull=false
