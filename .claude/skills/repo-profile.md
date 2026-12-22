@@ -6,7 +6,7 @@
 
 ## Identity
 - **Repo:** Atypical-Consulting/MoretusPDF
-- **Default branch:** main
+- **Default branch:** dev
 
 ## Commit identity
 - **Author line:** `git -c user.email=phmatray@gmail.com -c user.name="Philippe Matray"`
@@ -61,7 +61,7 @@
 - `.editorconfig`
 - `Directory.Build.props`: `TreatWarningsAsErrors`, `AnalysisLevel=latest-all`, `EnforceCodeStyleInBuild`, `Nullable`, `Deterministic`
 
-## Conflict hot-spots (merge-with-main resolutions)
+## Conflict hot-spots (merge-with-dev resolutions)
 | File | Why it collides | Resolution |
 |------|-----------------|------------|
 | `CHANGELOG.md` | written by release-please from the commit titles; never add an entry by hand | take the **default branch** |

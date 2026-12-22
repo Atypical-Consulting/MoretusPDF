@@ -5,7 +5,7 @@ name: release-please
 # GitHub Release, then publish.yml sends the package of that tag to nuget.org.
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:

@@ -349,7 +349,7 @@ function normalize(text) {
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, 'home.png'), fullPage: true });
     check('home loads', true, await page.getByRole('heading', { level: 1 }).first().innerText());
-    // The footer names the commit the site was built from: "main · 1234abc", linking to the full hash.
+    // The footer names the commit the site was built from: "dev · 1234abc", linking to the full hash.
     const commit = page.locator('footer a[title^="Built from commit"]').first();
     const label = (await commit.evaluate(a => a.firstChild.textContent)).trim(); // without the sr-only suffix
     const href = await commit.getAttribute('href');
