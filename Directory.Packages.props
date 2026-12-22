@@ -10,7 +10,7 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <!-- tests only: an independent CMS verifier for PdfSigner (never referenced by the library) -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <!-- demo/ (MoretusPDF Studio, Blazor WebAssembly) -->
     <PackageVersion Include="DaisyBlazor.Components" Version="0.12.1" />
     <PackageVersion Include="Markdig" Version="1.6.0" />

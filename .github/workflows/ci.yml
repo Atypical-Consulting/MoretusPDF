@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Install qpdf (Linux)
         if: runner.os == 'Linux'
@@ -98,7 +98,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - run: sudo apt-get update && sudo apt-get install -y qpdf
       - name: Install the veraPDF wrapper
         run: |
