@@ -1,0 +1,34 @@
+name: release-please
+
+# On every push to the default branch, release-please keeps one release pull request up to date (CHANGELOG.md,
+# .release-please-manifest.json and the <Version> of MoretusPDF.csproj). Merging it tags vX.Y.Z and creates the
+# GitHub Release, then publish.yml sends the package of that tag to nuget.org.
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write # release-please finds a merged release pull request by a label that it creates
+  actions: write # start publish.yml
+
+# Never cancel a run half-way through a tag.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
+        id: release
+      - name: Publish the release to nuget.org
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
