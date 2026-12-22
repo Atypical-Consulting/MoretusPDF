@@ -20,7 +20,7 @@
     <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <PackageReleaseNotes>See https://github.com/Atypical-Consulting/MoretusPDF/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>See https://github.com/Atypical-Consulting/MoretusPDF/blob/dev/CHANGELOG.md</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PdfPig" />

@@ -27,7 +27,7 @@ public static class AppInfo
         .FirstOrDefault(attribute => attribute.Key == "SourceBranch")?.Value is { Length: > 0 } branch ? branch : null;
 
     /// <summary>
-    /// What the footer shows: "main · ec84ca4" for the published site, "0.1.0 · ec84ca4" when the branch is unknown,
+    /// What the footer shows: "dev · ec84ca4" for the published site, "0.1.0 · ec84ca4" when the branch is unknown,
     /// and the bare version when there is no commit.
     /// </summary>
     public static string BuildLabel => Commit is null

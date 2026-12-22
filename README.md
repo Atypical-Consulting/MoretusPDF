@@ -1,4 +1,4 @@
-![MoretusPDF banner](https://raw.githubusercontent.com/Atypical-Consulting/MoretusPDF/main/.github/banner.png)
+![MoretusPDF banner](https://raw.githubusercontent.com/Atypical-Consulting/MoretusPDF/dev/.github/banner.png)
 
 # MoretusPDF
 
@@ -8,7 +8,7 @@ The library is named after Jan Moretus, the printer who took over Christophe Pla
 
 **Live demo: [MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/)**, an invoice generator, a PDF merger and a gallery of samples. It runs MoretusPDF in your browser with Blazor WebAssembly, so nothing is uploaded.
 
-- **QuestPDF-style fluent API.** To port code, replace `QuestPDF.` with `MoretusPDF.` in the `using` directives. [docs/porting-from-questpdf.md](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/docs/porting-from-questpdf.md) lists what maps one to one, what behaves differently and what does not exist.
+- **QuestPDF-style fluent API.** To port code, replace `QuestPDF.` with `MoretusPDF.` in the `using` directives. [docs/porting-from-questpdf.md](https://github.com/Atypical-Consulting/MoretusPDF/blob/dev/docs/porting-from-questpdf.md) lists what maps one to one, what behaves differently and what does not exist.
 - **Fully managed.** MoretusPDF writes the PDF itself, with no native library, no temporary file and no system font lookup. It runs in read-only Linux containers. The only dependency is PdfPig, used to read existing PDFs.
 - **Deterministic.** The same input and the same `TimeProvider` produce identical bytes. The system clock is never read, no random identifier is used, and resource names (fonts, images, opacity states) are assigned in a fixed order.
 - **Real typography.** TrueType and CFF (`.otf`) fonts and font collections (`.ttc`/`.otc`), per-character font fallback, GPOS and `kern` kerning, CSS font-weight matching, justified text, hyperlinks. Fonts are embedded as subsets with a ToUnicode map, so accents and `€` extract correctly, and characters a font draws with one glyph (a space and a no-break space, `-` and U+2011, `µ` and `μ`) each extract as themselves.
@@ -290,7 +290,7 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 
 ## Demo app
 
-[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. Its tools include:
+[MoretusPDF Studio](https://atypical-consulting.github.io/MoretusPDF/) lives in [`demo/`](https://github.com/Atypical-Consulting/MoretusPDF/tree/dev/demo). It is a Blazor WebAssembly app styled with [DaisyBlazor](https://github.com/phmatray/daisyblazor), and it generates and merges PDFs in the browser with no server. Its tools include:
 
 - **Invoice**: a form with a live preview, EN/FR/NL labels, a VAT breakdown, an SVG or PNG/JPEG logo, a PDF/A-2b option and a Factur-X (EN 16931, BASIC profile) option. The draft is kept in the browser's local storage and can be exported and imported as JSON.
 - **Merge**: combine PDFs into one, with a bookmark per file and an optional cover page. Unreadable files are listed with their reason instead of breaking the merge.
@@ -299,14 +299,14 @@ Text is kerned the same way when it is measured and when it is drawn, so justifi
 - **Protect**: add an open password, an owner password and restrictions (printing, copying, comments, forms, editing, pages) to a PDF with AES-256. The file is encrypted in the browser, and the C# panel reads the passwords from environment variables instead of showing them.
 - **Gallery**: samples for sections and a table of contents, `MultiColumn`, `Grid` and `Decoration`, SVG, PDF/A-2b and typography, each with its C# source.
 
-Each tool reports the generation time, size, page count and SHA-256 prefix of the PDF. The demo references `src/MoretusPDF` directly, so it always shows the current `main`. It has its own solution, so it is not part of the library's build:
+Each tool reports the generation time, size, page count and SHA-256 prefix of the PDF. The demo references `src/MoretusPDF` directly, so it always shows the current `dev`. It has its own solution, so it is not part of the library's build:
 
 ```bash
 dotnet run --project demo/MoretusPDF.Demo                # then open the URL it prints
 dotnet test --solution demo/MoretusPDF.Demo.slnx
 ```
 
-The first build downloads the standalone Tailwind CLI that DaisyBlazor uses to compile the CSS. Node is not needed. `.github/workflows/demo.yml` builds, tests and publishes the app on pull requests, and deploys it to GitHub Pages from `main`.
+The first build downloads the standalone Tailwind CLI that DaisyBlazor uses to compile the CSS. Node is not needed. `.github/workflows/demo.yml` builds, tests and publishes the app on pull requests, and deploys it to GitHub Pages from `dev`.
 `demo/docs/verify/verify.js` drives the published app with Playwright under `/MoretusPDF/` and takes the screenshots in `demo/docs/screenshots`.
 
 The interface is in English, French (`/fr/...`) and Dutch (`/nl/...`). The texts are resource files under `demo/MoretusPDF.Demo/Resources/`, one per component with a `.fr` and a `.nl` file next to it, and the route texts are in `Site/Site.targets` (English) and `Site/Site.i18n.targets` (French and Dutch).
@@ -323,7 +323,7 @@ A new tool needs these steps, in all three languages:
 
 ## Performance
 
-On an Apple M1 Max with .NET 10, MoretusPDF generates the same report and invoice documents as QuestPDF 2026.9.2 in comparable time: faster on the larger documents, slower on a 5-page report. Being fully managed, it allocates more managed memory; QuestPDF's native memory is not counted. The benchmark, its method and its limits are in [benchmarks/MoretusPDF.Benchmarks](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/benchmarks/MoretusPDF.Benchmarks).
+On an Apple M1 Max with .NET 10, MoretusPDF generates the same report and invoice documents as QuestPDF 2026.9.2 in comparable time: faster on the larger documents, slower on a 5-page report. Being fully managed, it allocates more managed memory; QuestPDF's native memory is not counted. The benchmark, its method and its limits are in [benchmarks/MoretusPDF.Benchmarks](https://github.com/Atypical-Consulting/MoretusPDF/tree/dev/benchmarks/MoretusPDF.Benchmarks).
 
 ## Known limits
 
@@ -418,7 +418,7 @@ Test assets (`tests/MoretusPDF.Tests/Assets`, each folder has a README with prov
 | Synthetic PDF corpus, generated by `Corpus/Synthetic/generate.py` | MIT |
 | Visual goldens (PNG renderings of MoretusPDF output) | MIT |
 
-MoretusPDF itself is released under the [MIT licence](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/LICENSE). No QuestPDF code is used.
+MoretusPDF itself is released under the [MIT licence](https://github.com/Atypical-Consulting/MoretusPDF/blob/dev/LICENSE). No QuestPDF code is used.
 
 ## Building
 
@@ -428,8 +428,8 @@ dotnet run build.cs -- test pack
 dotnet run build.cs -- demo-test          # MoretusPDF Studio
 ```
 
-The build is [`build.cs`](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/build.cs), written with [Isotope](https://github.com/Atypical-Consulting/Isotope), and CI runs the same targets. It needs the .NET 11 SDK, and the .NET 10 runtime for the `net10.0` tests. `act pull_request -e .github/act/pull_request.json --matrix os:ubuntu-latest` runs the Linux CI jobs locally, once `docker build -t moretuspdf-act .github/act` has built their image.
+The build is [`build.cs`](https://github.com/Atypical-Consulting/MoretusPDF/blob/dev/build.cs), written with [Isotope](https://github.com/Atypical-Consulting/Isotope), and CI runs the same targets. It needs the .NET 11 SDK, and the .NET 10 runtime for the `net10.0` tests. `act pull_request -e .github/act/pull_request.json --matrix os:ubuntu-latest` runs the Linux CI jobs locally, once `docker build -t moretuspdf-act .github/act` has built their image.
 
 The library targets `net11.0` and `net10.0`. The suite runs on both. Set `MORETUS_FUZZ_COUNT=5000` to run more fuzz seeds, `MORETUS_FUZZ_SEEDS=12,34` to replay some, and `MORETUS_UPDATE_GOLDENS=1` to rewrite the visual goldens after an intended change. With `qpdf` on `PATH`, every generated PDF also goes through `qpdf --check` (CI requires it). CI fails below 92% line and 79% branch coverage.
 
-Releases are made by release-please: it keeps a release pull request up to date from the Conventional Commits, and merging it tags the version, writes `CHANGELOG.md` and publishes the package to nuget.org through `.github/workflows/publish.yml` (NuGet Trusted Publishing). The decisions behind this setup are in [`docs/adr`](https://github.com/Atypical-Consulting/MoretusPDF/tree/main/docs/adr).
+Releases are made by release-please: it keeps a release pull request up to date from the Conventional Commits, and merging it tags the version, writes `CHANGELOG.md` and publishes the package to nuget.org through `.github/workflows/publish.yml` (NuGet Trusted Publishing). The decisions behind this setup are in [`docs/adr`](https://github.com/Atypical-Consulting/MoretusPDF/tree/dev/docs/adr).

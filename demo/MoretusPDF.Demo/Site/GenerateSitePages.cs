@@ -267,7 +267,7 @@ public sealed class GenerateSitePages : Task
             $"      \"inLanguage\": {Json(language)},",
             "      \"applicationCategory\": \"DeveloperApplication\",",
             "      \"operatingSystem\": \"Any (runs in a web browser)\",",
-            $"      \"license\": {Json(RepositoryUrl + "/blob/main/LICENSE")},",
+            $"      \"license\": {Json(RepositoryUrl + "/blob/dev/LICENSE")},",
             $"      \"codeRepository\": {Json(RepositoryUrl)},",
             "      \"offers\": { \"@type\": \"Offer\", \"price\": \"0\", \"priceCurrency\": \"EUR\" }",
             "    }",
