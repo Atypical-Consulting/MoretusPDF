@@ -428,7 +428,7 @@ dotnet run build.cs -- test pack
 dotnet run build.cs -- demo-test          # MoretusPDF Studio
 ```
 
-The build is [`build.cs`](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/build.cs), written with [Isotope](https://github.com/Atypical-Consulting/Isotope), and CI runs the same targets. It needs the .NET 11 SDK, and the .NET 10 runtime for the `net10.0` tests. `act pull_request -e .github/act/pull_request.json --matrix os:ubuntu-latest` runs the Linux CI jobs locally.
+The build is [`build.cs`](https://github.com/Atypical-Consulting/MoretusPDF/blob/main/build.cs), written with [Isotope](https://github.com/Atypical-Consulting/Isotope), and CI runs the same targets. It needs the .NET 11 SDK, and the .NET 10 runtime for the `net10.0` tests. `act pull_request -e .github/act/pull_request.json --matrix os:ubuntu-latest` runs the Linux CI jobs locally, once `docker build -t moretuspdf-act .github/act` has built their image.
 
 The library targets `net11.0` and `net10.0`. The suite runs on both. Set `MORETUS_FUZZ_COUNT=5000` to run more fuzz seeds, `MORETUS_FUZZ_SEEDS=12,34` to replay some, and `MORETUS_UPDATE_GOLDENS=1` to rewrite the visual goldens after an intended change. With `qpdf` on `PATH`, every generated PDF also goes through `qpdf --check` (CI requires it). CI fails below 92% line and 79% branch coverage.
 
