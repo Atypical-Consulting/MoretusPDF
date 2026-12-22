@@ -1,6 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["local>Atypical-Consulting/.github:renovate-ci"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "PackageValidationBaselineVersion follows the last release on nuget.org (ADR 0044).",
+      "managerFilePatterns": ["/^src/.+\\.csproj$/"],
+      "matchStrings": [
+        "<PackageId>(?<depName>[^<]+)</PackageId>[\\s\\S]*?<PackageValidationBaselineVersion>(?<currentValue>[^<]+)</PackageValidationBaselineVersion>"
+      ],
+      "datasourceTemplate": "nuget"
+    }
   ]
 }
