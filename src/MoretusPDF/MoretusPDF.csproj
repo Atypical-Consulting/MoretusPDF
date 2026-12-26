@@ -17,7 +17,7 @@
     <!-- Pack fails on an API break against this release (ADR 0044). Renovate bumps it once a release is on nuget.org;
          the release pull request cannot, because the version it names is not published yet. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.2.0</PackageValidationBaselineVersion>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageReleaseNotes>See https://github.com/Atypical-Consulting/MoretusPDF/blob/dev/CHANGELOG.md</PackageReleaseNotes>
